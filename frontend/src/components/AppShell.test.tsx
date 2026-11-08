@@ -7,6 +7,8 @@ import { routes } from "../router";
 vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => <button type="button">wallet</button>,
 }));
+// The shell is under test, not the pages (which need a wallet connection).
+vi.mock("../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
