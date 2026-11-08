@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type Hash, isAddressEqual, parseEventLogs } from "viem";
 import { useConfig, useWriteContract } from "wagmi";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { getPublicClient } from "wagmi/actions";
 
 import { shopAbi } from "../contracts";
 import { describeTxError } from "../lib/errors";
@@ -19,13 +19,13 @@ const IDLE: BuyState = { status: "idle" };
 /**
  * Buys CHBT: wallet confirmation, then the block, then the minted amount read
  * from the receipt's TokenBought event. The state belongs to one account on
- * one chain: switching either clears it.
+ * one network: switching either (even to an unsupported network) clears it.
  */
 export function useBuyChbt(read: ReadChain, onConfirmed: () => void) {
   const config = useConfig();
   const { writeContractAsync } = useWriteContract();
   const { account, chainId, deployment } = read;
-  const key = `${chainId}:${account ?? ""}`;
+  const key = `${chainId}:${account ?? ""}:${read.isWrongNetwork ? "wrong-network" : ""}`;
 
   const [entry, setEntry] = useState<{ key: string; state: BuyState }>({ key, state: IDLE });
   if (entry.key !== key) setEntry({ key, state: IDLE });
@@ -48,7 +48,11 @@ export function useBuyChbt(read: ReadChain, onConfirmed: () => void) {
       });
       set({ status: "mining", hash });
 
-      const receipt = await waitForTransactionReceipt(config, { hash, chainId });
+      // viem's own wait returns a reverted receipt (wagmi's action would throw instead),
+      // and resolves with the replacement receipt if the wallet cancels or replaces the tx.
+      const client = getPublicClient(config, { chainId });
+      if (!client) throw new Error(`No client for chain ${chainId}`);
+      const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") {
         set({ status: "error", message: "The transaction failed on-chain. Nothing was bought.", hash });
         return;
@@ -56,6 +60,10 @@ export function useBuyChbt(read: ReadChain, onConfirmed: () => void) {
       const minted = parseEventLogs({ abi: shopAbi, logs: receipt.logs, eventName: "TokenBought" })
         .filter((log) => isAddressEqual(log.args.buyer, account))
         .reduce((sum, log) => sum + log.args.amount, 0n);
+      if (minted === 0n) {
+        set({ status: "error", message: "The transaction was replaced or cancelled. Nothing was bought.", hash });
+        return;
+      }
       set({ status: "success", hash, minted, paid: wei });
       onConfirmed();
     } catch (error) {

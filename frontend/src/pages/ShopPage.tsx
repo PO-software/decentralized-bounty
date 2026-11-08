@@ -32,6 +32,9 @@ export function ShopPage() {
   const showBalances = read.isConnected && !read.isWrongNetwork;
   const amount = parseEthInput(input);
   const tooMuch = amount.ok && showBalances && ethBalance !== undefined && amount.wei > ethBalance;
+  // Never send before the user has seen the CHBT they'll get (needs the rate), and only
+  // from a supported network.
+  const canBuy = amount.ok && !tooMuch && !busy && rate !== undefined && showBalances;
 
   let hint = "";
   if (!amount.ok && amount.reason !== "empty") hint = invalidMessages[amount.reason];
@@ -63,7 +66,7 @@ export function ShopPage() {
           className={styles.form}
           onSubmit={(event) => {
             event.preventDefault();
-            if (amount.ok && !tooMuch && !busy) void buy(amount.wei);
+            if (canBuy) void buy(amount.wei);
           }}
         >
           <label className={styles.field}>
@@ -93,7 +96,7 @@ export function ShopPage() {
               switch to {read.defaultChainName}
             </button>
           ) : (
-            <button type="submit" className={styles.button} disabled={!amount.ok || tooMuch || busy}>
+            <button type="submit" className={styles.button} disabled={!canBuy}>
               buy
             </button>
           )}

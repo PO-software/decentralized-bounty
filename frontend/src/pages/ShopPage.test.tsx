@@ -202,6 +202,23 @@ describe("ShopPage", () => {
       expect(mocks.refetchBalances).toHaveBeenCalledOnce();
     });
 
+    it("can't buy before the rate is known: no preview, no purchase", async () => {
+      const { user } = setup({ reads: { rate: undefined } });
+
+      await user.type(amountField(), "0.5{Enter}");
+
+      expect(buyButton()).toBeDisabled();
+      expect(mocks.buy).not.toHaveBeenCalled();
+    });
+
+    it("on the wrong network, pressing Enter doesn't buy", async () => {
+      const { user } = setup({ read: { isWrongNetwork: true } });
+
+      await user.type(amountField(), "0.5{Enter}");
+
+      expect(mocks.buy).not.toHaveBeenCalled();
+    });
+
     it("typing again clears an old result", async () => {
       const { user } = setup({ buy: { status: "error", message: "boom" } });
 

@@ -1,19 +1,31 @@
 import { act, renderHook } from "@testing-library/react";
-import { type Address, encodeAbiParameters, encodeEventTopics, type Hash, UserRejectedRequestError } from "viem";
+import {
+  type Address,
+  encodeAbiParameters,
+  encodeEventTopics,
+  type Hash,
+  type TransactionReceipt,
+  UserRejectedRequestError,
+} from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { useAccount } from "wagmi";
 
 import { shopAbi } from "../contracts";
 import { useBuyChbt } from "./useBuyChbt";
-import type { ReadChain } from "./useReadChain";
+import { type ReadChain, useReadChain } from "./useReadChain";
 
-const mocks = vi.hoisted(() => ({ writeContractAsync: vi.fn() }));
+const mocks = vi.hoisted(() => ({ writeContractAsync: vi.fn(), waitForReceipt: vi.fn() }));
 
 vi.mock("wagmi", () => ({
   useConfig: () => ({}),
   useWriteContract: () => ({ writeContractAsync: mocks.writeContractAsync }),
+  useAccount: vi.fn(),
+  useSwitchChain: () => ({ switchChain: vi.fn() }),
 }));
-vi.mock("wagmi/actions", () => ({ waitForTransactionReceipt: vi.fn() }));
+// viem's public-client wait returns reverted receipts as-is (wagmi's action would throw instead).
+vi.mock("wagmi/actions", () => ({
+  getPublicClient: () => ({ waitForTransactionReceipt: mocks.waitForReceipt }),
+}));
 
 const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -40,7 +52,7 @@ const tokenBoughtLog = (buyer: Address, amount: bigint) => ({
 });
 
 function receipt(status: "success" | "reverted", logs: unknown[] = []) {
-  return { status, logs, transactionHash: HASH } as unknown as Awaited<ReturnType<typeof waitForTransactionReceipt>>;
+  return { status, logs, transactionHash: HASH } as unknown as TransactionReceipt;
 }
 
 function deferred<T>() {
@@ -52,14 +64,14 @@ function deferred<T>() {
 describe("useBuyChbt", () => {
   beforeEach(() => {
     mocks.writeContractAsync.mockReset();
-    vi.mocked(waitForTransactionReceipt).mockReset();
+    mocks.waitForReceipt.mockReset();
   });
 
   it("goes wallet → mining → success", async () => {
     const write = deferred<Hash>();
-    const mined = deferred<ReturnType<typeof receipt>>();
+    const mined = deferred<TransactionReceipt>();
     mocks.writeContractAsync.mockReturnValue(write.promise);
-    vi.mocked(waitForTransactionReceipt).mockReturnValue(mined.promise);
+    mocks.waitForReceipt.mockReturnValue(mined.promise);
     const onConfirmed = vi.fn();
     const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
 
@@ -74,6 +86,7 @@ describe("useBuyChbt", () => {
     expect(mocks.writeContractAsync).toHaveBeenCalledWith(
       expect.objectContaining({ address: SHOP, functionName: "buy", value: HALF_ETH, chainId: 31337 }),
     );
+    expect(mocks.waitForReceipt).toHaveBeenCalledWith(expect.objectContaining({ hash: HASH }));
 
     await act(async () => {
       mined.resolve(receipt("success", [tokenBoughtLog(USER2, 1n), tokenBoughtLog(USER1, MINTED)]));
@@ -97,7 +110,7 @@ describe("useBuyChbt", () => {
 
   it("reports a reverted receipt as an error", async () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
-    vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt("reverted"));
+    mocks.waitForReceipt.mockResolvedValue(receipt("reverted"));
     const onConfirmed = vi.fn();
     const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
 
@@ -111,9 +124,25 @@ describe("useBuyChbt", () => {
     expect(onConfirmed).not.toHaveBeenCalled();
   });
 
+  it("reports a mined transaction without a purchase (cancelled or replaced) as an error", async () => {
+    mocks.writeContractAsync.mockResolvedValue(HASH);
+    mocks.waitForReceipt.mockResolvedValue(receipt("success", []));
+    const onConfirmed = vi.fn();
+    const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
+
+    await act(() => result.current.buy(HALF_ETH));
+
+    expect(result.current.state).toEqual({
+      status: "error",
+      message: "The transaction was replaced or cancelled. Nothing was bought.",
+      hash: HASH,
+    });
+    expect(onConfirmed).not.toHaveBeenCalled();
+  });
+
   it("resets to idle when the account or chain changes", async () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
-    vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
+    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
     const { result, rerender } = renderHook(({ chain }) => useBuyChbt(chain, vi.fn()), {
       initialProps: { chain: read(USER1) },
     });
@@ -128,6 +157,22 @@ describe("useBuyChbt", () => {
 
     // Coming back to the first account doesn't bring the old message back.
     rerender({ chain: read(USER1) });
+    expect(result.current.state).toEqual({ status: "idle" });
+  });
+
+  it("resets to idle when the wallet moves to an unsupported network", async () => {
+    mocks.writeContractAsync.mockResolvedValue(HASH);
+    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
+    const onLocalChain = { isConnected: true, address: USER1, chainId: 31337 };
+    vi.mocked(useAccount).mockReturnValue(onLocalChain as ReturnType<typeof useAccount>);
+    const { result, rerender } = renderHook(() => useBuyChbt(useReadChain(), vi.fn()));
+    await act(() => result.current.buy(HALF_ETH));
+    expect(result.current.state.status).toBe("success");
+
+    // Mainnet isn't supported: reads fall back to the same default chain, but the message must go.
+    vi.mocked(useAccount).mockReturnValue({ ...onLocalChain, chainId: 1 } as ReturnType<typeof useAccount>);
+    rerender();
+
     expect(result.current.state).toEqual({ status: "idle" });
   });
 });
