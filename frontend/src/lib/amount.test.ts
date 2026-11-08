@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import { parseEthInput, previewChbt } from "./amount";
+
+describe("parseEthInput", () => {
+  it("parses decimals", () => {
+    expect(parseEthInput("0.5")).toEqual({ ok: true, wei: 500000000000000000n });
+  });
+
+  it("trims spaces", () => {
+    expect(parseEthInput("  1 ")).toEqual({ ok: true, wei: 10n ** 18n });
+  });
+
+  it("accepts a comma as decimal separator", () => {
+    expect(parseEthInput("0,5")).toEqual({ ok: true, wei: 500000000000000000n });
+  });
+
+  it("accepts a leading dot", () => {
+    expect(parseEthInput(".25")).toEqual({ ok: true, wei: 250000000000000000n });
+  });
+
+  it.each([
+    ["", "empty"],
+    ["   ", "empty"],
+    ["abc", "invalid"],
+    [".", "invalid"],
+    ["-1", "invalid"],
+    ["1e3", "invalid"],
+    ["1.2.3", "invalid"],
+    ["0", "zero"],
+    ["0.000", "zero"],
+    ["0." + "0".repeat(18) + "1", "too-many-decimals"],
+  ])("rejects %j as %s", (input, reason) => {
+    expect(parseEthInput(input)).toEqual({ ok: false, reason });
+  });
+});
+
+describe("previewChbt", () => {
+  it("multiplies by the rate", () => {
+    expect(previewChbt(500000000000000000n, 1000n)).toBe(500n * 10n ** 18n);
+  });
+});

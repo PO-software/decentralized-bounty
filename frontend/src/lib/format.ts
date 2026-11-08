@@ -1,0 +1,35 @@
+import { formatUnits } from "viem";
+
+const MAX_FRACTION_DIGITS = 4;
+
+/**
+ * A token amount for display: thousands separators, at most 4 decimals,
+ * trailing zeros trimmed. Truncates (never rounds up a balance) and shows
+ * "<0.0001" rather than "0" for a tiny non-zero amount.
+ */
+export function formatToken(value: bigint, decimals = 18): string {
+  const [whole, fraction = ""] = formatUnits(value, decimals).split(".");
+  const shownFraction = fraction.slice(0, MAX_FRACTION_DIGITS).replace(/0+$/, "");
+  const shownWhole = BigInt(whole).toLocaleString("en-US");
+
+  if (value > 0n && whole === "0" && shownFraction === "") return `<0.${"0".repeat(MAX_FRACTION_DIGITS - 1)}1`;
+  return shownFraction ? `${shownWhole}.${shownFraction}` : shownWhole;
+}
+
+/** "0x7a3…91c" */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 5)}…${address.slice(-3)}`;
+}
+
+const dateTime = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** A block timestamp (seconds) as "Nov 8, 14:52", in the viewer's time zone. */
+export function formatDateTime(seconds: bigint): string {
+  return dateTime.format(Number(seconds) * 1000);
+}
