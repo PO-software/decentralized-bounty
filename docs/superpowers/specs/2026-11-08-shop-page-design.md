@@ -77,9 +77,10 @@ message comes from the `TokenBought` event in the receipt, not from the preview.
 Status messages are announced to screen readers (live region). The page works at phone
 width.
 
-### 3.4 Profile page (`/profile/:address`) — purchases only for now
+### 3.4 Profile page (`/profile/:address`) — balance and purchases for now
 
-Section "your purchases" (or "purchases" when viewing another address): one row per
+Under the address: the **CHBT balance** of that address (author's request, 2026-11-08;
+`—` while unknown). Section "your purchases" (or "purchases" when viewing another address): one row per
 `TokenBought` event for that buyer, newest first: date · ETH paid · CHBT received · tx
 link. Empty state: "no purchases yet" with a link to the shop. Bounty sections come later.
 

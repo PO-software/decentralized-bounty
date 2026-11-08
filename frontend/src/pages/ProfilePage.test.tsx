@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useChbtBalance } from "../hooks/useChbtBalance";
 import { usePurchases, type PurchasesResult } from "../hooks/usePurchases";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
 vi.mock("../hooks/usePurchases", () => ({ usePurchases: vi.fn() }));
+vi.mock("../hooks/useChbtBalance", () => ({ useChbtBalance: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
@@ -36,8 +38,12 @@ const connectedOnSepolia: ReadChain = {
   switchToDefault: () => {},
 };
 
-function setup(path: string, overrides: { read?: Partial<ReadChain>; purchases?: Partial<PurchasesResult> } = {}) {
+function setup(
+  path: string,
+  overrides: { read?: Partial<ReadChain>; purchases?: Partial<PurchasesResult>; balance?: bigint } = {},
+) {
   vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
+  vi.mocked(useChbtBalance).mockReturnValue("balance" in overrides ? overrides.balance : 750n * 10n ** 18n);
   vi.mocked(useShopReads).mockReturnValue({ rate: 1000n, refetchBalances: async () => {} });
   vi.mocked(usePurchases).mockReturnValue({ purchases: [], isLoading: false, isError: false, ...overrides.purchases });
   const router = createMemoryRouter(
@@ -111,6 +117,26 @@ describe("ProfilePage", () => {
       "href",
       `https://sepolia.etherscan.io/tx/${HASH}`,
     );
+  });
+
+  it("shows the CHBT balance of the profile's address", () => {
+    setup(`/profile/${USER2}`);
+
+    expect(screen.getByText("balance")).toBeInTheDocument();
+    expect(screen.getByText("750 CHBT")).toBeInTheDocument();
+    expect(useChbtBalance).toHaveBeenCalledWith(expect.anything(), USER2);
+  });
+
+  it("shows — while the balance is unknown", () => {
+    setup(`/profile/${USER1}`, { balance: undefined });
+
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("doesn't read a balance for an invalid address", () => {
+    setup("/profile/0xnope");
+
+    expect(vi.mocked(useChbtBalance).mock.calls.every(([, owner]) => owner === undefined)).toBe(true);
   });
 
   it("says when the shop isn't deployed on the chain", () => {

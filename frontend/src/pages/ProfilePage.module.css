@@ -11,7 +11,7 @@
 }
 
 .who {
-  margin: 4px 0 16px;
+  margin: 4px 0 8px;
   color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -68,4 +68,15 @@
   border-radius: var(--radius);
   font-weight: 700;
   cursor: pointer;
+}
+
+.balanceLine {
+  margin: 0 0 18px;
+}
+
+.balance {
+  color: var(--balance);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

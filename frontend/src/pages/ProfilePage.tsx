@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
 import { getAddress, isAddress, isAddressEqual } from "viem";
 
+import { useChbtBalance } from "../hooks/useChbtBalance";
 import { usePurchases } from "../hooks/usePurchases";
 import { useReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
@@ -14,6 +15,7 @@ export function ProfilePage() {
   const { rate } = useShopReads(read);
   const buyer = isAddress(param, { strict: false }) ? getAddress(param) : undefined;
   const { purchases, isLoading, isError } = usePurchases(read, buyer, rate);
+  const balance = useChbtBalance(read, buyer);
 
   if (!buyer) {
     return (
@@ -86,6 +88,10 @@ export function ProfilePage() {
     <section className={styles.card}>
       <h1 className={styles.title}>{own ? "your purchases" : "purchases"}</h1>
       <p className={styles.who}>{buyer}</p>
+      <p className={styles.balanceLine}>
+        <span className={styles.muted}>balance</span>{" "}
+        <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} CHBT`}</span>
+      </p>
       {body}
     </section>
   );
