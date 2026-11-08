@@ -74,17 +74,20 @@ flowchart LR
 
 ```
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
-frontend/    React single-page app
+frontend/    React single-page app (Vite, wagmi, RainbowKit)
 automation/  Chainlink CRE workflow + backup keeper that close expired bounties
-scripts/     Helper scripts (ABI export)
+scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
 docs/        Analysis & architecture
 .github/     CI/CD workflows
 ```
 
 ## Status
 
-🚧 Design phase — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Setup and usage
-instructions will be added as the code lands.
+🚧 In progress — design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+- **Frontend:** app shell, wallet connection, CHBT shop and purchase history on the
+  profile page. Run it locally with [frontend/README.md](frontend/README.md).
+- **Next:** bounty pages, CI/CD, Sepolia deployment.
 
 ## License
 

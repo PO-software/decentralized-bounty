@@ -577,7 +577,7 @@ artifacts. Any later interface change is announced so the frontend can follow.
 | Concern | Choice |
 |---|---|
 | Build / language | Vite + React + TypeScript |
-| Wallet & chain | wagmi + viem + RainbowKit (WalletConnect project ID required) |
+| Wallet & chain | wagmi 2.19 + viem 2 + RainbowKit 2.2 (RainbowKit does not support wagmi 3 yet). WalletConnect project ID for mobile/QR wallets; without one, browser wallets only |
 | Server state & cache | TanStack Query (bundled with wagmi) |
 | Routing | React Router |
 | Contract types | ABIs exported from Hardhat artifacts as `as const` TypeScript for viem type inference |
@@ -855,6 +855,7 @@ What the contract review will look for:
 | PR ↔ wallet link is checked off-chain only | Verified badge, reviewers double-check | Signed attestations, GitHub App |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
+| wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
 | CHBT cannot be sold back for ETH | Reusable on the platform | Buy-back in the shop |
 | A bounty owner could try to fill the 20 slots from throwaway wallets so real hunters can't submit | Minimum hunter stake (10% of max reward) burned for 0-score submissions: blocking costs ~2× the reward | Larger or dynamic submission caps |
 | An honest hunter whose fix fails completely (score 0) loses their stake | Stake is small (≥ 10% of max reward, set by the owner); refunded if reviewers didn't score it | — |
