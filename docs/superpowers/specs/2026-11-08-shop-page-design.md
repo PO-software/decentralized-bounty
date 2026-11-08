@@ -46,8 +46,11 @@ and success, amber for balances, muted grey for labels. Lowercase menu labels. B
 ### 3.2 App shell
 
 Top bar: brand · `bounties` · `shop` · `profile` · wallet button (connect / address /
-wrong network). `profile` links to `/profile/<connected address>`; when no wallet is
-connected it opens a page asking to connect.
+wrong network). `profile` links to `/profile/<connected address>`.
+
+`shop` and `profile` are wallet-only (author's decision, 2026-11-08): their menu entries
+appear only once a wallet is connected, and opening their URLs without a wallet (bookmark,
+disconnect) shows a "Connect your wallet to use this page." prompt instead of the page.
 
 ### 3.3 Shop page (`/shop`) — layout C, decided by the author
 
@@ -57,7 +60,7 @@ and the action button. No purchase history on this page (author's decision).
 
 | State | What the card shows | Button |
 |---|---|---|
-| Wallet not connected | Balance `—`, rate | `connect wallet` |
+| Wallet not connected | Not shown: the route shows the connect prompt (§3.2). The page keeps a fallback (balance `—`, rate, `connect wallet`) | — |
 | Wrong network | Balance `—`, warning naming the expected network | `switch to <network>` |
 | Shop not deployed on this network | Message, no form | — |
 | Ready | Balance, rate, ETH held, field + preview | `buy` (disabled until the amount is valid) |

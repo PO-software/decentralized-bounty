@@ -1,9 +1,12 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Link, NavLink, Outlet } from "react-router";
+import { useAccount } from "wagmi";
 
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
+  const { isConnected } = useAccount();
+
   return (
     <>
       <header className={styles.bar}>
@@ -14,8 +17,12 @@ export function AppShell() {
           <NavLink to="/" end>
             bounties
           </NavLink>
-          <NavLink to="/shop">shop</NavLink>
-          <NavLink to="/profile">profile</NavLink>
+          {isConnected && (
+            <>
+              <NavLink to="/shop">shop</NavLink>
+              <NavLink to="/profile">profile</NavLink>
+            </>
+          )}
         </nav>
         <div className={styles.wallet}>
           <ConnectButton label="connect wallet" showBalance={false} chainStatus="icon" accountStatus="address" />
