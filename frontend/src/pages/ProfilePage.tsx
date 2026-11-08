@@ -1,5 +1,6 @@
-import { Link, useParams } from "react-router";
-import { getAddress, isAddress, isAddressEqual } from "viem";
+import { useEffect, useRef } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { type Address, getAddress, isAddress, isAddressEqual } from "viem";
 
 import { useChbtBalance } from "../hooks/useChbtBalance";
 import { usePurchases } from "../hooks/usePurchases";
@@ -16,6 +17,7 @@ export function ProfilePage() {
   const buyer = isAddress(param, { strict: false }) ? getAddress(param) : undefined;
   const { purchases, isLoading, isError } = usePurchases(read, buyer, rate);
   const balance = useChbtBalance(read, buyer);
+  useFollowAccountSwitch(read.account, buyer);
 
   if (!buyer) {
     return (
@@ -95,4 +97,21 @@ export function ProfilePage() {
       {body}
     </section>
   );
+}
+
+/**
+ * The profile's address lives in the URL. When you are looking at your own
+ * profile and switch account in the wallet, go to the new account's profile;
+ * someone else's profile stays put.
+ */
+function useFollowAccountSwitch(account: Address | undefined, shown: Address | undefined) {
+  const navigate = useNavigate();
+  const previous = useRef(account);
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = account;
+    if (!before || !account || !shown || isAddressEqual(before, account)) return;
+    if (isAddressEqual(before, shown)) navigate(`/profile/${account}`, { replace: true });
+  }, [account, shown, navigate]);
 }

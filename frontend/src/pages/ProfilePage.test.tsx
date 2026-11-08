@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,7 +43,15 @@ function setup(
   path: string,
   overrides: { read?: Partial<ReadChain>; purchases?: Partial<PurchasesResult>; balance?: bigint } = {},
 ) {
-  vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
+  // A tiny store, so a wallet switch re-renders the page like wagmi's store does.
+  let current: ReadChain = { ...connectedOnSepolia, ...overrides.read };
+  const listeners = new Set<() => void>();
+  vi.mocked(useReadChain).mockImplementation(() =>
+    useSyncExternalStore(
+      (listener) => (listeners.add(listener), () => listeners.delete(listener)),
+      () => current,
+    ),
+  );
   vi.mocked(useChbtBalance).mockReturnValue("balance" in overrides ? overrides.balance : 750n * 10n ** 18n);
   vi.mocked(useShopReads).mockReturnValue({ rate: 1000n, refetchBalances: async () => {} });
   vi.mocked(usePurchases).mockReturnValue({ purchases: [], isLoading: false, isError: false, ...overrides.purchases });
@@ -55,7 +64,12 @@ function setup(
     { initialEntries: [path] },
   );
   render(<RouterProvider router={router} />);
-  return router;
+  /** Simulates the wallet switching account. */
+  const switchAccount = (account: string) => {
+    current = { ...current, account: account as `0x${string}` };
+    act(() => listeners.forEach((listener) => listener()));
+  };
+  return Object.assign(router, { switchAccount });
 }
 
 describe("ProfilePage", () => {
@@ -137,6 +151,25 @@ describe("ProfilePage", () => {
     setup("/profile/0xnope");
 
     expect(vi.mocked(useChbtBalance).mock.calls.every(([, owner]) => owner === undefined)).toBe(true);
+  });
+
+  it("follows the wallet when it switches account while you look at your own profile", async () => {
+    const router = setup(`/profile/${USER1}`);
+
+    router.switchAccount(USER2);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/profile/${USER2}`));
+  });
+
+  it("stays on someone else's profile when the wallet switches account", async () => {
+    const USER3 = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
+    const router = setup(`/profile/${USER2}`);
+
+    router.switchAccount(USER3);
+
+    // Give a (wrong) navigation the time to happen before checking it didn't.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(router.state.location.pathname).toBe(`/profile/${USER2}`);
   });
 
   it("says when the shop isn't deployed on the chain", () => {
