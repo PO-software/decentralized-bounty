@@ -17,11 +17,11 @@ export type BuyState =
 const IDLE: BuyState = { status: "idle" };
 
 /**
- * Buys CHBT: wallet confirmation, then the block, then the minted amount read
+ * Buys tokens: wallet confirmation, then the block, then the minted amount read
  * from the receipt's TokenBought event. The state belongs to one account on
  * one network: switching either (even to an unsupported network) clears it.
  */
-export function useBuyChbt(read: ReadChain, onConfirmed: () => void) {
+export function useBuyTokens(read: ReadChain, onConfirmed: () => void) {
   const config = useConfig();
   const { writeContractAsync } = useWriteContract();
   const { account, chainId, deployment } = read;

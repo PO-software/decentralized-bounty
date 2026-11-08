@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEthInput, previewChbt } from "./amount";
+import { parseEthInput, previewTokens } from "./amount";
 
 describe("parseEthInput", () => {
   it("parses decimals", () => {
@@ -35,8 +35,8 @@ describe("parseEthInput", () => {
   });
 });
 
-describe("previewChbt", () => {
+describe("previewTokens", () => {
   it("multiplies by the rate", () => {
-    expect(previewChbt(500000000000000000n, 1000n)).toBe(500n * 10n ** 18n);
+    expect(previewTokens(500000000000000000n, 1000n)).toBe(500n * 10n ** 18n);
   });
 });

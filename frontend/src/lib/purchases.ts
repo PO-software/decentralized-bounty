@@ -10,7 +10,7 @@ export type Purchase = {
   blockNumber: bigint;
   /** Block timestamp, in seconds. */
   timestamp: bigint;
-  chbt: bigint;
+  tokens: bigint;
   eth: bigint;
 };
 
@@ -59,7 +59,7 @@ export async function fetchPurchases(
       txHash: event.transactionHash,
       blockNumber: event.blockNumber,
       timestamp: timestamps.get(event.blockNumber) ?? 0n,
-      chbt: event.args.amount,
+      tokens: event.args.amount,
       eth: event.args.amount / p.rate,
     }))
     .sort((a, b) => (a.blockNumber === b.blockNumber ? 0 : a.blockNumber > b.blockNumber ? -1 : 1));

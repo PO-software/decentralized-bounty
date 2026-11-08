@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useChbtBalance } from "../hooks/useChbtBalance";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { usePurchases, type PurchasesResult } from "../hooks/usePurchases";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
 vi.mock("../hooks/usePurchases", () => ({ usePurchases: vi.fn() }));
-vi.mock("../hooks/useChbtBalance", () => ({ useChbtBalance: vi.fn() }));
+vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
@@ -32,7 +32,7 @@ const connectedOnSepolia: ReadChain = {
   isWrongNetwork: false,
   deployment: {
     shop: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
-    chbToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
+    lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
     shopDeployBlock: 2n,
   },
   defaultChainName: "Sepolia",
@@ -52,8 +52,8 @@ function setup(
       () => current,
     ),
   );
-  vi.mocked(useChbtBalance).mockReturnValue("balance" in overrides ? overrides.balance : 750n * 10n ** 18n);
-  vi.mocked(useShopReads).mockReturnValue({ rate: 1000n, refetchBalances: async () => {} });
+  vi.mocked(useTokenBalance).mockReturnValue("balance" in overrides ? overrides.balance : 750n * 10n ** 18n);
+  vi.mocked(useShopReads).mockReturnValue({ rate: 1000n, symbol: "LINT", refetchBalances: async () => {} });
   vi.mocked(usePurchases).mockReturnValue({ purchases: [], isLoading: false, isError: false, ...overrides.purchases });
   const router = createMemoryRouter(
     [
@@ -118,7 +118,7 @@ describe("ProfilePage", () => {
     setup(`/profile/${USER1}`, {
       purchases: {
         purchases: [
-          { txHash: HASH, blockNumber: 3n, timestamp: 1794149520n, chbt: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
+          { txHash: HASH, blockNumber: 3n, timestamp: 1794149520n, tokens: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
         ],
       },
     });
@@ -126,19 +126,19 @@ describe("ProfilePage", () => {
     const row = screen.getAllByRole("row")[1];
     expect(row).toHaveTextContent("Nov 8, 14:52");
     expect(row).toHaveTextContent("0.5 ETH");
-    expect(row).toHaveTextContent("+500 CHBT");
+    expect(row).toHaveTextContent("+500 LINT");
     expect(screen.getByRole("link", { name: /etherscan/i })).toHaveAttribute(
       "href",
       `https://sepolia.etherscan.io/tx/${HASH}`,
     );
   });
 
-  it("shows the CHBT balance of the profile's address", () => {
+  it("shows the token balance of the profile's address", () => {
     setup(`/profile/${USER2}`);
 
     expect(screen.getByText("balance")).toBeInTheDocument();
-    expect(screen.getByText("750 CHBT")).toBeInTheDocument();
-    expect(useChbtBalance).toHaveBeenCalledWith(expect.anything(), USER2);
+    expect(screen.getByText("750 LINT")).toBeInTheDocument();
+    expect(useTokenBalance).toHaveBeenCalledWith(expect.anything(), USER2);
   });
 
   it("shows — while the balance is unknown", () => {
@@ -150,7 +150,7 @@ describe("ProfilePage", () => {
   it("doesn't read a balance for an invalid address", () => {
     setup("/profile/0xnope");
 
-    expect(vi.mocked(useChbtBalance).mock.calls.every(([, owner]) => owner === undefined)).toBe(true);
+    expect(vi.mocked(useTokenBalance).mock.calls.every(([, owner]) => owner === undefined)).toBe(true);
   });
 
   it("follows the wallet when it switches account while you look at your own profile", async () => {

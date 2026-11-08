@@ -2,12 +2,12 @@ import type { Address } from "viem";
 
 import { deployments } from "./deployments";
 
-export { bountyManagerAbi, chbTokenAbi, shopAbi } from "./abis";
+export { bountyManagerAbi, lintTokenAbi, shopAbi } from "./abis";
 
 /** Where the shop and its token live on one chain. */
 export type Deployment = {
   shop: Address;
-  chbToken: Address;
+  lintToken: Address;
   /** Block of the shop's deployment: purchase history is read from here. */
   shopDeployBlock: bigint;
 };
@@ -18,6 +18,6 @@ const byChain: Partial<Record<number, Deployment>> = deployments;
 export function getDeployment(chainId: number): Deployment | undefined {
   const deployment = byChain[chainId];
   if (!deployment) return undefined;
-  const { shop, chbToken, shopDeployBlock } = deployment;
-  return { shop, chbToken, shopDeployBlock };
+  const { shop, lintToken, shopDeployBlock } = deployment;
+  return { shop, lintToken, shopDeployBlock };
 }

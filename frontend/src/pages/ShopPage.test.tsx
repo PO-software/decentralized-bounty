@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useBuyChbt, type BuyState } from "../hooks/useBuyChbt";
+import { useBuyTokens, type BuyState } from "../hooks/useBuyTokens";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
 import { useShopReads, type ShopReads } from "../hooks/useShopReads";
 import { ShopPage } from "./ShopPage";
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
-vi.mock("../hooks/useBuyChbt", () => ({ useBuyChbt: vi.fn() }));
+vi.mock("../hooks/useBuyTokens", () => ({ useBuyTokens: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
@@ -32,7 +32,7 @@ const connectedOnSepolia: ReadChain = {
   isWrongNetwork: false,
   deployment: {
     shop: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
-    chbToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
+    lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
     shopDeployBlock: 2n,
   },
   defaultChainName: "Sepolia",
@@ -41,7 +41,8 @@ const connectedOnSepolia: ReadChain = {
 
 const balances: ShopReads = {
   rate: 1000n,
-  chbtBalance: 250n * 10n ** 18n,
+  symbol: "LINT",
+  tokenBalance: 250n * 10n ** 18n,
   ethBalance: 24n * 10n ** 17n,
   refetchBalances: mocks.refetchBalances,
 };
@@ -53,7 +54,7 @@ function setup(
 ) {
   vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
   vi.mocked(useShopReads).mockReturnValue({ ...balances, ...overrides.reads });
-  vi.mocked(useBuyChbt).mockReturnValue({
+  vi.mocked(useBuyTokens).mockReturnValue({
     state: overrides.buy ?? { status: "idle" },
     buy: mocks.buy,
     reset: mocks.reset,
@@ -62,8 +63,8 @@ function setup(
   return { user: userEvent.setup() };
 }
 
-/** The onConfirmed callback the page handed to useBuyChbt. */
-const onConfirmedPassedToHook = () => vi.mocked(useBuyChbt).mock.calls.at(-1)![1];
+/** The onConfirmed callback the page handed to useBuyTokens. */
+const onConfirmedPassedToHook = () => vi.mocked(useBuyTokens).mock.calls.at(-1)![1];
 
 const buyButton = () => screen.getByRole("button", { name: "buy" });
 const amountField = () => screen.getByRole("textbox", { name: "ETH amount" });
@@ -76,12 +77,12 @@ describe("ShopPage", () => {
   it("not connected: shows the rate, no balance, and a connect button", async () => {
     const { user } = setup({
       read: { isConnected: false, account: undefined },
-      reads: { chbtBalance: undefined, ethBalance: undefined },
+      reads: { tokenBalance: undefined, ethBalance: undefined },
     });
 
     expect(screen.getByText("your balance")).toBeInTheDocument();
     expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByText(/1 ETH = 1,000 CHBT/)).toBeInTheDocument();
+    expect(screen.getByText(/1 ETH = 1,000 LINT/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "connect wallet" }));
     expect(mocks.openConnectModal).toHaveBeenCalledOnce();
@@ -104,16 +105,25 @@ describe("ShopPage", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("ready: shows balances and previews the CHBT for the typed amount", async () => {
+  it("ready: shows balances and previews the tokens for the typed amount", async () => {
     const { user } = setup();
 
-    expect(screen.getByText("250 CHBT")).toBeInTheDocument();
+    expect(screen.getByText("250 LINT")).toBeInTheDocument();
     expect(screen.getByText(/you have 2\.4 ETH/)).toBeInTheDocument();
 
     await user.type(amountField(), "0.5");
 
-    expect(screen.getByText("0.5 ETH → 500 CHBT")).toBeInTheDocument();
+    expect(screen.getByText("0.5 ETH → 500 LINT")).toBeInTheDocument();
     expect(buyButton()).toBeEnabled();
+  });
+
+  it("names the token with the symbol read from the contract", async () => {
+    const { user } = setup({ reads: { symbol: "PATCH" } });
+
+    expect(screen.getByText("250 PATCH")).toBeInTheDocument();
+    expect(screen.getByText(/1 ETH = 1,000 PATCH/)).toBeInTheDocument();
+    await user.type(amountField(), "0.5");
+    expect(screen.getByText("0.5 ETH → 500 PATCH")).toBeInTheDocument();
   });
 
   it.each([
@@ -168,7 +178,7 @@ describe("ShopPage", () => {
     it("success on Sepolia: says what was bought, with the Etherscan proof", () => {
       setup({ buy: { status: "success", hash: HASH, minted: 500n * 10n ** 18n, paid: 5n * 10n ** 17n } });
 
-      expect(screen.getByRole("status")).toHaveTextContent("You bought 500 CHBT for 0.5 ETH");
+      expect(screen.getByRole("status")).toHaveTextContent("You bought 500 LINT for 0.5 ETH");
       expect(screen.getByRole("link", { name: "See the proof on Etherscan ↗" })).toHaveAttribute(
         "href",
         `https://sepolia.etherscan.io/tx/${HASH}`,

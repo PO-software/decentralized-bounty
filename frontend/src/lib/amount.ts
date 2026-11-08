@@ -24,7 +24,7 @@ export function parseEthInput(input: string): AmountResult {
   return { ok: true, wei };
 }
 
-/** CHBT (18 decimals) minted for `wei` at `rate` CHBT per ETH. */
-export function previewChbt(wei: bigint, rate: bigint): bigint {
+/** Tokens (18 decimals) minted for `wei` at `rate` tokens per ETH. */
+export function previewTokens(wei: bigint, rate: bigint): bigint {
   return wei * rate;
 }

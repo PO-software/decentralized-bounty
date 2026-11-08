@@ -1,14 +1,14 @@
 import type { Address } from "viem";
 import { useReadContract } from "wagmi";
 
-import { chbTokenAbi } from "../contracts";
+import { lintTokenAbi } from "../contracts";
 import type { ReadChain } from "./useReadChain";
 
-/** CHBT balance of any address on the read chain; undefined while unknown. */
-export function useChbtBalance(read: ReadChain, owner?: Address): bigint | undefined {
+/** Token (LINT) balance of any address on the read chain; undefined while unknown. */
+export function useTokenBalance(read: ReadChain, owner?: Address): bigint | undefined {
   const { data } = useReadContract({
-    address: read.deployment?.chbToken,
-    abi: chbTokenAbi,
+    address: read.deployment?.lintToken,
+    abi: lintTokenAbi,
     functionName: "balanceOf",
     args: owner ? [owner] : undefined,
     chainId: read.chainId,

@@ -1,10 +1,10 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useState } from "react";
 
-import { useBuyChbt } from "../hooks/useBuyChbt";
+import { useBuyTokens } from "../hooks/useBuyTokens";
 import { useReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
-import { parseEthInput, previewChbt, type AmountResult } from "../lib/amount";
+import { parseEthInput, previewTokens, type AmountResult } from "../lib/amount";
 import { txUrl } from "../lib/explorer";
 import { formatToken } from "../lib/format";
 import styles from "./ShopPage.module.css";
@@ -19,10 +19,11 @@ const invalidMessages: Record<Exclude<Invalid, "empty">, string> = {
 
 export function ShopPage() {
   const read = useReadChain();
-  const { rate, chbtBalance, ethBalance, refetchBalances } = useShopReads(read);
+  const { rate, symbol, tokenBalance, ethBalance, refetchBalances } = useShopReads(read);
+  const unit = symbol ?? "…";
   const { openConnectModal } = useConnectModal();
   const [input, setInput] = useState("");
-  const { state, buy, reset } = useBuyChbt(read, () => {
+  const { state, buy, reset } = useBuyTokens(read, () => {
     setInput("");
     void refetchBalances();
   });
@@ -32,7 +33,7 @@ export function ShopPage() {
   const showBalances = read.isConnected && !read.isWrongNetwork;
   const amount = parseEthInput(input);
   const tooMuch = amount.ok && showBalances && ethBalance !== undefined && amount.wei > ethBalance;
-  // Never send before the user has seen the CHBT they'll get (needs the rate), and only
+  // Never send before the user has seen the tokens they'll get (needs the rate), and only
   // from a supported network.
   const canBuy = amount.ok && !tooMuch && !busy && rate !== undefined && showBalances;
 
@@ -40,16 +41,16 @@ export function ShopPage() {
   if (!amount.ok && amount.reason !== "empty") hint = invalidMessages[amount.reason];
   else if (tooMuch) hint = `Not enough ETH (you have ${formatToken(ethBalance)})`;
   else if (amount.ok && rate !== undefined)
-    hint = `${formatToken(amount.wei)} ETH → ${formatToken(previewChbt(amount.wei, rate))} CHBT`;
+    hint = `${formatToken(amount.wei)} ETH → ${formatToken(previewTokens(amount.wei, rate))} ${unit}`;
 
   return (
     <section className={styles.card} aria-label="shop">
       <p className={styles.label}>your balance</p>
       <p className={styles.balance}>
-        {showBalances && chbtBalance !== undefined ? `${formatToken(chbtBalance)} CHBT` : "—"}
+        {showBalances && tokenBalance !== undefined ? `${formatToken(tokenBalance)} ${unit}` : "—"}
       </p>
       <p className={styles.rate}>
-        1 ETH = {rate === undefined ? "…" : formatToken(rate, 0)} CHBT
+        1 ETH = {rate === undefined ? "…" : formatToken(rate, 0)} {unit}
         {showBalances && ethBalance !== undefined && ` · you have ${formatToken(ethBalance)} ETH`}
       </p>
 
@@ -123,7 +124,7 @@ export function ShopPage() {
         )}
         {state.status === "success" && (
           <p className={`${styles.notice} ${styles.success}`}>
-            ✓ You bought {formatToken(state.minted)} CHBT for {formatToken(state.paid)} ETH.{" "}
+            ✓ You bought {formatToken(state.minted)} {unit} for {formatToken(state.paid)} ETH.{" "}
             {link ? (
               <a href={link} target="_blank" rel="noreferrer">
                 See the proof on Etherscan ↗

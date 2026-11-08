@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type Address, getAddress, isAddress, isAddressEqual } from "viem";
 
-import { useChbtBalance } from "../hooks/useChbtBalance";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { usePurchases } from "../hooks/usePurchases";
 import { useReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
@@ -13,10 +13,11 @@ import styles from "./ProfilePage.module.css";
 export function ProfilePage() {
   const { address: param = "" } = useParams();
   const read = useReadChain();
-  const { rate } = useShopReads(read);
+  const { rate, symbol } = useShopReads(read);
+  const unit = symbol ?? "…";
   const buyer = isAddress(param, { strict: false }) ? getAddress(param) : undefined;
   const { purchases, isLoading, isError } = usePurchases(read, buyer, rate);
-  const balance = useChbtBalance(read, buyer);
+  const balance = useTokenBalance(read, buyer);
   useFollowAccountSwitch(read.account, buyer);
 
   if (!buyer) {
@@ -45,7 +46,7 @@ export function ProfilePage() {
   } else if (purchases.length === 0) {
     body = (
       <p className={styles.muted}>
-        <span>no purchases yet</span> · <Link to="/shop">buy CHBT in the shop</Link>
+        <span>no purchases yet</span> · <Link to="/shop">buy {symbol ?? "tokens"} in the shop</Link>
       </p>
     );
   } else {
@@ -67,7 +68,9 @@ export function ProfilePage() {
                 <tr key={purchase.txHash}>
                   <td>{formatDateTime(purchase.timestamp)}</td>
                   <td>{formatToken(purchase.eth)} ETH</td>
-                  <td className={styles.gain}>+{formatToken(purchase.chbt)} CHBT</td>
+                  <td className={styles.gain}>
+                    +{formatToken(purchase.tokens)} {unit}
+                  </td>
                   <td>
                     {url ? (
                       <a href={url} target="_blank" rel="noreferrer">
@@ -92,7 +95,7 @@ export function ProfilePage() {
       <p className={styles.who}>{buyer}</p>
       <p className={styles.balanceLine}>
         <span className={styles.muted}>balance</span>{" "}
-        <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} CHBT`}</span>
+        <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} ${unit}`}</span>
       </p>
       {body}
     </section>

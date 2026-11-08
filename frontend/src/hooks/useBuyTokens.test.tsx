@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "wagmi";
 
 import { shopAbi } from "../contracts";
-import { useBuyChbt } from "./useBuyChbt";
+import { useBuyTokens } from "./useBuyTokens";
 import { type ReadChain, useReadChain } from "./useReadChain";
 
 const mocks = vi.hoisted(() => ({ writeContractAsync: vi.fn(), waitForReceipt: vi.fn() }));
@@ -40,7 +40,7 @@ const read = (account: Address = USER1): ReadChain => ({
   account,
   isConnected: true,
   isWrongNetwork: false,
-  deployment: { shop: SHOP, chbToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c", shopDeployBlock: 2n },
+  deployment: { shop: SHOP, lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c", shopDeployBlock: 2n },
   defaultChainName: "Hardhat",
   switchToDefault: () => {},
 });
@@ -61,7 +61,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-describe("useBuyChbt", () => {
+describe("useBuyTokens", () => {
   beforeEach(() => {
     mocks.writeContractAsync.mockReset();
     mocks.waitForReceipt.mockReset();
@@ -73,7 +73,7 @@ describe("useBuyChbt", () => {
     mocks.writeContractAsync.mockReturnValue(write.promise);
     mocks.waitForReceipt.mockReturnValue(mined.promise);
     const onConfirmed = vi.fn();
-    const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
+    const { result } = renderHook(() => useBuyTokens(read(), onConfirmed));
 
     let done!: Promise<void>;
     act(() => {
@@ -98,7 +98,7 @@ describe("useBuyChbt", () => {
 
   it("reports a rejection", async () => {
     mocks.writeContractAsync.mockRejectedValue(new UserRejectedRequestError(new Error("denied")));
-    const { result } = renderHook(() => useBuyChbt(read(), vi.fn()));
+    const { result } = renderHook(() => useBuyTokens(read(), vi.fn()));
 
     await act(() => result.current.buy(HALF_ETH));
 
@@ -112,7 +112,7 @@ describe("useBuyChbt", () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
     mocks.waitForReceipt.mockResolvedValue(receipt("reverted"));
     const onConfirmed = vi.fn();
-    const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
+    const { result } = renderHook(() => useBuyTokens(read(), onConfirmed));
 
     await act(() => result.current.buy(HALF_ETH));
 
@@ -128,7 +128,7 @@ describe("useBuyChbt", () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
     mocks.waitForReceipt.mockResolvedValue(receipt("success", []));
     const onConfirmed = vi.fn();
-    const { result } = renderHook(() => useBuyChbt(read(), onConfirmed));
+    const { result } = renderHook(() => useBuyTokens(read(), onConfirmed));
 
     await act(() => result.current.buy(HALF_ETH));
 
@@ -143,7 +143,7 @@ describe("useBuyChbt", () => {
   it("resets to idle when the account or chain changes", async () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
     mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
-    const { result, rerender } = renderHook(({ chain }) => useBuyChbt(chain, vi.fn()), {
+    const { result, rerender } = renderHook(({ chain }) => useBuyTokens(chain, vi.fn()), {
       initialProps: { chain: read(USER1) },
     });
     await act(() => result.current.buy(HALF_ETH));
@@ -165,7 +165,7 @@ describe("useBuyChbt", () => {
     mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
     const onLocalChain = { isConnected: true, address: USER1, chainId: 31337 };
     vi.mocked(useAccount).mockReturnValue(onLocalChain as ReturnType<typeof useAccount>);
-    const { result, rerender } = renderHook(() => useBuyChbt(useReadChain(), vi.fn()));
+    const { result, rerender } = renderHook(() => useBuyTokens(useReadChain(), vi.fn()));
     await act(() => result.current.buy(HALF_ETH));
     expect(result.current.state.status).toBe("success");
 

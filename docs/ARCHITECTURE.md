@@ -39,7 +39,7 @@ them, and for fixing them **well**:
   otherwise to the best PR once the deadline and review period are over. If nobody
   reaches the first rung, the owner gets the reward back.
 
-Rewards, fees and stakes are paid in **CHBT** (Code enHancement Bounty Token), an ERC-20
+Rewards, fees and stakes are paid in **LINT** (Lint Token), an ERC-20
 token sold at a fixed price for Sepolia ETH.
 
 Bounties may target any measurable code aspect: performance, security, gas
@@ -63,7 +63,7 @@ optimization, code quality, etc.
 - Mainnet deployment, audits, upgradeable contracts.
 - An on-chain link between GitHub and the contract (contracts cannot call GitHub).
 - Decentralized dispute resolution / arbitration.
-- Selling CHBT back to the shop for ETH (CHBT earned can be reused to fund bounties
+- Selling LINT back to the shop for ETH (LINT earned can be reused to fund bounties
   or to stake as a reviewer) **(Claude's call — to confirm)**.
 
 **Anti-goals** (would make the project a failure even if it "works")
@@ -77,9 +77,9 @@ optimization, code quality, etc.
 
 | Actor | Who | Can |
 |---|---|---|
-| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, set the CHBT price, withdraw shop ETH |
-| **Bounty owner** | Any wallet | Buy CHBT, create a bounty, cancel it while it is still waiting for reviewers |
-| **Reviewer** | A wallet added to the pool by the admin | Take a seat on a bounty by staking CHBT, score submissions, earn fees |
+| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, set the LINT price, withdraw shop ETH |
+| **Bounty owner** | Any wallet | Buy LINT, create a bounty, cancel it while it is still waiting for reviewers |
+| **Reviewer** | A wallet added to the pool by the admin | Take a seat on a bounty by staking LINT, score submissions, earn fees |
 | **Hunter** | Any wallet | Submit one PR per bounty by locking a small stake (anti-spam), earn rewards |
 | **Keeper** | Automated job (see §6.4) | Close bounties whose review period has ended |
 | **Anyone** | Any wallet | Close a bounty whose review period has ended (manual fallback) |
@@ -91,11 +91,11 @@ own bounty; a seated reviewer cannot be a hunter on that bounty.
 
 ### 4.1 Token and shop
 
-- **CHBT** is a standard ERC-20 with 18 decimals, no transfer hooks.
-- **CHBTShop** sells CHBT at a fixed rate (e.g. 1 ETH = 1,000 CHBT). The shop **mints**
-  CHBT on purchase, so it can never run out **(Claude's call)**. The admin can change the
+- **LINT** is a standard ERC-20 with 18 decimals, no transfer hooks.
+- **Shop** sells LINT at a fixed rate (e.g. 1 ETH = 1,000 LINT). The shop **mints**
+  LINT on purchase, so it can never run out **(Claude's call)**. The admin can change the
   rate and withdraw the collected ETH.
-- Everyone buys CHBT from the shop: owners to fund bounties, reviewers to stake.
+- Everyone buys LINT from the shop: owners to fund bounties, reviewers to stake.
 
 ### 4.2 Reviewer pool
 
@@ -115,9 +115,9 @@ The owner first opens an issue on GitHub, then creates the bounty with:
 | Submission deadline | Absolute timestamp, in the future, at most `maxSubmissionWindow` away (§4.11) |
 | Review period | Duration after the deadline during which reviewers finish scoring, between `minReviewPeriod` and `maxReviewPeriod` (§4.11) |
 | Seats | Number of reviewers: **3 or 5** (odd, so the median is a real score) |
-| Reviewer fee | Total CHBT for all reviewers, paid **on top of** the reward, > 0 |
-| Reviewer stake | CHBT each reviewer must lock to take a seat, > 0 |
-| Hunter stake | CHBT each hunter must lock to submit (anti-spam), **≥ 10% of the max reward** (protocol minimum, §4.11) |
+| Reviewer fee | Total LINT for all reviewers, paid **on top of** the reward, > 0 |
+| Reviewer stake | LINT each reviewer must lock to take a seat, > 0 |
+| Hunter stake | LINT each hunter must lock to submit (anti-spam), **≥ 10% of the max reward** (protocol minimum, §4.11) |
 
 All tier rewards are > 0. The frontend form mirrors every bound so invalid bounties are
 caught before the transaction.
@@ -265,10 +265,10 @@ Ratings are informative only: they never block an action.
 
 ### 4.10 Worked example
 
-Ladder for "main screen loads in 10 s": tier 1 = < 5 s → 10 CHBT · tier 2 = < 3 s → 25 ·
+Ladder for "main screen loads in 10 s": tier 1 = < 5 s → 10 LINT · tier 2 = < 3 s → 25 ·
 tier 3 = < 2 s → 50 · tier 4 = < 1 s → **100 (max)**. Seats: 3 · fee: 15 ·
 reviewer stake: 20 · hunter stake: 10 (the 10% minimum).
-The owner locks **115 CHBT**; Alice, Bob and Carol lock **20** each; each hunter locks **10**.
+The owner locks **115 LINT**; Alice, Bob and Carol lock **20** each; each hunter locks **10**.
 
 **Scenario A — early close.** Dave's PR gets 4, 4, 3 → median 4 = top tier. In the
 transaction of the third score: Dave +100 reward +10 stake back, Alice/Bob/Carol each +5
@@ -322,8 +322,8 @@ flowchart LR
 
     subgraph dApp["Code Enhancement Bounty dApp"]
         UC1["Manage reviewer pool"]
-        UC2["Set CHBT price / withdraw ETH"]
-        UC3["Buy CHBT"]
+        UC2["Set LINT price / withdraw ETH"]
+        UC3["Buy LINT"]
         UC4["Create bounty"]
         UC5["Cancel bounty (seats not filled)"]
         UC6["Take a reviewer seat (stake)"]
@@ -375,7 +375,7 @@ sequenceDiagram
     actor H as Hunter
     participant GH as GitHub
     participant FE as Frontend
-    participant T as CHBToken
+    participant T as LintToken
     participant BM as BountyManager
 
     O->>GH: Open issue #35;42
@@ -419,7 +419,7 @@ sequenceDiagram
     participant K as Closer (CRE workflow via adapter, or backup keeper)
     participant RPC as Sepolia RPC
     participant BM as BountyManager
-    participant T as CHBToken
+    participant T as LintToken
 
     K->>RPC: read bountyCount()
     K->>RPC: multicall isFinalizable(id) for open bounties
@@ -448,8 +448,8 @@ flowchart TB
     end
 
     subgraph Sepolia["Ethereum Sepolia"]
-        TOK["CHBToken (ERC-20)"]
-        SHOP["CHBTShop"]
+        TOK["LintToken (ERC-20)"]
+        SHOP["Shop"]
         BM["BountyManager"]
     end
 
@@ -481,12 +481,12 @@ author's choice. The frontend and keeper will be adapted to the final ABI.
 
 ```mermaid
 classDiagram
-    class CHBToken {
+    class LintToken {
         <<ERC20Burnable>>
         +address minter
         +mint(to, amount) onlyMinter
     }
-    class CHBTShop {
+    class Shop {
         <<Ownable2Step>>
         +uint256 tokensPerEth
         +buy() payable
@@ -512,8 +512,8 @@ classDiagram
         +bountyCount() view
         +isReviewer(addr) view
     }
-    CHBTShop --> CHBToken : mints
-    BountyManager --> CHBToken : escrows & pays
+    Shop --> LintToken : mints
+    BountyManager --> LintToken : escrows & pays
 ```
 
 **Suggested events** (they feed the frontend and the reputation system — index the
@@ -543,7 +543,7 @@ addresses so they can be filtered):
   bounties off-chain with view calls.
 - Checks-effects-interactions + `nonReentrant` on functions that move tokens; mark the
   bounty `Closed` **before** transferring.
-- Use `SafeERC20`. Since CHBT has no hooks, direct ("push") payouts in `finalize` are
+- Use `SafeERC20`. Since LINT has no hooks, direct ("push") payouts in `finalize` are
   acceptable; a pull/claim pattern is listed as future work.
 - `finalize` must never revert for a reason a participant controls (otherwise funds get
   stuck — anti-goal).
@@ -551,7 +551,7 @@ addresses so they can be filtered):
   bounty struct, plus `createdAtBlock` (§4.3).
 - `isFinalizable(id)` is true when `WaitingReviewers && now ≥ deadline` or
   `Active && now ≥ deadline + reviewPeriod`.
-- CHBT is **burnable** (slashed stakes nobody earned are burned, §4.7).
+- LINT is **burnable** (slashed stakes nobody earned are burned, §4.7).
 - `renounceOwnership` is overridden to revert on the shop and the manager (otherwise shop
   ETH or the reviewer pool could be frozen forever).
 
@@ -565,7 +565,7 @@ addresses so they can be filtered):
   deploys the token and is its minter by construction.
 
 **Interface freeze (end of week 1).** The author commits the Solidity **interfaces**
-(`IBountyManager`, `ICHBTShop`: functions, structs, events). That is the contract between
+(`IBountyManager`, `IShop`: functions, structs, events). That is the contract between
 the Solidity and the frontend: until then the frontend is built against a hand-written
 TypeScript ABI matching this section; afterwards the ABI is generated from the compiled
 artifacts. Any later interface change is announced so the frontend can follow.
@@ -591,7 +591,7 @@ artifacts. Any later interface change is announced so the frontend can follow.
 | `/` | Bounty list | Filter by status & category, sort by reward / deadline |
 | `/bounties/new` | Create bounty | Issue check, ladder editor, `approve` + `createBounty` |
 | `/bounties/:id` | Bounty detail | Issue & ladder, timeline, reviewers with trust badges, submissions with scores. Role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
-| `/shop` | Buy CHBT | Rate, balance, `buy` |
+| `/shop` | Buy LINT | Rate, balance, `buy` |
 | `/profile/:address` | Profile | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
 | `/admin` | Admin (admin wallet only) | Add/remove reviewers, set rate, withdraw ETH |
 
@@ -786,7 +786,7 @@ Vercel's own Git auto-deploy is disabled so that all deploys go through the pipe
 ```
 decentralized-bounty/
 ├── contracts/                  Hardhat 3 project (author)
-│   ├── contracts/              CHBToken · CHBTShop · BountyManager · FinalizerAdapter
+│   ├── contracts/              LintToken · Shop · BountyManager · FinalizerAdapter
 │   ├── test/                   node:test + viem tests (author)
 │   ├── ignition/modules/       Deployment module (Claude)
 │   ├── ignition/deployments/   Committed deployment records
@@ -856,7 +856,7 @@ What the contract review will look for:
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
 | wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
-| CHBT cannot be sold back for ETH | Reusable on the platform | Buy-back in the shop |
+| LINT cannot be sold back for ETH | Reusable on the platform | Buy-back in the shop |
 | A bounty owner could try to fill the 20 slots from throwaway wallets so real hunters can't submit | Minimum hunter stake (10% of max reward) burned for 0-score submissions: blocking costs ~2× the reward | Larger or dynamic submission caps |
 | An honest hunter whose fix fails completely (score 0) loses their stake | Stake is small (≥ 10% of max reward, set by the owner); refunded if reviewers didn't score it | — |
 | Push payouts in `finalize` | Plain ERC-20 without hooks | Pull/claim pattern |
@@ -865,7 +865,7 @@ What the contract review will look for:
 
 | Week | Project author (Solidity) | Claude |
 |---|---|---|
-| Nov 6–15 | **Request CRE deploy access (day 1).** Commit interfaces (ABI freeze). CHBToken, CHBTShop, pool, `createBounty`, `joinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
+| Nov 6–15 | **Request CRE deploy access (day 1).** Commit interfaces (ABI freeze). LintToken, Shop, pool, `createBounty`, `joinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
 | Nov 16–22 | `submit`, `scoreSubmissions`, median, early close, `finalize` + tests | Bounty list / detail / create, GitHub verification, backup keeper, contract review #1 |
 | Nov 23–29 | `FinalizerAdapter`, edge cases, events, coverage | Scoring UI, profile & reputation, CRE workflow, deploy workflows, contract review #2 |
 | Nov 30–Dec 6 | Fixes from review, trigger the Sepolia deploy workflow, deploy the CRE workflow | Frontend tests, Vercel production, end-to-end demo rehearsal |
@@ -876,13 +876,13 @@ What the contract review will look for:
 **Decided by the project author**
 
 - Reviewers form a **global pool** managed by the contract owner (admin).
-- Reviewers take seats on a bounty **by staking CHBT, first come first served**.
+- Reviewers take seats on a bounty **by staking LINT, first come first served**.
 - **Only reviewers score**; the bounty owner has no influence on the score.
 - **Every participating reviewer earns a fee**; reviewer staking/fees are in version 1.
 - **Hunters stake to submit** (anti-spam) and get the stake back at closing, win or lose,
   **unless their submission's final score is 0** — then the stake is burned. Minimum hunter
   stake: 10% of the max reward.
-- CHBT is sold by a **fixed-price shop for Sepolia ETH**.
+- LINT is sold by a **fixed-price shop for Sepolia ETH**.
 - Reputation is computed from **events**, not stored in the contract.
 - Training-level simplicity: prefer simple mechanisms, list robust ones as future work.
 - Hardhat 3 with viem (node:test).

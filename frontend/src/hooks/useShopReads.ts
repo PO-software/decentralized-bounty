@@ -1,12 +1,14 @@
 import { useBalance, useReadContract } from "wagmi";
 
-import { chbTokenAbi, shopAbi } from "../contracts";
+import { lintTokenAbi, shopAbi } from "../contracts";
 import type { ReadChain } from "./useReadChain";
 
 export type ShopReads = {
-  /** CHBT per ETH, read from Shop.RATE(). */
+  /** Tokens per ETH, read from Shop.RATE(). */
   rate?: bigint;
-  chbtBalance?: bigint;
+  /** The token's symbol, read from the token contract (e.g. "LINT"). */
+  symbol?: string;
+  tokenBalance?: bigint;
   ethBalance?: bigint;
   refetchBalances: () => Promise<void>;
 };
@@ -21,9 +23,16 @@ export function useShopReads(read: ReadChain): ShopReads {
     chainId,
     query: { enabled: deployment !== undefined, staleTime: Infinity },
   });
-  const chbt = useReadContract({
-    address: deployment?.chbToken,
-    abi: chbTokenAbi,
+  const symbol = useReadContract({
+    address: deployment?.lintToken,
+    abi: lintTokenAbi,
+    functionName: "symbol",
+    chainId,
+    query: { enabled: deployment !== undefined, staleTime: Infinity },
+  });
+  const tokens = useReadContract({
+    address: deployment?.lintToken,
+    abi: lintTokenAbi,
     functionName: "balanceOf",
     args: account ? [account] : undefined,
     chainId,
@@ -33,10 +42,11 @@ export function useShopReads(read: ReadChain): ShopReads {
 
   return {
     rate: rate.data === undefined ? undefined : BigInt(rate.data),
-    chbtBalance: chbt.data,
+    symbol: symbol.data,
+    tokenBalance: tokens.data,
     ethBalance: eth.data?.value,
     refetchBalances: async () => {
-      await Promise.all([chbt.refetch(), eth.refetch()]);
+      await Promise.all([tokens.refetch(), eth.refetch()]);
     },
   };
 }

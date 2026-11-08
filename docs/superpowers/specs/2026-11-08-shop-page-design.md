@@ -4,8 +4,8 @@ Date: 2026-11-08 · Status: draft for approval · Parent design: [ARCHITECTURE.m
 
 ## 1. Intent
 
-First slice of the React frontend. It must let the author show the jury, live, that CHBT is
-bought on-chain: **the rate, my CHBT balance, and my new balance after buying** (author's
+First slice of the React frontend. It must let the author show the jury, live, that LINT is
+bought on-chain: **the rate, my LINT balance, and my new balance after buying** (author's
 words). It also lays the foundation every later page reuses: app shell, wallet connection,
 chain and contract configuration, test setup.
 
@@ -13,8 +13,8 @@ chain and contract configuration, test setup.
 
 **Goals**
 
-- A Shop page where a connected user sees the rate and their CHBT balance, types an ETH
-  amount, sees the CHBT they will get, buys, and then sees a clear success message with the
+- A Shop page where a connected user sees the rate and their LINT balance, types an ETH
+  amount, sees the LINT they will get, buys, and then sees a clear success message with the
   Etherscan proof and their updated balance.
 - A first Profile page that lists the user's past purchases.
 - A foundation the bounty, admin and profile features plug into without rework.
@@ -25,13 +25,13 @@ chain and contract configuration, test setup.
 - Bounty pages (list, create, detail): the "bounties" menu entry shows a "coming soon" page.
 - Admin page (withdraw, reviewer pool), reputation, GitHub checks.
 - CI workflows and Vercel deployment: next slice.
-- Selling CHBT back (not in the product).
+- Selling LINT back (not in the product).
 
 **Anti-goals (a failure even if it works)**
 
 - Showing a balance computed in the browser as if it were confirmed: the balance after a
   purchase is always read back from the chain.
-- Sending a transaction before the user has seen the exact CHBT amount they will receive.
+- Sending a transaction before the user has seen the exact LINT amount they will receive.
 - Any secret in the bundle. Only public config (RPC URL with a domain-restricted key,
   WalletConnect project ID) goes in `VITE_*` variables.
 
@@ -54,8 +54,8 @@ disconnect) shows a "Connect your wallet to use this page." prompt instead of th
 
 ### 3.3 Shop page (`/shop`) — layout C, decided by the author
 
-One card: **your balance** (big, CHBT) · the **rate** (`1 ETH = 1,000 CHBT`) and the ETH the
-wallet holds · one line with the ETH amount field, the live preview (`0.5 ETH → 500 CHBT`)
+One card: **your balance** (big, LINT) · the **rate** (`1 ETH = 1,000 LINT`) and the ETH the
+wallet holds · one line with the ETH amount field, the live preview (`0.5 ETH → 500 LINT`)
 and the action button. No purchase history on this page (author's decision).
 
 | State | What the card shows | Button |
@@ -66,7 +66,7 @@ and the action button. No purchase history on this page (author's decision).
 | Ready | Balance, rate, ETH held, field + preview | `buy` (disabled until the amount is valid) |
 | Waiting for the wallet | Spinner: "confirm in your wallet…" | disabled |
 | Waiting for the block | Spinner: "transaction sent, waiting for the block", tx link | disabled |
-| Done | **Success message** "You bought 500 CHBT for 0.5 ETH" + "See the proof on Etherscan ↗"; balance refreshed from the chain. No receipt table (author's decision) | `buy` again, field cleared |
+| Done | **Success message** "You bought 500 LINT for 0.5 ETH" + "See the proof on Etherscan ↗"; balance refreshed from the chain. No receipt table (author's decision) | `buy` again, field cleared |
 | Error | Plain-language message; balance unchanged | `buy` |
 
 Errors in plain words: rejected in the wallet ("nothing was spent"), not enough ETH
@@ -79,18 +79,18 @@ width.
 
 ### 3.4 Profile page (`/profile/:address`) — balance and purchases for now
 
-Under the address: the **CHBT balance** of that address (author's request, 2026-11-08;
+Under the address: the **LINT balance** of that address (author's request, 2026-11-08;
 `—` while unknown). Section "your purchases" (or "purchases" when viewing another address): one row per
-`TokenBought` event for that buyer, newest first: date · ETH paid · CHBT received · tx
+`TokenBought` event for that buyer, newest first: date · ETH paid · LINT received · tx
 link. Empty state: "no purchases yet" with a link to the shop. Bounty sections come later.
 
 ## 4. Constraints (facts)
 
 - **Contracts today** (`contracts/contracts/`): `Shop.buy()` payable, reverts
-  `MinimalAmountRequired()` on 0 ETH; `Shop.token()` returns the CHBToken address;
-  `event TokenBought(address indexed buyer, uint256 amount)` (amount = CHBT, 18 decimals);
-  the rate is a **public** constant read with `Shop.RATE()` (`uint16`, 1000 = CHBT per
-  ETH, both 18 decimals). CHBToken is a standard ERC-20 with 18 decimals. ETH paid =
+  `MinimalAmountRequired()` on 0 ETH; `Shop.token()` returns the LintToken address;
+  `event TokenBought(address indexed buyer, uint256 amount)` (amount = LINT, 18 decimals);
+  the rate is a **public** constant read with `Shop.RATE()` (`uint16`, 1000 = LINT per
+  ETH, both 18 decimals). LintToken is a standard ERC-20 with 18 decimals. ETH paid =
   `amount / rate`.
 - **Not on Sepolia yet.** Deploying waits for the author's ownership changes
   (`Ownable2Step` + `initialOwner`, disabled `renounceOwnership`). Until then the demo runs
@@ -98,7 +98,7 @@ link. Empty state: "no purchases yet" with a link to the shop. Bounty sections c
 - **Local chain:** `npx hardhat node` serves chain 31337 on `http://localhost:8545`;
   Hardhat 3 predefines the `localhost` network, so
   `npx hardhat ignition deploy --network localhost ignition/modules/BountyManager.ts`
-  deploys Shop + CHBToken + BountyManager there.
+  deploys Shop + LintToken + BountyManager there.
 - **Stack** (ARCHITECTURE §6.3.1): Vite + React + TypeScript, wagmi + viem, RainbowKit,
   TanStack Query, React Router, Vitest + React Testing Library.
 - **Library versions:** RainbowKit's latest (2.2.11, July 2026) still requires wagmi 2
@@ -116,12 +116,12 @@ link. Empty state: "no purchases yet" with a link to the shop. Bounty sections c
 ## 5. Claude's calls (change any of them)
 
 - **Code layout** follows ARCHITECTURE §6.3.3: `frontend/src/{pages,components,hooks,lib,contracts}`.
-  Pure logic (amount parsing/validation, CHBT preview, formatting, error → message, log
+  Pure logic (amount parsing/validation, LINT preview, formatting, error → message, log
   chunking) lives in `lib/` with no React, so it is unit-tested directly.
 - **Contract data for the frontend** comes from a script, `scripts/export-abi.ts` (repo
   root, as in ARCHITECTURE §6.7): it reads the Hardhat artifacts and the Ignition
   deployment folders and writes `frontend/src/contracts/` — ABIs `as const` (for viem type
-  inference) and, per chain id, the Shop and CHBToken addresses plus the shop's deployment
+  inference) and, per chain id, the Shop and LintToken addresses plus the shop's deployment
   block. A chain with no entry = "shop not deployed on this network". Local-chain
   deployment folders (`chain-31337`) stay git-ignored; the script is re-run after each
   local deploy.

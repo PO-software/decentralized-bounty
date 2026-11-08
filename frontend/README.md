@@ -1,6 +1,6 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: wallet connection, the CHBT shop and the
+React single-page app for Code Enhancement Bounty: wallet connection, the LINT shop and the
 purchase history on the profile page.
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
@@ -71,7 +71,7 @@ From the repo root, `node --test scripts/` runs the export script's tests.
 src/
   contracts/   generated ABIs + per-chain addresses (scripts/export-abi.ts), getDeployment()
   lib/         pure logic: amount parsing, formatting, errors, explorer links, purchase logs
-  hooks/       wagmi access: useReadChain, useShopReads, useBuyChbt, usePurchases
+  hooks/       wagmi access: useReadChain, useShopReads, useBuyTokens, useTokenBalance, usePurchases
   pages/       ShopPage, ProfilePage, ProfileIndexPage, ComingSoonPage
   components/  AppShell (top bar + routes outlet)
   styles/      design tokens + global styles (dark "dev terminal" look)

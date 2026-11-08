@@ -52,8 +52,8 @@ describe("fetchPurchases", () => {
       expect.objectContaining({ address: SHOP, eventName: "TokenBought", args: { buyer: USER1 } }),
     );
     expect(purchases).toEqual([
-      { txHash: hash(20_001), blockNumber: 20_001n, timestamp: 1_794_020_001n, chbt: 250n * 10n ** 18n, eth: 25n * 10n ** 16n },
-      { txHash: hash(3), blockNumber: 3n, timestamp: 1_794_000_003n, chbt: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
+      { txHash: hash(20_001), blockNumber: 20_001n, timestamp: 1_794_020_001n, tokens: 250n * 10n ** 18n, eth: 25n * 10n ** 16n },
+      { txHash: hash(3), blockNumber: 3n, timestamp: 1_794_000_003n, tokens: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
     ]);
   });
 

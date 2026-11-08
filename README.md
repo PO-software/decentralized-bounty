@@ -5,8 +5,8 @@
 A decentralized application on Ethereum (Sepolia) where project owners post bounties for
 code improvements (performance, security, gas optimization, code quality…). Anyone can
 submit a pull request; independent reviewers score it against a **reward ladder**; the
-smart contract pays the best fix automatically. Rewards are paid in **CHBT** (Code
-enHancement Bounty Token), an ERC-20 token sold at a fixed price for Sepolia ETH.
+smart contract pays the best fix automatically. Rewards are paid in **LINT** (Lint Token), an ERC-20
+token sold at a fixed price for Sepolia ETH.
 
 > Degree project for a Solidity / dApp development training course — hand-in December 2026.
 > Full analysis and architecture: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
@@ -17,8 +17,8 @@ enHancement Bounty Token), an ERC-20 token sold at a fixed price for Sepolia ETH
 
 ```mermaid
 flowchart LR
-    A["1 · Owner opens a GitHub issue<br/>and locks a CHBT reward ladder"] --> B["2 · Reviewers from the pool<br/>take seats by staking CHBT"]
-    B --> C["3 · Hunters stake a little CHBT<br/>and submit their PR"]
+    A["1 · Owner opens a GitHub issue<br/>and locks a LINT reward ladder"] --> B["2 · Reviewers from the pool<br/>take seats by staking LINT"]
+    B --> C["3 · Hunters stake a little LINT<br/>and submit their PR"]
     C --> D["4 · Reviewers score each PR<br/>final score = median"]
     D -->|"top tier reached"| E["💰 Hunter paid immediately"]
     D -->|"deadline + review period"| F["⏱️ Automatic closing:<br/>best PR paid its tier,<br/>rest refunded to owner"]
@@ -28,24 +28,24 @@ flowchart LR
 
 | Score | Result | Reward |
 |---|---|---|
-| 4 | loading < 1 s | **100 CHBT (max)** |
-| 3 | 1 s ≤ loading < 2 s | 50 CHBT |
-| 2 | 2 s ≤ loading < 3 s | 25 CHBT |
-| 1 | 3 s ≤ loading < 5 s | 10 CHBT |
+| 4 | loading < 1 s | **100 LINT (max)** |
+| 3 | 1 s ≤ loading < 2 s | 50 LINT |
+| 2 | 2 s ≤ loading < 3 s | 25 LINT |
+| 1 | 3 s ≤ loading < 5 s | 10 LINT |
 
 A first hunter's PR gets a median score of 2: they are the current leader. A second
-hunter's PR reaches 4: they are paid 100 CHBT at once and the bounty closes. Had nobody
-reached tier 4, the leader would have received 25 CHBT after the deadline and the owner
-75 CHBT back. Had nobody reached tier 1, the owner would have been fully refunded.
+hunter's PR reaches 4: they are paid 100 LINT at once and the bounty closes. Had nobody
+reached tier 4, the leader would have received 25 LINT after the deadline and the owner
+75 LINT back. Had nobody reached tier 1, the owner would have been fully refunded.
 
 ## Roles
 
 | Role | Does |
 |---|---|
-| **Admin** | Manages the global reviewer pool and the CHBT shop |
-| **Bounty owner** | Buys CHBT, creates bounties linked to GitHub issues |
-| **Reviewer** | Stakes CHBT to take a seat on a bounty, scores PRs, earns a fee (loses the stake if they don't do the job) |
-| **Hunter** | Stakes a little CHBT and submits a PR; earns the reward of the tier reached. The stake is refunded at closing, unless the PR scores 0 (then it is burned) |
+| **Admin** | Manages the global reviewer pool and the LINT shop |
+| **Bounty owner** | Buys LINT, creates bounties linked to GitHub issues |
+| **Reviewer** | Stakes LINT to take a seat on a bounty, scores PRs, earns a fee (loses the stake if they don't do the job) |
+| **Hunter** | Stakes a little LINT and submits a PR; earns the reward of the tier reached. The stake is refunded at closing, unless the PR scores 0 (then it is burned) |
 
 Reviewer reputation (no-shows, distance from the median) is computed from on-chain
 events and shown in the app.
@@ -55,7 +55,7 @@ events and shown in the app.
 ```mermaid
 flowchart LR
     User["Browser + wallet"] --> FE["React frontend<br/>(Vercel)"]
-    FE --> SC["Smart contracts on Sepolia<br/>CHBToken · CHBTShop · BountyManager · FinalizerAdapter"]
+    FE --> SC["Smart contracts on Sepolia<br/>LintToken · Shop · BountyManager · FinalizerAdapter"]
     FE --> GH["GitHub API<br/>(issue & PR checks)"]
     CRE["Chainlink CRE<br/>closing workflow"] -->|finalize expired bounties| SC
     CI["GitHub Actions<br/>CI · deploy · backup keeper"] --> SC
@@ -85,7 +85,7 @@ docs/        Analysis & architecture
 
 🚧 In progress — design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-- **Frontend:** app shell, wallet connection, CHBT shop and purchase history on the
+- **Frontend:** app shell, wallet connection, LINT shop and purchase history on the
   profile page. Run it locally with [frontend/README.md](frontend/README.md).
 - **Next:** bounty pages, CI/CD, Sepolia deployment.
 

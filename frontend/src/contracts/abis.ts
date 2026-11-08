@@ -126,7 +126,7 @@ export const shopAbi = [
     "name": "token",
     "outputs": [
       {
-        "internalType": "contract CHBToken",
+        "internalType": "contract LintToken",
         "name": "",
         "type": "address"
       }
@@ -156,7 +156,7 @@ export const shopAbi = [
   }
 ] as const;
 
-export const chbTokenAbi = [
+export const lintTokenAbi = [
   {
     "inputs": [],
     "stateMutability": "nonpayable",
