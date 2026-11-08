@@ -1,15 +1,23 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useBuyChbt, type BuyState } from "../hooks/useBuyChbt";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
 import { useShopReads, type ShopReads } from "../hooks/useShopReads";
 import { ShopPage } from "./ShopPage";
 
-const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn(), switchToDefault: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  openConnectModal: vi.fn(),
+  switchToDefault: vi.fn(),
+  buy: vi.fn(),
+  reset: vi.fn(),
+  refetchBalances: vi.fn(async () => {}),
+}));
 
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
+vi.mock("../hooks/useBuyChbt", () => ({ useBuyChbt: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
@@ -35,23 +43,34 @@ const balances: ShopReads = {
   rate: 1000n,
   chbtBalance: 250n * 10n ** 18n,
   ethBalance: 24n * 10n ** 17n,
-  refetchBalances: async () => {},
+  refetchBalances: mocks.refetchBalances,
 };
 
-function setup(overrides: { read?: Partial<ReadChain>; reads?: Partial<ShopReads> } = {}) {
+const HASH = `0x${"ab".repeat(32)}` as const;
+
+function setup(
+  overrides: { read?: Partial<ReadChain>; reads?: Partial<ShopReads>; buy?: BuyState } = {},
+) {
   vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
   vi.mocked(useShopReads).mockReturnValue({ ...balances, ...overrides.reads });
+  vi.mocked(useBuyChbt).mockReturnValue({
+    state: overrides.buy ?? { status: "idle" },
+    buy: mocks.buy,
+    reset: mocks.reset,
+  });
   render(<ShopPage />);
   return { user: userEvent.setup() };
 }
+
+/** The onConfirmed callback the page handed to useBuyChbt. */
+const onConfirmedPassedToHook = () => vi.mocked(useBuyChbt).mock.calls.at(-1)![1];
 
 const buyButton = () => screen.getByRole("button", { name: "buy" });
 const amountField = () => screen.getByRole("textbox", { name: "ETH amount" });
 
 describe("ShopPage", () => {
   beforeEach(() => {
-    mocks.openConnectModal.mockClear();
-    mocks.switchToDefault.mockClear();
+    vi.clearAllMocks();
   });
 
   it("not connected: shows the rate, no balance, and a connect button", async () => {
@@ -116,5 +135,79 @@ describe("ShopPage", () => {
 
     expect(screen.queryByText(/^Enter /)).not.toBeInTheDocument();
     expect(buyButton()).toBeDisabled();
+  });
+
+  describe("buying", () => {
+    it("buys the typed amount", async () => {
+      const { user } = setup();
+
+      await user.type(amountField(), "0.5");
+      await user.click(buyButton());
+
+      expect(mocks.buy).toHaveBeenCalledWith(500000000000000000n);
+    });
+
+    it("waiting for the wallet: says so and disables buy", () => {
+      setup({ buy: { status: "wallet" } });
+
+      expect(screen.getByRole("status")).toHaveTextContent("confirm in your wallet…");
+      expect(buyButton()).toBeDisabled();
+    });
+
+    it("waiting for the block on Sepolia: links to the transaction", () => {
+      setup({ buy: { status: "mining", hash: HASH } });
+
+      expect(screen.getByRole("status")).toHaveTextContent("transaction sent, waiting for the block");
+      expect(screen.getByRole("link", { name: /etherscan/i })).toHaveAttribute(
+        "href",
+        `https://sepolia.etherscan.io/tx/${HASH}`,
+      );
+      expect(buyButton()).toBeDisabled();
+    });
+
+    it("success on Sepolia: says what was bought, with the Etherscan proof", () => {
+      setup({ buy: { status: "success", hash: HASH, minted: 500n * 10n ** 18n, paid: 5n * 10n ** 17n } });
+
+      expect(screen.getByRole("status")).toHaveTextContent("You bought 500 CHBT for 0.5 ETH");
+      expect(screen.getByRole("link", { name: "See the proof on Etherscan ↗" })).toHaveAttribute(
+        "href",
+        `https://sepolia.etherscan.io/tx/${HASH}`,
+      );
+    });
+
+    it("success on the local chain: shows the hash without a link", () => {
+      setup({
+        read: { chainId: 31337, chainName: "Hardhat" },
+        buy: { status: "success", hash: HASH, minted: 500n * 10n ** 18n, paid: 5n * 10n ** 17n },
+      });
+
+      expect(screen.getByRole("status")).toHaveTextContent(HASH);
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("error: shows the message as an alert", () => {
+      setup({ buy: { status: "error", message: "You rejected the transaction in your wallet. Nothing was spent." } });
+
+      expect(screen.getByRole("alert")).toHaveTextContent("You rejected the transaction in your wallet.");
+      expect(buyButton()).toBeDisabled(); // field is empty
+    });
+
+    it("after a confirmed purchase: clears the field and re-reads the balances", async () => {
+      const { user } = setup();
+      await user.type(amountField(), "0.5");
+
+      act(() => onConfirmedPassedToHook()());
+
+      expect(amountField()).toHaveValue("");
+      expect(mocks.refetchBalances).toHaveBeenCalledOnce();
+    });
+
+    it("typing again clears an old result", async () => {
+      const { user } = setup({ buy: { status: "error", message: "boom" } });
+
+      await user.type(amountField(), "1");
+
+      expect(mocks.reset).toHaveBeenCalled();
+    });
   });
 });

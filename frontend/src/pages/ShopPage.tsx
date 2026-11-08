@@ -1,9 +1,11 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useState } from "react";
 
+import { useBuyChbt } from "../hooks/useBuyChbt";
 import { useReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
 import { parseEthInput, previewChbt, type AmountResult } from "../lib/amount";
+import { txUrl } from "../lib/explorer";
 import { formatToken } from "../lib/format";
 import styles from "./ShopPage.module.css";
 
@@ -17,9 +19,15 @@ const invalidMessages: Record<Exclude<Invalid, "empty">, string> = {
 
 export function ShopPage() {
   const read = useReadChain();
-  const { rate, chbtBalance, ethBalance } = useShopReads(read);
+  const { rate, chbtBalance, ethBalance, refetchBalances } = useShopReads(read);
   const { openConnectModal } = useConnectModal();
   const [input, setInput] = useState("");
+  const { state, buy, reset } = useBuyChbt(read, () => {
+    setInput("");
+    void refetchBalances();
+  });
+  const busy = state.status === "wallet" || state.status === "mining";
+  const link = "hash" in state && state.hash ? txUrl(read.chainId, state.hash) : undefined;
 
   const showBalances = read.isConnected && !read.isWrongNetwork;
   const amount = parseEthInput(input);
@@ -51,12 +59,22 @@ export function ShopPage() {
       {read.deployment === undefined && !read.isWrongNetwork ? (
         <p className={`${styles.notice} ${styles.warn}`}>The shop isn't deployed on {read.chainName} yet.</p>
       ) : (
-        <form className={styles.form} onSubmit={(event) => event.preventDefault()}>
+        <form
+          className={styles.form}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (amount.ok && !tooMuch && !busy) void buy(amount.wei);
+          }}
+        >
           <label className={styles.field}>
             <span className={styles.visuallyHidden}>ETH amount</span>
             <input
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => {
+                setInput(event.target.value);
+                if (state.status === "success" || state.status === "error") reset();
+              }}
+              disabled={busy}
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.0"
@@ -75,7 +93,7 @@ export function ShopPage() {
               switch to {read.defaultChainName}
             </button>
           ) : (
-            <button type="submit" className={styles.button} disabled={!amount.ok || tooMuch}>
+            <button type="submit" className={styles.button} disabled={!amount.ok || tooMuch || busy}>
               buy
             </button>
           )}
@@ -84,6 +102,40 @@ export function ShopPage() {
       <p id="amount-hint" className={`${styles.hint} ${!amount.ok || tooMuch ? styles.invalid : ""}`}>
         {hint}
       </p>
+
+      <div role="status" className={styles.status}>
+        {state.status === "wallet" && <p className={styles.pending}>confirm in your wallet…</p>}
+        {state.status === "mining" && (
+          <p className={styles.pending}>
+            transaction sent, waiting for the block
+            {link && (
+              <>
+                {" · "}
+                <a href={link} target="_blank" rel="noreferrer">
+                  view on Etherscan ↗
+                </a>
+              </>
+            )}
+          </p>
+        )}
+        {state.status === "success" && (
+          <p className={`${styles.notice} ${styles.success}`}>
+            ✓ You bought {formatToken(state.minted)} CHBT for {formatToken(state.paid)} ETH.{" "}
+            {link ? (
+              <a href={link} target="_blank" rel="noreferrer">
+                See the proof on Etherscan ↗
+              </a>
+            ) : (
+              <span className={styles.hash}>tx {state.hash}</span>
+            )}
+          </p>
+        )}
+      </div>
+      {state.status === "error" && (
+        <p role="alert" className={`${styles.notice} ${styles.error}`}>
+          {state.message}
+        </p>
+      )}
     </section>
   );
 }
