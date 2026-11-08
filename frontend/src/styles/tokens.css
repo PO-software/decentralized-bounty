@@ -1,0 +1,27 @@
+/* Dev terminal look: dark only, monospace, code-editor colors. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1116;
+  --panel: #151a22;
+  --border: #232b38;
+  --field-border: #2c3646;
+  --text: #d7dde8;
+  --muted: #7d8796;
+  --accent: #7ee2a8; /* actions, success */
+  --accent-ink: #0e1116;
+  --balance: #f2c46d;
+
+  --success-bg: #122319;
+  --success-border: #2d6a47;
+  --success-text: #9ff0c1;
+  --warn-bg: #241d0e;
+  --warn-border: #6b5220;
+  --warn-text: #f2c46d;
+  --error-bg: #2a1416;
+  --error-border: #7a2e33;
+  --error-text: #ffb4b4;
+
+  --font: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 8px;
+}

@@ -1,2 +1,4 @@
 # Superpowers brainstorming/plan scratch (local only)
 .superpowers/
+# Playwright MCP snapshots (local only)
+.playwright-mcp/
