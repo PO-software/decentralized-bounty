@@ -46,7 +46,9 @@ and success, amber for balances, muted grey for labels. Lowercase menu labels. B
 ### 3.2 App shell
 
 Top bar: brand · `bounties` · `shop` · `profile` · wallet button (connect / address /
-wrong network). `profile` links to `/profile/<connected address>`.
+wrong network). `profile` links to `/profile`, which always shows the **connected** wallet:
+the address is never put in the URL (author's decision, 2026-11-08), so the page follows
+account switches and reconnections. Old `/profile/<address>` links redirect to `/profile`.
 
 `shop` and `profile` are wallet-only (author's decision, 2026-11-08): their menu entries
 appear only once a wallet is connected, and opening their URLs without a wallet (bookmark,
@@ -77,10 +79,10 @@ message comes from the `TokenBought` event in the receipt, not from the preview.
 Status messages are announced to screen readers (live region). The page works at phone
 width.
 
-### 3.4 Profile page (`/profile/:address`) — balance and purchases for now
+### 3.4 Profile page (`/profile`) — balance and purchases for now
 
 Under the address: the **LINT balance** of that address (author's request, 2026-11-08;
-`—` while unknown). Section "your purchases" (or "purchases" when viewing another address): one row per
+`—` while unknown). Section "your purchases" (always the connected wallet's): one row per
 `TokenBought` event for that buyer, newest first: date · ETH paid · LINT received · tx
 link. Empty state: "no purchases yet" with a link to the shop. Bounty sections come later.
 

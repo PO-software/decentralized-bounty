@@ -1,6 +1,4 @@
-import { useEffect, useRef } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { type Address, getAddress, isAddress, isAddressEqual } from "viem";
+import { Link } from "react-router";
 
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import { usePurchases } from "../hooks/usePurchases";
@@ -10,27 +8,20 @@ import { txUrl } from "../lib/explorer";
 import { formatDateTime, formatToken, shortAddress } from "../lib/format";
 import styles from "./ProfilePage.module.css";
 
+/**
+ * /profile: the connected wallet's balance and purchases. The address is never
+ * in the URL, so the page always follows the wallet (switch, reconnect).
+ * Only reachable with a connected wallet (RequireWallet).
+ */
 export function ProfilePage() {
-  const { address: param = "" } = useParams();
   const read = useReadChain();
+  const owner = read.account;
   const { rate, symbol } = useShopReads(read);
   const unit = symbol ?? "…";
-  const buyer = isAddress(param, { strict: false }) ? getAddress(param) : undefined;
-  const { purchases, isLoading, isError } = usePurchases(read, buyer, rate);
-  const balance = useTokenBalance(read, buyer);
-  useFollowAccountSwitch(read.account, buyer);
+  const { purchases, isLoading, isError } = usePurchases(read, owner, rate);
+  const balance = useTokenBalance(read, owner);
 
-  if (!buyer) {
-    return (
-      <section className={styles.card}>
-        <p role="alert" className={styles.alert}>
-          That's not a valid address.
-        </p>
-      </section>
-    );
-  }
-
-  const own = read.account !== undefined && isAddressEqual(read.account, buyer);
+  if (!owner) return null;
 
   let body;
   if (read.deployment === undefined) {
@@ -91,8 +82,8 @@ export function ProfilePage() {
 
   return (
     <section className={styles.card}>
-      <h1 className={styles.title}>{own ? "your purchases" : "purchases"}</h1>
-      <p className={styles.who}>{buyer}</p>
+      <h1 className={styles.title}>your purchases</h1>
+      <p className={styles.who}>{owner}</p>
       <p className={styles.balanceLine}>
         <span className={styles.muted}>balance</span>{" "}
         <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} ${unit}`}</span>
@@ -100,21 +91,4 @@ export function ProfilePage() {
       {body}
     </section>
   );
-}
-
-/**
- * The profile's address lives in the URL. When you are looking at your own
- * profile and switch account in the wallet, go to the new account's profile;
- * someone else's profile stays put.
- */
-function useFollowAccountSwitch(account: Address | undefined, shown: Address | undefined) {
-  const navigate = useNavigate();
-  const previous = useRef(account);
-
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = account;
-    if (!before || !account || !shown || isAddressEqual(before, account)) return;
-    if (isAddressEqual(before, shown)) navigate(`/profile/${account}`, { replace: true });
-  }, [account, shown, navigate]);
 }

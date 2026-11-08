@@ -592,7 +592,7 @@ artifacts. Any later interface change is announced so the frontend can follow.
 | `/bounties/new` | Create bounty | Issue check, ladder editor, `approve` + `createBounty` |
 | `/bounties/:id` | Bounty detail | Issue & ladder, timeline, reviewers with trust badges, submissions with scores. Role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
 | `/shop` | Buy LINT | Rate, balance, `buy` |
-| `/profile/:address` | Profile | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
+| `/profile` | Profile (connected wallet; no address in the URL) | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
 | `/admin` | Admin (admin wallet only) | Add/remove reviewers, set rate, withdraw ETH |
 
 #### 6.3.3 Module structure and data access

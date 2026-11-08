@@ -72,7 +72,7 @@ src/
   contracts/   generated ABIs + per-chain addresses (scripts/export-abi.ts), getDeployment()
   lib/         pure logic: amount parsing, formatting, errors, explorer links, purchase logs
   hooks/       wagmi access: useReadChain, useShopReads, useBuyTokens, useTokenBalance, usePurchases
-  pages/       ShopPage, ProfilePage, ProfileIndexPage, ComingSoonPage
+  pages/       ShopPage, ProfilePage (the connected wallet's), ComingSoonPage
   components/  AppShell (top bar + routes outlet)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

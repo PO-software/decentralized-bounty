@@ -1,24 +1,18 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useTokenBalance } from "../hooks/useTokenBalance";
 import { usePurchases, type PurchasesResult } from "../hooks/usePurchases";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
-import { ProfileIndexPage } from "./ProfileIndexPage";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { ProfilePage } from "./ProfilePage";
-
-const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
 vi.mock("../hooks/usePurchases", () => ({ usePurchases: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
-vi.mock("@rainbow-me/rainbowkit", () => ({
-  useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
-}));
 
 const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -39,10 +33,7 @@ const connectedOnSepolia: ReadChain = {
   switchToDefault: () => {},
 };
 
-function setup(
-  path: string,
-  overrides: { read?: Partial<ReadChain>; purchases?: Partial<PurchasesResult>; balance?: bigint } = {},
-) {
+function setup(overrides: { read?: Partial<ReadChain>; purchases?: Partial<PurchasesResult>; balance?: bigint } = {}) {
   // A tiny store, so a wallet switch re-renders the page like wagmi's store does.
   let current: ReadChain = { ...connectedOnSepolia, ...overrides.read };
   const listeners = new Set<() => void>();
@@ -57,11 +48,10 @@ function setup(
   vi.mocked(usePurchases).mockReturnValue({ purchases: [], isLoading: false, isError: false, ...overrides.purchases });
   const router = createMemoryRouter(
     [
-      { path: "/profile", element: <ProfileIndexPage /> },
-      { path: "/profile/:address", element: <ProfilePage /> },
+      { path: "/profile", element: <ProfilePage /> },
       { path: "/shop", element: <p>shop page</p> },
     ],
-    { initialEntries: [path] },
+    { initialEntries: ["/profile"] },
   );
   render(<RouterProvider router={router} />);
   /** Simulates the wallet switching account. */
@@ -75,47 +65,47 @@ function setup(
 describe("ProfilePage", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("rejects an invalid address", () => {
-    setup("/profile/0xnope");
-
-    expect(screen.getByText("That's not a valid address.")).toBeInTheDocument();
-    expect(vi.mocked(usePurchases).mock.calls.every(([, buyer]) => buyer === undefined)).toBe(true);
-  });
-
-  it("titles your own profile 'your purchases', whatever the address case", () => {
-    setup(`/profile/${USER1.toLowerCase()}`);
+  it("shows the connected wallet's purchases, without the address in the URL", () => {
+    const router = setup();
 
     expect(screen.getByRole("heading", { name: "your purchases" })).toBeInTheDocument();
+    expect(screen.getByText(USER1)).toBeInTheDocument();
+    expect(usePurchases).toHaveBeenCalledWith(expect.anything(), USER1, 1000n);
+    expect(router.state.location.pathname).toBe("/profile");
   });
 
-  it("titles someone else's profile 'purchases'", () => {
-    setup(`/profile/${USER2}`);
+  it("follows the wallet when it switches (or reconnects with another) account", () => {
+    const router = setup();
 
-    expect(screen.getByRole("heading", { name: "purchases" })).toBeInTheDocument();
-    expect(usePurchases).toHaveBeenCalledWith(expect.anything(), USER2, 1000n);
+    router.switchAccount(USER2);
+
+    expect(screen.getByText(USER2)).toBeInTheDocument();
+    expect(screen.queryByText(USER1)).not.toBeInTheDocument();
+    expect(usePurchases).toHaveBeenLastCalledWith(expect.anything(), USER2, 1000n);
+    expect(useTokenBalance).toHaveBeenLastCalledWith(expect.anything(), USER2);
   });
 
   it("shows loading", () => {
-    setup(`/profile/${USER1}`, { purchases: { purchases: undefined, isLoading: true } });
+    setup({ purchases: { purchases: undefined, isLoading: true } });
 
     expect(screen.getByText("loading purchases…")).toBeInTheDocument();
   });
 
   it("shows an error", () => {
-    setup(`/profile/${USER1}`, { purchases: { purchases: undefined, isError: true } });
+    setup({ purchases: { purchases: undefined, isError: true } });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the purchases.");
   });
 
   it("shows an empty history with a link to the shop", () => {
-    setup(`/profile/${USER1}`);
+    setup();
 
     expect(screen.getByText("no purchases yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /shop/ })).toHaveAttribute("href", "/shop");
   });
 
   it("lists purchases with date, amounts and proof link", () => {
-    setup(`/profile/${USER1}`, {
+    setup({
       purchases: {
         purchases: [
           { txHash: HASH, blockNumber: 3n, timestamp: 1794149520n, tokens: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
@@ -133,67 +123,23 @@ describe("ProfilePage", () => {
     );
   });
 
-  it("shows the token balance of the profile's address", () => {
-    setup(`/profile/${USER2}`);
+  it("shows the connected wallet's token balance", () => {
+    setup();
 
     expect(screen.getByText("balance")).toBeInTheDocument();
     expect(screen.getByText("750 LINT")).toBeInTheDocument();
-    expect(useTokenBalance).toHaveBeenCalledWith(expect.anything(), USER2);
+    expect(useTokenBalance).toHaveBeenCalledWith(expect.anything(), USER1);
   });
 
   it("shows — while the balance is unknown", () => {
-    setup(`/profile/${USER1}`, { balance: undefined });
+    setup({ balance: undefined });
 
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
-  it("doesn't read a balance for an invalid address", () => {
-    setup("/profile/0xnope");
-
-    expect(vi.mocked(useTokenBalance).mock.calls.every(([, owner]) => owner === undefined)).toBe(true);
-  });
-
-  it("follows the wallet when it switches account while you look at your own profile", async () => {
-    const router = setup(`/profile/${USER1}`);
-
-    router.switchAccount(USER2);
-
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/profile/${USER2}`));
-  });
-
-  it("stays on someone else's profile when the wallet switches account", async () => {
-    const USER3 = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
-    const router = setup(`/profile/${USER2}`);
-
-    router.switchAccount(USER3);
-
-    // Give a (wrong) navigation the time to happen before checking it didn't.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(router.state.location.pathname).toBe(`/profile/${USER2}`);
-  });
-
   it("says when the shop isn't deployed on the chain", () => {
-    setup(`/profile/${USER1}`, { read: { deployment: undefined } });
+    setup({ read: { deployment: undefined } });
 
     expect(screen.getByText("The shop isn't deployed on Sepolia yet.")).toBeInTheDocument();
-  });
-});
-
-describe("ProfileIndexPage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("asks to connect when no wallet is connected", async () => {
-    setup("/profile", { read: { isConnected: false, account: undefined } });
-
-    expect(screen.getByText("Connect your wallet to see your profile.")).toBeInTheDocument();
-    screen.getByRole("button", { name: "connect wallet" }).click();
-    expect(mocks.openConnectModal).toHaveBeenCalledOnce();
-  });
-
-  it("goes to the connected wallet's profile", async () => {
-    const router = setup("/profile");
-
-    expect(await screen.findByRole("heading", { name: "your purchases" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/profile/${USER1}`);
   });
 });

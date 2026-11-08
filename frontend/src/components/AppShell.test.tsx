@@ -74,7 +74,7 @@ describe("AppShell", () => {
 describe("wallet-only pages", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each(["/shop", "/profile", "/profile/0x70997970C51812dc3A010C7d01b50e0d17dc79C8"])(
+  it.each(["/shop", "/profile"])(
     "%s asks to connect instead of showing the page when no wallet is connected",
     async (path) => {
       setConnected(false);
@@ -86,6 +86,14 @@ describe("wallet-only pages", () => {
       expect(mocks.openConnectModal).toHaveBeenCalledOnce();
     },
   );
+
+  it("sends old profile links with an address in the URL to /profile", async () => {
+    setConnected(true);
+    const router = renderAt("/profile/0x70997970C51812dc3A010C7d01b50e0d17dc79C8");
+
+    expect(await screen.findByText("profile page")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/profile");
+  });
 
   it("shows the page once a wallet is connected", () => {
     setConnected(true);

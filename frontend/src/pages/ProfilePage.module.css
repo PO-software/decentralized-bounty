@@ -59,16 +59,6 @@
   color: var(--accent);
 }
 
-.button {
-  margin-top: 12px;
-  padding: 8px 18px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  border: 0;
-  border-radius: var(--radius);
-  font-weight: 700;
-  cursor: pointer;
-}
 
 .balanceLine {
   margin: 0 0 18px;
