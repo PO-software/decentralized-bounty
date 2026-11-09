@@ -31,8 +31,11 @@ there. Use three terminals:
 # 1. Local chain (from contracts/). It prints 20 test accounts with their private keys.
 npx hardhat node
 
-# 2. Deploy, then export the ABIs and addresses to frontend/src/contracts (from the repo root)
-(cd contracts && npx hardhat ignition deploy --network localhost --reset ignition/modules/BountyManager.ts)
+# 2. Deploy, then export the ABIs and addresses to frontend/src/contracts (from the repo root).
+#    The parameters file sets the admin (initial owner) of Shop and BountyManager:
+#    test account #1, while account #0 only pays the deploy gas.
+(cd contracts && npx hardhat ignition deploy --network localhost --reset \
+  --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts)
 node scripts/export-abi.ts
 
 # 3. The app (from frontend/), then open http://localhost:5173/shop
@@ -47,8 +50,8 @@ deployment. That folder is git-ignored.
 ### MetaMask on the local chain
 
 1. Add a network: RPC URL `http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`.
-2. Import **Account #1** from the list `npx hardhat node` printed (account #0 deployed the
-   contracts). These keys are public test keys: never send real funds to them, and never
+2. Import **Account #1** from the list `npx hardhat node` printed. It is also the local
+   admin (owner) of the shop, so it can withdraw the shop's ETH; account #0 only deployed. These keys are public test keys: never send real funds to them, and never
    import a real key into a development setup.
 3. After restarting the node, clear MetaMask's activity for that account
    (Settings → Advanced → Clear activity tab data), otherwise it reuses stale nonces.
