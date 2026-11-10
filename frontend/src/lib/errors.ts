@@ -13,10 +13,18 @@ const contractErrors: Partial<Record<string, string>> = {
   OwnableUnauthorizedAccount: "Only the admin wallet can do this.",
   NoBalanceToWithdraw: "The shop holds no ETH to withdraw.",
   WithdrawFailed: "The admin wallet couldn't receive the ETH.",
+  IssueUrlRequired: "Enter the GitHub issue's address.",
+  MalformedRewardLadder: "Each reward tier must be above 0 and above the previous one.",
+  DeadlineTooShort: "The deadline is too close: pick a later date.",
+  BountyNotFound: "This bounty doesn't exist.",
 };
+
+/** A mined transaction whose receipt lacks the expected effect (replaced or cancelled); its message is shown as is. */
+export class UnexpectedReceiptError extends Error {}
 
 /** Turns a wallet / RPC / contract error into one plain sentence for the user. */
 export function describeTxError(error: unknown): string {
+  if (error instanceof UnexpectedReceiptError) return error.message;
   if (!(error instanceof BaseError)) return GENERIC;
 
   const known = error.walk(

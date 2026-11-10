@@ -39,7 +39,7 @@ function deferred<T>() {
 describe("useTx", () => {
   beforeEach(() => mocks.waitForReceipt.mockReset());
 
-  it("goes wallet → mining → success, keeps the result and calls onConfirmed", async () => {
+  it("goes wallet → mining → success, keeps the result and calls onConfirmed with it", async () => {
     const signed = deferred<Hash>();
     const mined = deferred<TransactionReceipt>();
     mocks.waitForReceipt.mockReturnValue(mined.promise);
@@ -48,7 +48,7 @@ describe("useTx", () => {
 
     let done!: Promise<void>;
     act(() => {
-      done = result.current.run(() => signed.promise, { reviewer: USER2 }, onConfirmed);
+      done = result.current.run(() => signed.promise, () => ({ reviewer: USER2 }), onConfirmed);
     });
     expect(result.current.state).toEqual({ status: "wallet" });
 
@@ -62,7 +62,18 @@ describe("useTx", () => {
       await done;
     });
     expect(result.current.state).toEqual({ status: "success", hash: HASH, result: { reviewer: USER2 } });
-    expect(onConfirmed).toHaveBeenCalledOnce();
+    expect(onConfirmed).toHaveBeenCalledExactlyOnceWith({ reviewer: USER2 });
+  });
+
+  it("builds the result from the confirmed receipt", async () => {
+    mocks.waitForReceipt.mockResolvedValue(receipt("success"));
+    const onConfirmed = vi.fn();
+    const { result } = renderHook(() => useTx<Hash>(read()));
+
+    await act(() => result.current.run(async () => HASH, (mined) => mined.transactionHash, onConfirmed));
+
+    expect(result.current.state).toEqual({ status: "success", hash: HASH, result: HASH });
+    expect(onConfirmed).toHaveBeenCalledExactlyOnceWith(HASH);
   });
 
   it("reports a reverted transaction as an error with its hash, without calling onConfirmed", async () => {
@@ -70,7 +81,7 @@ describe("useTx", () => {
     const onConfirmed = vi.fn();
     const { result } = renderHook(() => useTx<null>(read()));
 
-    await act(() => result.current.run(async () => HASH, null, onConfirmed));
+    await act(() => result.current.run(async () => HASH, () => null, onConfirmed));
 
     expect(result.current.state).toEqual({
       status: "error",
@@ -84,9 +95,12 @@ describe("useTx", () => {
     const { result } = renderHook(() => useTx<null>(read()));
 
     await act(() =>
-      result.current.run(async () => {
-        throw new UserRejectedRequestError(new Error("rejected"));
-      }, null),
+      result.current.run(
+        async () => {
+          throw new UserRejectedRequestError(new Error("rejected"));
+        },
+        () => null,
+      ),
     );
 
     expect(result.current.state).toEqual({
@@ -98,13 +112,13 @@ describe("useTx", () => {
   it("goes back to idle when the account or the chain changes", async () => {
     mocks.waitForReceipt.mockResolvedValue(receipt("success"));
     const { result, rerender } = renderHook(({ r }) => useTx<null>(r), { initialProps: { r: read(USER1) } });
-    await act(() => result.current.run(async () => HASH, null));
+    await act(() => result.current.run(async () => HASH, () => null));
     expect(result.current.state.status).toBe("success");
 
     rerender({ r: read(USER2) });
     expect(result.current.state).toEqual({ status: "idle" });
 
-    await act(() => result.current.run(async () => HASH, null));
+    await act(() => result.current.run(async () => HASH, () => null));
     rerender({ r: read(USER2, 11155111) });
     expect(result.current.state).toEqual({ status: "idle" });
   });
@@ -112,7 +126,7 @@ describe("useTx", () => {
   it("goes back to idle on reset", async () => {
     mocks.waitForReceipt.mockResolvedValue(receipt("success"));
     const { result } = renderHook(() => useTx<null>(read()));
-    await act(() => result.current.run(async () => HASH, null));
+    await act(() => result.current.run(async () => HASH, () => null));
 
     act(() => result.current.reset());
 

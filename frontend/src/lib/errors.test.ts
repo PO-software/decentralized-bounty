@@ -7,7 +7,7 @@ import {
 } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { describeTxError } from "./errors";
+import { describeTxError, UnexpectedReceiptError } from "./errors";
 
 const minimalAmountAbi = [{ type: "error", name: "MinimalAmountRequired", inputs: [] }] as const;
 
@@ -16,6 +16,10 @@ const contractErrorsAbi = [
   { type: "error", name: "NoBalanceToWithdraw", inputs: [] },
   { type: "error", name: "WithdrawFailed", inputs: [] },
   { type: "error", name: "SomethingNew", inputs: [] },
+  { type: "error", name: "IssueUrlRequired", inputs: [] },
+  { type: "error", name: "MalformedRewardLadder", inputs: [] },
+  { type: "error", name: "DeadlineTooShort", inputs: [] },
+  { type: "error", name: "BountyNotFound", inputs: [] },
 ] as const;
 
 /** A wallet/RPC error wrapping a revert with `errorName`, as viem raises it. */
@@ -66,6 +70,21 @@ describe("describeTxError", () => {
 
   it("names an unknown contract error, without assuming which contract refused", () => {
     expect(describeTxError(revertedWith("SomethingNew"))).toBe("The contract refused the transaction (SomethingNew).");
+  });
+
+  it.each([
+    ["IssueUrlRequired", "Enter the GitHub issue's address."],
+    ["MalformedRewardLadder", "Each reward tier must be above 0 and above the previous one."],
+    ["DeadlineTooShort", "The deadline is too close: pick a later date."],
+    ["BountyNotFound", "This bounty doesn't exist."],
+  ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
+    expect(describeTxError(revertedWith(name))).toBe(sentence);
+  });
+
+  it("keeps the sentence of a receipt that didn't show the expected effect", () => {
+    expect(describeTxError(new UnexpectedReceiptError("The transaction was replaced or cancelled."))).toBe(
+      "The transaction was replaced or cancelled.",
+    );
   });
 
   it("falls back to viem's short message", () => {

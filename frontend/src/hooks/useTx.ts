@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Hash } from "viem";
+import type { Hash, TransactionReceipt } from "viem";
 import { useConfig } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 
@@ -17,7 +17,9 @@ const IDLE = { status: "idle" } as const;
 
 /**
  * One transaction at a time: wallet confirmation, then the block, then success or
- * an error in plain words. `result` is kept for the success message. The state
+ * an error in plain words. The result is built from the successful receipt (throw
+ * UnexpectedReceiptError when it lacks the expected effect), kept for the success
+ * message and handed to `onConfirmed`. The state
  * belongs to one account on one network: switching either clears it.
  */
 export function useTx<T>(read: ReadChain) {
@@ -28,7 +30,11 @@ export function useTx<T>(read: ReadChain) {
   if (entry.key !== key) setEntry({ key, state: IDLE });
   const state: TxState<T> = entry.key === key ? entry.state : IDLE;
 
-  async function run(send: () => Promise<Hash>, result: T, onConfirmed?: () => void): Promise<void> {
+  async function run(
+    send: () => Promise<Hash>,
+    toResult: (receipt: TransactionReceipt) => T,
+    onConfirmed?: (result: T) => void,
+  ): Promise<void> {
     const set = (next: TxState<T>) =>
       setEntry((current) => (current.key === key ? { key, state: next } : current));
 
@@ -46,8 +52,9 @@ export function useTx<T>(read: ReadChain) {
         set({ status: "error", message: "The transaction failed on-chain. Nothing changed.", hash });
         return;
       }
+      const result = toResult(receipt);
       set({ status: "success", hash, result });
-      onConfirmed?.();
+      onConfirmed?.(result);
     } catch (error) {
       set(hash ? { status: "error", message: describeTxError(error), hash } : { status: "error", message: describeTxError(error) });
     }

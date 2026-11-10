@@ -23,7 +23,7 @@ export function useAdminActions(read: ReadChain, on: { onReviewersChanged: () =>
           args: [address],
           chainId,
         }),
-      { reviewer: address, added },
+      () => ({ reviewer: address, added }),
       on.onReviewersChanged,
     );
   }
@@ -32,7 +32,7 @@ export function useAdminActions(read: ReadChain, on: { onReviewersChanged: () =>
     if (!deployment) return;
     await withdrawal.run(
       () => writeContractAsync({ address: deployment.shop, abi: shopAbi, functionName: "withdraw", chainId }),
-      { amount },
+      () => ({ amount }),
       on.onWithdrawn,
     );
   }
