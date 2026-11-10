@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEthInput, previewTokens } from "./amount";
+import { parseAmountInput, previewTokens } from "./amount";
 
-describe("parseEthInput", () => {
+describe("parseAmountInput", () => {
   it("parses decimals", () => {
-    expect(parseEthInput("0.5")).toEqual({ ok: true, wei: 500000000000000000n });
+    expect(parseAmountInput("0.5")).toEqual({ ok: true, units: 500000000000000000n });
   });
 
   it("trims spaces", () => {
-    expect(parseEthInput("  1 ")).toEqual({ ok: true, wei: 10n ** 18n });
+    expect(parseAmountInput("  1 ")).toEqual({ ok: true, units: 10n ** 18n });
   });
 
   it("accepts a comma as decimal separator", () => {
-    expect(parseEthInput("0,5")).toEqual({ ok: true, wei: 500000000000000000n });
+    expect(parseAmountInput("0,5")).toEqual({ ok: true, units: 500000000000000000n });
   });
 
   it("accepts a leading dot", () => {
-    expect(parseEthInput(".25")).toEqual({ ok: true, wei: 250000000000000000n });
+    expect(parseAmountInput(".25")).toEqual({ ok: true, units: 250000000000000000n });
   });
 
   it.each([
@@ -31,7 +31,7 @@ describe("parseEthInput", () => {
     ["0.000", "zero"],
     ["0." + "0".repeat(18) + "1", "too-many-decimals"],
   ])("rejects %j as %s", (input, reason) => {
-    expect(parseEthInput(input)).toEqual({ ok: false, reason });
+    expect(parseAmountInput(input)).toEqual({ ok: false, reason });
   });
 });
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useBuyTokens } from "../hooks/useBuyTokens";
 import { useReadChain } from "../hooks/useReadChain";
 import { useShopReads } from "../hooks/useShopReads";
-import { parseEthInput, previewTokens, type AmountResult } from "../lib/amount";
+import { parseAmountInput, previewTokens, type AmountResult } from "../lib/amount";
 import { txUrl } from "../lib/explorer";
 import { formatToken } from "../lib/format";
 import styles from "./ShopPage.module.css";
@@ -31,8 +31,8 @@ export function ShopPage() {
   const link = "hash" in state && state.hash ? txUrl(read.chainId, state.hash) : undefined;
 
   const showBalances = read.isConnected && !read.isWrongNetwork;
-  const amount = parseEthInput(input);
-  const tooMuch = amount.ok && showBalances && ethBalance !== undefined && amount.wei > ethBalance;
+  const amount = parseAmountInput(input);
+  const tooMuch = amount.ok && showBalances && ethBalance !== undefined && amount.units > ethBalance;
   // Never send before the user has seen the tokens they'll get (needs the rate), and only
   // from a supported network.
   const canBuy = amount.ok && !tooMuch && !busy && rate !== undefined && showBalances;
@@ -41,7 +41,7 @@ export function ShopPage() {
   if (!amount.ok && amount.reason !== "empty") hint = invalidMessages[amount.reason];
   else if (tooMuch) hint = `Not enough ETH (you have ${formatToken(ethBalance)})`;
   else if (amount.ok && rate !== undefined)
-    hint = `${formatToken(amount.wei)} ETH → ${formatToken(previewTokens(amount.wei, rate))} ${unit}`;
+    hint = `${formatToken(amount.units)} ETH → ${formatToken(previewTokens(amount.units, rate))} ${unit}`;
 
   return (
     <section className={styles.card} aria-label="shop">
@@ -67,7 +67,7 @@ export function ShopPage() {
           className={styles.form}
           onSubmit={(event) => {
             event.preventDefault();
-            if (canBuy) void buy(amount.wei);
+            if (canBuy) void buy(amount.units);
           }}
         >
           <label className={styles.field}>
