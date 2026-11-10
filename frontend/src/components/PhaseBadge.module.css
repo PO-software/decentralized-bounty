@@ -1,0 +1,37 @@
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 11px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.joining {
+  color: var(--warn-text);
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.open {
+  color: var(--success-text);
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.ended {
+  color: var(--text);
+  border-color: var(--field-border);
+}
+
+.closed {
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+.cancelled {
+  color: var(--error-text);
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}

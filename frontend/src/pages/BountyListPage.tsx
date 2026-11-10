@@ -1,0 +1,137 @@
+import { Link, useSearchParams } from "react-router";
+
+import { IssueTitle } from "../components/IssueTitle";
+import { PhaseBadge } from "../components/PhaseBadge";
+import { useBounties } from "../hooks/useBounties";
+import { useBountyDelays } from "../hooks/useBountyDelays";
+import { useChainNow } from "../hooks/useChainNow";
+import { useReadChain } from "../hooks/useReadChain";
+import type { BountyView } from "../lib/bounties";
+import { type BountyPhase, bountyPhase, isBountyPhase, PHASE_LABELS, PHASES, registrationEnd } from "../lib/bountyPhase";
+import { formatDay, formatToken, timeLeft } from "../lib/format";
+import { issueLabel, parseIssueUrl } from "../lib/issueUrl";
+import styles from "./BountyListPage.module.css";
+
+type Row = { bounty: BountyView; phase: BountyPhase };
+
+/** What the current phase still lasts, or when it stopped. */
+function timing({ bounty, phase }: Row, registrationDelay: bigint, now: bigint): string | undefined {
+  if (phase === "reviewers-join") return `reviewers join until ${formatDay(registrationEnd(bounty.createdAt, registrationDelay))}`;
+  if (phase === "open") return `${timeLeft(bounty.deadline - now)} left`;
+  if (phase === "ended") return `ended ${formatDay(bounty.deadline)}`;
+  return undefined;
+}
+
+/** `/`: every bounty, newest first, with a state filter kept in the URL (`?state=open`). Public. */
+export function BountyListPage() {
+  const read = useReadChain();
+  const { bounties, isLoading, isError } = useBounties(read);
+  const { registrationDelay } = useBountyDelays(read);
+  const now = useChainNow(read);
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("state");
+  const filter: BountyPhase | "all" = isBountyPhase(requested) ? requested : "all";
+  const choose = (value: BountyPhase | "all") => setParams(value === "all" ? {} : { state: value });
+
+  const rows: Row[] | undefined =
+    bounties && registrationDelay !== undefined
+      ? bounties.map((bounty) => ({ bounty, phase: bountyPhase(bounty, registrationDelay, now) }))
+      : undefined;
+  const shown = rows?.filter((row) => filter === "all" || row.phase === filter);
+
+  let body;
+  if (read.deployment === undefined) {
+    body = <p className={styles.muted}>The contracts aren't deployed on {read.chainName} yet.</p>;
+  } else if (isError) {
+    body = (
+      <p role="alert" className={styles.alert}>
+        Couldn't load the bounties. Try again later.
+      </p>
+    );
+  } else if (isLoading || rows === undefined || shown === undefined || registrationDelay === undefined) {
+    body = <p className={styles.muted}>loading bounties…</p>;
+  } else if (rows.length === 0) {
+    body = (
+      <p className={styles.muted}>
+        <span>no bounties yet</span> · <Link to="/bounties/new">create the first one</Link>
+      </p>
+    );
+  } else {
+    body = (
+      <>
+        <fieldset className={styles.filter}>
+          <legend className={styles.visuallyHidden}>state</legend>
+          {(["all", ...PHASES] as const).map((value) => {
+            const count = value === "all" ? rows.length : rows.filter((row) => row.phase === value).length;
+            return (
+              <label key={value} className={`${styles.chip} ${filter === value ? styles.chosen : ""}`}>
+                <input
+                  type="radio"
+                  name="state"
+                  value={value}
+                  checked={filter === value}
+                  onChange={() => choose(value)}
+                  className={styles.visuallyHidden}
+                />
+                {value === "all" ? "all" : PHASE_LABELS[value]} ({count})
+              </label>
+            );
+          })}
+        </fieldset>
+
+        {shown.length === 0 ? (
+          <p className={styles.muted}>
+            <span>no {filter === "all" ? "" : PHASE_LABELS[filter]} bounties</span> ·{" "}
+            <button type="button" className={styles.linkButton} onClick={() => choose("all")}>
+              show all
+            </button>
+          </p>
+        ) : (
+          <ul className={styles.list}>
+            {shown.map((row) => {
+              const { bounty } = row;
+              const ref = parseIssueUrl(bounty.issueUrl);
+              const when = timing(row, registrationDelay, now);
+              return (
+                <li key={bounty.id.toString()}>
+                  <Link to={`/bounties/${bounty.id}`} className={styles.row}>
+                    <span className={styles.id}>#{bounty.id.toString()}</span>
+                    <span className={styles.main}>
+                      <span className={styles.title}>
+                        <IssueTitle url={bounty.issueUrl} />
+                      </span>{" "}
+                      <PhaseBadge phase={row.phase} />
+                      <span className={styles.facts}>
+                        {ref ? issueLabel(ref) : bounty.issueUrl} · up to{" "}
+                        <span className={styles.reward}>{formatToken(bounty.rewardLadder[3])} LINT</span>
+                        {when && ` · ${when}`}
+                      </span>
+                    </span>
+                    <span className={styles.chevron} aria-hidden="true">
+                      →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <section className={styles.card}>
+      <div className={styles.header}>
+        <h1 className={styles.heading}>
+          bounties{rows && " "}
+          {rows && <span className={styles.muted}>· {rows.length}</span>}
+        </h1>
+        <Link to="/bounties/new" className={styles.create}>
+          create a bounty
+        </Link>
+      </div>
+      {body}
+    </section>
+  );
+}

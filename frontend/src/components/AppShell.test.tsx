@@ -19,6 +19,7 @@ vi.mock("@rainbow-me/rainbowkit", () => ({
 vi.mock("../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
 vi.mock("../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
 vi.mock("../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
+vi.mock("../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
 
 function setConnected(isConnected: boolean, { isAdmin = false } = {}) {
   vi.mocked(useAccount).mockReturnValue({ isConnected } as ReturnType<typeof useAccount>);
@@ -80,9 +81,15 @@ describe("AppShell", () => {
     expect(screen.getByRole("button", { name: "wallet" })).toBeInTheDocument();
   });
 
-  it("sends unknown paths to the coming-soon bounties page", async () => {
+  it("shows the bounty list at /, even without a wallet", () => {
+    setConnected(false);
+    renderAt("/");
+    expect(screen.getByText("bounty list")).toBeInTheDocument();
+  });
+
+  it("sends unknown paths to the bounty list", async () => {
     const router = renderAt("/nowhere");
-    expect(await screen.findByText(/coming soon/i)).toBeInTheDocument();
+    expect(await screen.findByText("bounty list")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
 });

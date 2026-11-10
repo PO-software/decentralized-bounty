@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { AppShell } from "./components/AppShell";
 import { RequireWallet } from "./components/RequireWallet";
 import { AdminPage } from "./pages/AdminPage";
-import { ComingSoonPage } from "./pages/ComingSoonPage";
+import { BountyListPage } from "./pages/BountyListPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ShopPage } from "./pages/ShopPage";
 
@@ -12,7 +12,7 @@ export const routes: RouteObject[] = [
     path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: <ComingSoonPage /> },
+      { index: true, element: <BountyListPage /> },
       {
         element: <RequireWallet />,
         children: [
