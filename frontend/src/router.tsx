@@ -5,6 +5,7 @@ import { RequireWallet } from "./components/RequireWallet";
 import { AdminPage } from "./pages/AdminPage";
 import { BountyListPage } from "./pages/BountyListPage";
 import { BountyPage } from "./pages/BountyPage";
+import { CreateBountyPage } from "./pages/CreateBountyPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ShopPage } from "./pages/ShopPage";
 
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
           { path: "shop", element: <ShopPage /> },
           { path: "profile", element: <ProfilePage /> },
           { path: "admin", element: <AdminPage /> },
+          { path: "bounties/new", element: <CreateBountyPage /> },
           // Old links had the address in the URL: the profile is now always the connected wallet's.
           { path: "profile/*", element: <Navigate to="/profile" replace /> },
         ],

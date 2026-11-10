@@ -21,6 +21,7 @@ vi.mock("../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> 
 vi.mock("../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
 vi.mock("../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
 vi.mock("../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
+vi.mock("../pages/CreateBountyPage", () => ({ CreateBountyPage: () => <p>create bounty page</p> }));
 
 function setConnected(isConnected: boolean, { isAdmin = false } = {}) {
   vi.mocked(useAccount).mockReturnValue({ isConnected } as ReturnType<typeof useAccount>);
@@ -104,14 +105,14 @@ describe("AppShell", () => {
 describe("wallet-only pages", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each(["/shop", "/profile", "/admin"])(
+  it.each(["/shop", "/profile", "/admin", "/bounties/new"])(
     "%s asks to connect instead of showing the page when no wallet is connected",
     async (path) => {
       setConnected(false);
       renderAt(path);
 
       expect(screen.getByText("Connect your wallet to use this page.")).toBeInTheDocument();
-      expect(screen.queryByText(/shop page|profile page|admin page/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/shop page|profile page|admin page|create bounty page/)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "connect wallet" }));
       expect(mocks.openConnectModal).toHaveBeenCalledOnce();
     },
@@ -123,6 +124,14 @@ describe("wallet-only pages", () => {
 
     expect(await screen.findByText("profile page")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/profile");
+  });
+
+  it("shows the create page at /bounties/new, not a bounty called 'new'", () => {
+    setConnected(true);
+    renderAt("/bounties/new");
+
+    expect(screen.getByText("create bounty page")).toBeInTheDocument();
+    expect(screen.queryByText("bounty page")).not.toBeInTheDocument();
   });
 
   it("shows the admin page at /admin once a wallet is connected", () => {

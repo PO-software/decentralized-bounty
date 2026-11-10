@@ -12,7 +12,7 @@ function percent(from: bigint, to: bigint, at: bigint): string {
 /**
  * Reviewers join (creation → registration end), then open (→ deadline), with a "now"
  * marker and what the current phase still lasts. Closed and cancelled bounties show
- * only their dates.
+ * only their dates; a preview (create page) hides the time left.
  */
 export function BountyTimeline({
   createdAt,
@@ -20,12 +20,14 @@ export function BountyTimeline({
   deadline,
   now,
   phase,
+  showCurrent = true,
 }: {
   createdAt: bigint;
   registrationEnd: bigint;
   deadline: bigint;
   now: bigint;
   phase: BountyPhase;
+  showCurrent?: boolean;
 }) {
   let current: string | undefined;
   if (phase === "reviewers-join") current = `${timeLeft(registrationEnd - now)} left`;
@@ -43,7 +45,7 @@ export function BountyTimeline({
         <span>reviewers join until {formatDateTime(registrationEnd)}</span>
         <span>deadline {formatDateTime(deadline)}</span>
       </div>
-      {current && <p className={styles.current}>{current}</p>}
+      {showCurrent && current && <p className={styles.current}>{current}</p>}
     </div>
   );
 }
