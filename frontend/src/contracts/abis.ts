@@ -654,6 +654,11 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "BountyNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "DeadlineTooShort",
     "type": "error"
   },
@@ -799,6 +804,19 @@ export const bountyManagerAbi = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "bountyCount",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "string",
@@ -819,6 +837,57 @@ export const bountyManagerAbi = [
     "name": "createBounty",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "getBounty",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum BountyState",
+            "name": "state",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "bestScore",
+            "type": "uint8"
+          },
+          {
+            "internalType": "address",
+            "name": "currentWinner",
+            "type": "address"
+          },
+          {
+            "internalType": "address",
+            "name": "owner",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256[4]",
+            "name": "rewardLadder",
+            "type": "uint256[4]"
+          },
+          {
+            "internalType": "uint256",
+            "name": "deadline",
+            "type": "uint256"
+          }
+        ],
+        "internalType": "struct Bounty",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
