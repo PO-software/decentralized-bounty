@@ -19,7 +19,7 @@ const TIER_NAMES = ["tier 1", "tier 2", "tier 3", "tier 4 · max"];
 export function BountyPage() {
   const { id = "" } = useParams();
   const read = useReadChain();
-  const { bounties, isLoading, isError } = useBounties(read);
+  const { bounties, isLoading, isFetching, isError } = useBounties(read);
   const { registrationDelay } = useBountyDelays(read);
   const now = useChainNow(read);
 
@@ -52,7 +52,8 @@ export function BountyPage() {
   }
 
   const bounty = bounties.find((b) => b.id === BigInt(id));
-  if (!bounty) return notFound;
+  // Opened right after its creation, the cached list may not have it yet: wait for the refetch.
+  if (!bounty) return isFetching ? <p className={styles.muted}>loading the bounty…</p> : notFound;
 
   const phase = bountyPhase(bounty, registrationDelay, now);
   const ref = parseIssueUrl(bounty.issueUrl);
@@ -67,9 +68,14 @@ export function BountyPage() {
         <PhaseBadge phase={phase} />
       </h1>
       <p className={styles.meta}>
-        <a href={bounty.issueUrl} target="_blank" rel="noreferrer">
-          {ref ? issueLabel(ref) : bounty.issueUrl} ↗
-        </a>
+        {/* Anyone can store any string through the contract: link only to a real GitHub issue. */}
+        {ref ? (
+          <a href={ref.url} target="_blank" rel="noreferrer">
+            {issueLabel(ref)} ↗
+          </a>
+        ) : (
+          <span className={styles.address}>{bounty.issueUrl}</span>
+        )}
         {" · by "}
         <span className={styles.address}>{bounty.owner}</span>
         {" · "}

@@ -10,6 +10,8 @@ export type BountiesResult = {
   /** Newest first. */
   bounties?: BountyView[];
   isLoading: boolean;
+  /** A (re)fetch is running, e.g. right after a bounty was created. */
+  isFetching: boolean;
   isError: boolean;
   refetch: () => void;
 };
@@ -55,6 +57,7 @@ export function useBounties(read: ReadChain): BountiesResult {
   return {
     bounties: query.data,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     refetch: () => void query.refetch(),
   };

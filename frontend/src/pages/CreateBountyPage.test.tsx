@@ -186,6 +186,26 @@ describe("CreateBountyPage", () => {
     expect(createButton()).toBeDisabled();
   });
 
+  it("shows what each tier will be, so a thousands separator can't go unnoticed", async () => {
+    const { user } = setup();
+
+    await user.type(tierField(1), "1,000");
+    await user.type(tierField(2), "1000");
+
+    // The comma is a decimal separator (French keyboards): "1,000" is 1 LINT.
+    expect(screen.getByText("= 1 LINT")).toBeInTheDocument();
+    expect(screen.getByText("= 1,000 LINT")).toBeInTheDocument();
+  });
+
+  it("keeps a tier's name when it shows an error, and marks it invalid", async () => {
+    const { user } = setup();
+    await fillIn(user, { tiers: ["100", "200", "150", "400"] });
+
+    expect(tierField(3)).toHaveAttribute("aria-invalid", "true");
+    expect(tierField(3)).toHaveAccessibleDescription("Tier 3 must be above tier 2");
+    expect(tierField(2)).toHaveAttribute("aria-invalid", "false");
+  });
+
   it("refuses a deadline before the minimum, and offers the minimum in the picker", async () => {
     const { user } = setup();
     await fillIn(user, { deadline: "2027-01-20T12:00" });

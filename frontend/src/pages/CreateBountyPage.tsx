@@ -11,6 +11,7 @@ import { useReadChain } from "../hooks/useReadChain";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import { minDeadline, parseDeadlineInput, toDateTimeLocal } from "../lib/deadline";
 import { formatDateTime, formatToken, timeLeft } from "../lib/format";
+import { parseAmountInput } from "../lib/amount";
 import { validateLadder } from "../lib/ladder";
 import styles from "./CreateBountyPage.module.css";
 
@@ -67,7 +68,8 @@ export function CreateBountyPage() {
   const ladder = validateLadder(tiers);
 
   // Deadline: at least both minimum periods (+ margin) from now.
-  const minimum = registrationDelay !== undefined && openDelay !== undefined ? registrationDelay + openDelay : undefined;
+  const minimum =
+    registrationDelay !== undefined && openDelay !== undefined ? registrationDelay + openDelay : undefined;
   const earliest =
     registrationDelay !== undefined && openDelay !== undefined
       ? roundUpToMinute(minDeadline(now, registrationDelay, openDelay))
@@ -131,26 +133,38 @@ export function CreateBountyPage() {
           )}
         </p>
         <div className={styles.tiers}>
-          {TIER_LABELS.map((name, i) => (
-            <label key={name} className={styles.tier}>
-              <span className={styles.tierName}>{name}</span>
-              <input
-                className={styles.field}
-                value={tiers[i]}
-                onChange={(event) => {
-                  const next: [string, string, string, string] = [...tiers];
-                  next[i] = event.target.value;
-                  setTiers(next);
-                  edited();
-                }}
-                disabled={busy}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0"
-              />
-              <span className={`${styles.hint} ${styles.error}`}>{ladder.ok ? "" : ladder.errors[i]}</span>
-            </label>
-          ))}
+          {TIER_LABELS.map((name, i) => {
+            const error = ladder.ok ? undefined : ladder.errors[i];
+            // Echo the amount the contract will get: "1,000" is read as 1 (comma = decimal separator).
+            const parsed = parseAmountInput(tiers[i]);
+            return (
+              <div key={name} className={styles.tier}>
+                <label className={styles.tierName} htmlFor={`tier-${i + 1}`}>
+                  {name}
+                </label>
+                <input
+                  id={`tier-${i + 1}`}
+                  className={styles.field}
+                  value={tiers[i]}
+                  onChange={(event) => {
+                    const next: [string, string, string, string] = [...tiers];
+                    next[i] = event.target.value;
+                    setTiers(next);
+                    edited();
+                  }}
+                  disabled={busy}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0"
+                  aria-invalid={error !== undefined}
+                  aria-describedby={`tier-${i + 1}-hint`}
+                />
+                <span id={`tier-${i + 1}-hint`} className={`${styles.hint} ${error ? styles.error : ""}`}>
+                  {error ?? (parsed.ok ? `= ${formatToken(parsed.units)} LINT` : "")}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         <label className={styles.label} htmlFor="deadline">

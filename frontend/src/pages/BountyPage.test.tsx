@@ -59,6 +59,7 @@ function setup(id: string, bounties: Partial<BountiesResult> = {}) {
   vi.mocked(useBounties).mockReturnValue({
     bounties: [OPEN, ENDED],
     isLoading: false,
+    isFetching: false,
     isError: false,
     refetch: () => {},
     ...bounties,
@@ -101,6 +102,23 @@ describe("BountyPage", () => {
     expect(screen.getByText("41 days left")).toBeInTheDocument();
   });
 
+  it("links only to a GitHub issue, never to another address stored on-chain", () => {
+    // createBounty accepts any non-empty string when called directly.
+    const phishing: BountyView = { ...OPEN, id: 5n, issueUrl: "https://evil.example/login" };
+    setup("5", { bounties: [phishing] });
+
+    expect(screen.queryByRole("link", { name: /evil\.example/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="https://evil.example/login"]')).toBeNull();
+    expect(screen.getAllByText("https://evil.example/login").length).toBeGreaterThan(0);
+  });
+
+  it("links to the issue's normalized address", () => {
+    const pasted: BountyView = { ...OPEN, id: 6n, issueUrl: "https://www.github.com/acme/vault/issues/3/#top" };
+    setup("6", { bounties: [pasted] });
+
+    expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
+  });
+
   it("says an ended bounty waits to be closed", () => {
     setup("1");
 
@@ -113,6 +131,14 @@ describe("BountyPage", () => {
 
     expect(screen.getByText(`Bounty #${id} doesn't exist.`)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "back to the bounties" })).toHaveAttribute("href", "/");
+  });
+
+  it("waits for the refresh instead of saying a just-created bounty doesn't exist", () => {
+    // Coming from the create page: the cached list doesn't have #7 yet and is being refetched.
+    setup("7", { isFetching: true });
+
+    expect(screen.getByText("loading the bounty…")).toBeInTheDocument();
+    expect(screen.queryByText("Bounty #7 doesn't exist.")).not.toBeInTheDocument();
   });
 
   it("says while the bounty loads", () => {

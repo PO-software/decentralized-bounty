@@ -74,6 +74,7 @@ function setup(
   vi.mocked(useBounties).mockReturnValue({
     bounties: [OPEN, JOINING, ENDED],
     isLoading: false,
+    isFetching: false,
     isError: false,
     refetch: () => {},
     ...overrides.bounties,
