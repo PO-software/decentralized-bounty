@@ -887,6 +887,7 @@ What the contract review will look for:
 | `nextFinalizable()` scans every bounty, so the read slows down as bounties accumulate | Fine up to hundreds of bounties (free `eth_call`) | Start the scan from a cursor, or an indexer |
 | A PR is public before it is submitted on-chain → someone could copy it and submit first | Draft-PR flow, unique commit SHA, reviewers score copies 0 | Commit-hash pre-registration |
 | PR ↔ wallet link is checked off-chain only | Verified badge, reviewers double-check | Signed attestations, GitHub App |
+| Anyone can create a bounty on any public issue: nothing proves the bounty owner maintains the project | The issue link and repo are shown on every bounty; only reviewers score, so the owner can't steer the result | Maintainer proof: a comment on the issue by the repo's owner/member/collaborator containing the owner's wallet (checked by the frontend for every bounty shown, with a "maintainer-verified" badge), or an attestation checked on-chain |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
 | wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
