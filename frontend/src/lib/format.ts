@@ -33,3 +33,19 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
 export function formatDateTime(seconds: bigint): string {
   return dateTime.format(Number(seconds) * 1000);
 }
+
+const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
+/** A block timestamp (seconds) as "Dec 8", in the viewer's time zone. */
+export function formatDay(seconds: bigint): string {
+  return day.format(Number(seconds) * 1000);
+}
+
+/** A duration in seconds, rounded down: "41 days" (≥ 2 days), "25 hours" (≥ 2 hours), else "N minutes" (at least 1). */
+export function timeLeft(seconds: bigint): string {
+  const unit = (n: bigint, name: string) => `${n} ${name}${n === 1n ? "" : "s"}`;
+  if (seconds >= 2n * 86400n) return unit(seconds / 86400n, "day");
+  if (seconds >= 2n * 3600n) return unit(seconds / 3600n, "hour");
+  const minutes = seconds / 60n;
+  return unit(minutes > 0n ? minutes : 1n, "minute");
+}
