@@ -37,7 +37,7 @@ describe("fetchPurchases", () => {
     };
   }
 
-  it("reads TokenBought events for the buyer in chunks, newest first", async () => {
+  it("reads TokenPurchased events for the buyer in chunks, newest first", async () => {
     const client = fakeClient();
 
     const purchases = await fetchPurchases(client as unknown as PurchasesClient, {
@@ -49,12 +49,20 @@ describe("fetchPurchases", () => {
 
     expect(client.getContractEvents).toHaveBeenCalledTimes(3);
     expect(client.getContractEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ address: SHOP, eventName: "TokenBought", args: { buyer: USER1 } }),
+      expect.objectContaining({ address: SHOP, eventName: "TokenPurchased", args: { buyer: USER1 } }),
     );
     expect(purchases).toEqual([
       { txHash: hash(20_001), blockNumber: 20_001n, timestamp: 1_794_020_001n, tokens: 250n * 10n ** 18n, eth: 25n * 10n ** 16n },
       { txHash: hash(3), blockNumber: 3n, timestamp: 1_794_000_003n, tokens: 500n * 10n ** 18n, eth: 5n * 10n ** 17n },
     ]);
+  });
+
+  it("reads up to the real latest block, not viem's cached one, so a purchase just confirmed is included", async () => {
+    const client = fakeClient();
+
+    await fetchPurchases(client as unknown as PurchasesClient, { shop: SHOP, buyer: USER1, fromBlock: 0n, rate: 1000n });
+
+    expect(client.getBlockNumber).toHaveBeenCalledWith({ cacheTime: 0 });
   });
 
   it("reads each block's timestamp once", async () => {

@@ -2,10 +2,13 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Link, NavLink, Outlet } from "react-router";
 import { useAccount } from "wagmi";
 
+import { useAdmin } from "../hooks/useAdmin";
+import { useReadChain } from "../hooks/useReadChain";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
   const { isConnected } = useAccount();
+  const { isAdmin } = useAdmin(useReadChain());
 
   return (
     <>
@@ -21,6 +24,7 @@ export function AppShell() {
             <>
               <NavLink to="/shop">shop</NavLink>
               <NavLink to="/profile">profile</NavLink>
+              {isAdmin && <NavLink to="/admin">admin</NavLink>}
             </>
           )}
         </nav>

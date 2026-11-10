@@ -6,5 +6,6 @@ export const deployments = {
     lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
     bountyManager: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
     shopDeployBlock: 2n,
+    bountyManagerDeployBlock: 1n,
   },
 } as const;

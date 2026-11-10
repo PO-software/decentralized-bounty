@@ -18,7 +18,7 @@ const IDLE: BuyState = { status: "idle" };
 
 /**
  * Buys tokens: wallet confirmation, then the block, then the minted amount read
- * from the receipt's TokenBought event. The state belongs to one account on
+ * from the receipt's TokenPurchased event. The state belongs to one account on
  * one network: switching either (even to an unsupported network) clears it.
  */
 export function useBuyTokens(read: ReadChain, onConfirmed: () => void) {
@@ -57,7 +57,7 @@ export function useBuyTokens(read: ReadChain, onConfirmed: () => void) {
         set({ status: "error", message: "The transaction failed on-chain. Nothing was bought.", hash });
         return;
       }
-      const minted = parseEventLogs({ abi: shopAbi, logs: receipt.logs, eventName: "TokenBought" })
+      const minted = parseEventLogs({ abi: shopAbi, logs: receipt.logs, eventName: "TokenPurchased" })
         .filter((log) => isAddressEqual(log.args.buyer, account))
         .reduce((sum, log) => sum + log.args.amount, 0n);
       if (minted === 0n) {

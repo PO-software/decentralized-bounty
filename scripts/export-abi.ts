@@ -15,6 +15,7 @@ export type ChainDeployment = {
   lintToken: string;
   bountyManager: string;
   shopDeployBlock: bigint;
+  bountyManagerDeployBlock: bigint;
 };
 
 type Abis = { shopAbi: unknown[]; lintTokenAbi: unknown[]; bountyManagerAbi: unknown[] };
@@ -34,15 +35,25 @@ export function readDeployment(
   const bountyManager = bySuffix(addresses, "BountyManager");
   if (!shop || !lintToken || !bountyManager) return undefined;
 
-  const shopConfirm = journal
+  const entries = journal
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line) => JSON.parse(line) as { type?: string; futureId?: string; receipt?: { blockNumber?: number } })
-    .find((entry) => entry.type === "TRANSACTION_CONFIRM" && entry.futureId?.endsWith("#Shop"));
-  const block = shopConfirm?.receipt?.blockNumber;
-  if (block === undefined) return undefined;
+    .map((line) => JSON.parse(line) as { type?: string; futureId?: string; receipt?: { blockNumber?: number } });
+  // Events are read from each contract's deployment block, not from genesis.
+  const deployBlock = (suffix: string) =>
+    entries.find((entry) => entry.type === "TRANSACTION_CONFIRM" && entry.futureId?.endsWith(`#${suffix}`))?.receipt
+      ?.blockNumber;
+  const shopBlock = deployBlock("Shop");
+  const bountyManagerBlock = deployBlock("BountyManager");
+  if (shopBlock === undefined || bountyManagerBlock === undefined) return undefined;
 
-  return { shop, lintToken, bountyManager, shopDeployBlock: BigInt(block) };
+  return {
+    shop,
+    lintToken,
+    bountyManager,
+    shopDeployBlock: BigInt(shopBlock),
+    bountyManagerDeployBlock: BigInt(bountyManagerBlock),
+  };
 }
 
 export function renderAbis(abis: Abis): string {
@@ -66,6 +77,7 @@ export function renderDeployments(byChain: Record<number, ChainDeployment>): str
         `    lintToken: "${d.lintToken}",\n` +
         `    bountyManager: "${d.bountyManager}",\n` +
         `    shopDeployBlock: ${d.shopDeployBlock}n,\n` +
+        `    bountyManagerDeployBlock: ${d.bountyManagerDeployBlock}n,\n` +
         `  },\n`,
     )
     .join("");

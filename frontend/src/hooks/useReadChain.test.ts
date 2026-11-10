@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "wagmi";
 
+import { deployments } from "../contracts/deployments";
 import { useReadChain } from "./useReadChain";
 
 const mocks = vi.hoisted(() => ({ switchChain: vi.fn() }));
@@ -27,7 +28,7 @@ describe("useReadChain", () => {
 
     expect(read.chainId).toBe(31337);
     expect(read.isWrongNetwork).toBe(false);
-    expect(read.deployment?.shop).toBe("0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512");
+    expect(read.deployment?.shop).toBe(deployments[31337].shop);
   });
 
   it("reads the wallet's chain when the app supports it", () => {

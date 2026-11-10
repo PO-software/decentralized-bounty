@@ -7,7 +7,7 @@ import type { ReadChain } from "./useReadChain";
 
 export type PurchasesResult = { purchases?: Purchase[]; isLoading: boolean; isError: boolean };
 
-/** A buyer's token purchases on the read chain, from the shop's TokenBought events. */
+/** A buyer's token purchases on the read chain, from the shop's TokenPurchased events. */
 export function usePurchases(read: ReadChain, buyer?: Address, rate?: bigint): PurchasesResult {
   const { chainId, deployment } = read;
   const client = usePublicClient({ chainId });

@@ -26,12 +26,13 @@ export function blockRanges(from: bigint, to: bigint, size: bigint): { fromBlock
   return ranges;
 }
 
-/** The buyer's TokenBought events since the shop's deployment, newest first. */
+/** The buyer's TokenPurchased events since the shop's deployment, newest first. */
 export async function fetchPurchases(
   client: PurchasesClient,
   p: { shop: Address; buyer: Address; fromBlock: bigint; rate: bigint; chunkSize?: bigint },
 ): Promise<Purchase[]> {
-  const latest = await client.getBlockNumber();
+  // viem caches the block number for a few seconds: a just-confirmed change would be missed.
+  const latest = await client.getBlockNumber({ cacheTime: 0 });
 
   const events = [];
   for (const range of blockRanges(p.fromBlock, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
@@ -39,7 +40,7 @@ export async function fetchPurchases(
       ...(await client.getContractEvents({
         address: p.shop,
         abi: shopAbi,
-        eventName: "TokenBought",
+        eventName: "TokenPurchased",
         args: { buyer: p.buyer },
         strict: true,
         ...range,

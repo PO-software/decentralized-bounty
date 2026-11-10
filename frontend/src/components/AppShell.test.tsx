@@ -4,11 +4,13 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "wagmi";
 
+import { useAdmin } from "../hooks/useAdmin";
 import { routes } from "../router";
 
 const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 
-vi.mock("wagmi", () => ({ useAccount: vi.fn() }));
+vi.mock("wagmi", () => ({ useAccount: vi.fn(), useSwitchChain: () => ({ switchChain: vi.fn() }) }));
+vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => <button type="button">wallet</button>,
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
@@ -16,9 +18,11 @@ vi.mock("@rainbow-me/rainbowkit", () => ({
 // The shell is under test, not the pages (which need a wallet connection).
 vi.mock("../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
 vi.mock("../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
+vi.mock("../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
 
-function setConnected(isConnected: boolean) {
+function setConnected(isConnected: boolean, { isAdmin = false } = {}) {
   vi.mocked(useAccount).mockReturnValue({ isConnected } as ReturnType<typeof useAccount>);
+  vi.mocked(useAdmin).mockReturnValue({ isLoading: false, isAdmin, ownsShop: isAdmin, ownsBountyManager: isAdmin });
 }
 
 function renderAt(path: string) {
@@ -43,6 +47,18 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "bounties" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "shop" })).toHaveAttribute("href", "/shop");
     expect(screen.getByRole("link", { name: "profile" })).toHaveAttribute("href", "/profile");
+  });
+
+  it("adds the admin tab for the admin wallet only", () => {
+    setConnected(true, { isAdmin: true });
+    renderAt("/shop");
+    expect(screen.getByRole("link", { name: "admin" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("hides the admin tab from any other wallet", () => {
+    setConnected(true, { isAdmin: false });
+    renderAt("/shop");
+    expect(screen.queryByRole("link", { name: "admin" })).not.toBeInTheDocument();
   });
 
   it("hides shop and profile when no wallet is connected", () => {
@@ -74,14 +90,14 @@ describe("AppShell", () => {
 describe("wallet-only pages", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it.each(["/shop", "/profile"])(
+  it.each(["/shop", "/profile", "/admin"])(
     "%s asks to connect instead of showing the page when no wallet is connected",
     async (path) => {
       setConnected(false);
       renderAt(path);
 
       expect(screen.getByText("Connect your wallet to use this page.")).toBeInTheDocument();
-      expect(screen.queryByText(/shop page|profile page/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/shop page|profile page|admin page/)).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "connect wallet" }));
       expect(mocks.openConnectModal).toHaveBeenCalledOnce();
     },
@@ -93,6 +109,13 @@ describe("wallet-only pages", () => {
 
     expect(await screen.findByText("profile page")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/profile");
+  });
+
+  it("shows the admin page at /admin once a wallet is connected", () => {
+    setConnected(true, { isAdmin: true });
+    renderAt("/admin");
+
+    expect(screen.getByText("admin page")).toBeInTheDocument();
   });
 
   it("shows the page once a wallet is connected", () => {

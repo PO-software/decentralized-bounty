@@ -40,14 +40,14 @@ const read = (account: Address = USER1): ReadChain => ({
   account,
   isConnected: true,
   isWrongNetwork: false,
-  deployment: { shop: SHOP, lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c", shopDeployBlock: 2n },
+  deployment: { shop: SHOP, lintToken: "0xCafac3dD18aC6c6e92c921884f9E4176737C052c", bountyManager: "0x5FbDB2315678afecb367f032d93F642f64180aa3", shopDeployBlock: 2n, bountyManagerDeployBlock: 1n },
   defaultChainName: "Hardhat",
   switchToDefault: () => {},
 });
 
-const tokenBoughtLog = (buyer: Address, amount: bigint) => ({
+const tokenPurchasedLog = (buyer: Address, amount: bigint) => ({
   address: SHOP,
-  topics: encodeEventTopics({ abi: shopAbi, eventName: "TokenBought", args: { buyer } }),
+  topics: encodeEventTopics({ abi: shopAbi, eventName: "TokenPurchased", args: { buyer } }),
   data: encodeAbiParameters([{ type: "uint256" }], [amount]),
 });
 
@@ -89,7 +89,7 @@ describe("useBuyTokens", () => {
     expect(mocks.waitForReceipt).toHaveBeenCalledWith(expect.objectContaining({ hash: HASH }));
 
     await act(async () => {
-      mined.resolve(receipt("success", [tokenBoughtLog(USER2, 1n), tokenBoughtLog(USER1, MINTED)]));
+      mined.resolve(receipt("success", [tokenPurchasedLog(USER2, 1n), tokenPurchasedLog(USER1, MINTED)]));
       await done;
     });
     expect(result.current.state).toEqual({ status: "success", hash: HASH, minted: MINTED, paid: HALF_ETH });
@@ -142,7 +142,7 @@ describe("useBuyTokens", () => {
 
   it("resets to idle when the account or chain changes", async () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
-    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
+    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenPurchasedLog(USER1, MINTED)]));
     const { result, rerender } = renderHook(({ chain }) => useBuyTokens(chain, vi.fn()), {
       initialProps: { chain: read(USER1) },
     });
@@ -162,7 +162,7 @@ describe("useBuyTokens", () => {
 
   it("resets to idle when the wallet moves to an unsupported network", async () => {
     mocks.writeContractAsync.mockResolvedValue(HASH);
-    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenBoughtLog(USER1, MINTED)]));
+    mocks.waitForReceipt.mockResolvedValue(receipt("success", [tokenPurchasedLog(USER1, MINTED)]));
     const onLocalChain = { isConnected: true, address: USER1, chainId: 31337 };
     vi.mocked(useAccount).mockReturnValue(onLocalChain as ReturnType<typeof useAccount>);
     const { result, rerender } = renderHook(() => useBuyTokens(useReadChain(), vi.fn()));
