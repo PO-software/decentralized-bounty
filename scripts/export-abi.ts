@@ -1,7 +1,7 @@
 // Exports contract ABIs and per-chain deployment data from the Hardhat project
 // (contracts/) to the frontend (frontend/src/contracts/).
 //
-// Usage, from the repository root, after `npx hardhat build` and an Ignition deploy:
+// Usage, from the repository root, after `pnpm hardhat build` (in contracts/) and an Ignition deploy:
 //   node scripts/export-abi.ts
 //
 // Dependency-free on purpose: Node >= 22.18 runs this TypeScript file natively.

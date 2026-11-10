@@ -11,7 +11,8 @@ Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECT
 
 ## Prerequisites
 
-- Node ≥ 22.18 (the export script runs TypeScript natively) and npm.
+- Node ≥ 22.18 (the export script runs TypeScript natively) and **pnpm ≥ 12.16**. npm is refused
+  in `frontend/` and `contracts/` (`devEngines` in their `package.json`).
 - MetaMask (or another browser wallet) for buying.
 
 ## Configuration
@@ -31,18 +32,18 @@ there. Use three terminals:
 
 ```bash
 # 1. Local chain (from contracts/). It prints 20 test accounts with their private keys.
-npx hardhat node
+pnpm hardhat node
 
 # 2. Deploy, then export the ABIs and addresses to frontend/src/contracts (from the repo root).
 #    The parameters file sets the admin (initial owner) of Shop and BountyManager:
 #    test account #1, while account #0 only pays the deploy gas.
-(cd contracts && npx hardhat ignition deploy --network localhost --reset \
+(cd contracts && pnpm hardhat ignition deploy --network localhost --reset \
   --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts)
 node scripts/export-abi.ts
 
 # 3. The app (from frontend/), then open http://localhost:5173
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 `--reset` is needed after **every** node restart: the node forgets its chain, while
@@ -52,7 +53,7 @@ deployment. That folder is git-ignored.
 ### MetaMask on the local chain
 
 1. Add a network: RPC URL `http://127.0.0.1:8545`, chain ID `31337`, currency `ETH`.
-2. Import **Account #1** from the list `npx hardhat node` printed. It is also the local
+2. Import **Account #1** from the list `pnpm hardhat node` printed. It is also the local
    admin (owner) of the shop, so it can withdraw the shop's ETH; account #0 only deployed. These keys are public test keys: never send real funds to them, and never
    import a real key into a development setup.
 3. After restarting the node, clear MetaMask's activity for that account
@@ -79,11 +80,11 @@ no token); when it can't be reached, the app shows `owner/repo#number` instead.
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Dev server with hot reload |
-| `npm test` | Vitest (jsdom) |
-| `npm run typecheck` | `tsc -b` |
-| `npm run lint` | oxlint |
-| `npm run build` | Typecheck + production build into `dist/` (Sepolia only) |
+| `pnpm dev` | Dev server with hot reload |
+| `pnpm test` | Vitest (jsdom) |
+| `pnpm typecheck` | `tsc -b` |
+| `pnpm lint` | oxlint |
+| `pnpm build` | Typecheck + production build into `dist/` (Sepolia only) |
 
 From the repo root, `node --test scripts/` runs the export script's tests.
 

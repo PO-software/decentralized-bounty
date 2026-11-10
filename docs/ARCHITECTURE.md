@@ -766,7 +766,7 @@ flowchart LR
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push | **contracts:** `npm ci`, `hardhat compile`, `hardhat test` with coverage (Hardhat 3 built-in, node:test + viem) · **slither:** static analysis, fails on high severity (needs crytic-compile ≥ 0.4.0 for Hardhat 3) · **frontend:** lint, typecheck, Vitest, build. Path filters skip untouched parts. |
+| `ci.yml` | PR, push | **contracts:** `pnpm install --frozen-lockfile`, `hardhat compile`, `hardhat test` with coverage (Hardhat 3 built-in, node:test + viem) · **slither:** static analysis, fails on high severity (needs crytic-compile ≥ 0.4.0 for Hardhat 3; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project) · **frontend:** lint, typecheck, Vitest, build. Path filters skip untouched parts. |
 | `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --verify`, then export addresses + ABIs to the frontend and open a PR with the Ignition deployment files. The PR description reminds the author to point the KeeperHub workflow at the new `BountyManager` address |
 | `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production | Vercel CLI: `vercel pull` · `vercel build` · `vercel deploy --prebuilt` |
 | `keeper.yml` | `schedule` every 15 min + manual | Run the backup keeper script (§6.4) |
@@ -834,7 +834,7 @@ decentralized-bounty/
 └── README.md
 ```
 
-One `package.json` per folder, npm, Node 24 LTS (Hardhat 3 needs Node ≥ 22)
+One `package.json` per folder, **pnpm** (npm refused through `devEngines`, author's choice for supply-chain safety), Node 24 LTS (Hardhat 3 needs Node ≥ 22)
 **(Claude's call)**.
 
 ## 7. Who builds what
@@ -952,4 +952,4 @@ What the contract review will look for:
 - Removing a reviewer from the pool only affects future bounties.
 - Reviewer trust formula and badge thresholds (§4.9).
 - Frontend stack (§6.3.1), GitHub-based PR verification and draft-PR flow (§6.3.4).
-- Node 24, npm, one package per folder.
+- Node 24, pnpm (switched from npm by the author on 2026-11-10), one package per folder.

@@ -11,5 +11,12 @@
     "forge-std": "github:foundry-rs/forge-std#v1.17.0",
     "typescript": "~6.0.3",
     "viem": "^2.57.16"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": ">=12.16.1",
+      "onFail": "error"
+    }
   }
 }
