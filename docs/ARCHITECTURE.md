@@ -416,21 +416,20 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant K as Closer (CRE workflow via adapter, or backup keeper)
+    participant K as Closer (KeeperHub workflow, or backup keeper)
     participant RPC as Sepolia RPC
     participant BM as BountyManager
     participant T as LintToken
 
-    K->>RPC: read bountyCount()
-    K->>RPC: multicall isFinalizable(id) for open bounties
-    RPC-->>K: [7, 12]
-    loop each finalizable bounty
+    K->>RPC: find expired bounties: nextFinalizable() (KeeperHub)<br/>or isFinalizable(id) multicall (backup keeper)
+    RPC-->>K: 7
+    loop each finalizable bounty found (KeeperHub: one per run)
         K->>BM: finalize(id)
         BM->>BM: final scores, winner, participating reviewers
         BM->>T: transfer winner / owner / reviewers (bounded loops)
         BM-->>K: event BountyClosed
     end
-    Note over K,BM: If a user already finalized it, the call reverts and the keeper skips it.
+    Note over K,BM: If a user already finalized it, the call reverts and the closer skips it.
 ```
 
 ## 6. Architecture
@@ -455,8 +454,10 @@ flowchart TB
 
     subgraph GitHub
         REPO["Target repos<br/>(issues & PRs)"]
-        GHA["GitHub Actions<br/>CI · deploy · keeper"]
+        GHA["GitHub Actions<br/>CI · deploy · backup keeper"]
     end
+
+    KH["KeeperHub<br/>(hosted closing workflow)"]
 
     RPC["RPC provider<br/>(Alchemy / Infura)"]
     ES["Etherscan<br/>(verification)"]
@@ -468,6 +469,7 @@ flowchart TB
     RPC --- TOK & SHOP & BM
     SHOP -->|mint| TOK
     BM -->|transferFrom / transfer| TOK
+    KH -->|nextFinalizable · finalize| RPC
     GHA -->|deploy contracts, finalize| RPC
     GHA -->|verify source| ES
     GHA -->|deploy frontend| FE
@@ -482,17 +484,16 @@ author's choice. The frontend and keeper will be adapted to the final ABI.
 ```mermaid
 classDiagram
     class LintToken {
-        <<ERC20Burnable>>
-        +address minter
-        +mint(to, amount) onlyMinter
+        <<ERC20Burnable, Ownable>>
+        +mint(to, amount) onlyOwner
     }
     class Shop {
         <<Ownable2Step>>
-        +uint256 tokensPerEth
+        +uint16 RATE constant
+        +LintToken token
         +buy() payable
-        +setRate(tokensPerEth) onlyOwner
-        +withdraw(to) onlyOwner
-        «event» TokensPurchased
+        +withdraw() onlyOwner
+        «event» TokenPurchased(buyer, amount)
     }
     class BountyManager {
         <<Ownable2Step, ReentrancyGuard>>
@@ -509,6 +510,7 @@ classDiagram
         +getSubmissions(id) view
         +getScores(id, subId) view
         +isFinalizable(id) view
+        +nextFinalizable() view
         +bountyCount() view
         +isReviewer(addr) view
     }
@@ -539,8 +541,10 @@ addresses so they can be filtered):
 - All loops are bounded: ≤ 5 reviewers, ≤ 20 submissions, ≤ 5 tiers. Median of ≤ 5
   values = insertion sort in memory. Worst-case `finalize` ≈ 20 hunter refunds + 5
   reviewer payouts + owner refund ≈ 26 transfers — well within a block.
-- No list of "active bounties" is needed on-chain: the keeper discovers expired
-  bounties off-chain with view calls.
+- No list of "active bounties" is needed on-chain: the closers find expired bounties
+  off-chain with view calls (`nextFinalizable()`, `isFinalizable(id)`).
+- `nextFinalizable()` returns the lowest finalizable id, or `0`. Its loop over all
+  bounties is acceptable only because it is never called on-chain (§6.4).
 - Checks-effects-interactions + `nonReentrant` on functions that move tokens; mark the
   bounty `Closed` **before** transferring.
 - Use `SafeERC20`. Since LINT has no hooks, direct ("push") payouts in `finalize` are
@@ -654,59 +658,80 @@ tells hunters to open the PR as a **draft**, submit on-chain right away, then ma
 
 > **Context.** Chainlink Automation was the first choice, but it has been **deprecated and
 > its testnet service sunset (June 2026)**; Gelato Web3 Functions also shut down (March
-> 2026). Chainlink's replacement is **CRE** (Chainlink Runtime Environment). Running a CRE
-> workflow on Chainlink's network requires **deploy access**, approved by Chainlink on
-> request — a CRE account alone only allows local simulation.
+> 2026) and OpenZeppelin Defender in July 2026. Chainlink's replacement,
+> **CRE** (Chainlink Runtime Environment), needs **deploy access** approved by Chainlink on
+> request, with no published timing, plus an adapter contract to receive its reports.
+> **[KeeperHub](https://keeperhub.com/)** is a hosted, open-source (Apache-2.0) workflow
+> service for on-chain automation. It supports Sepolia, sponsors testnet gas and needs no
+> approval. It is still in **beta**.
 
-**Decided: CRE as the primary closer, GitHub Actions keeper as backup.** Three layers,
-all safe to run together (whichever finalizes a bounty first wins; the others see
-`isFinalizable == false` and skip it):
+**Decided (2026-11-09): KeeperHub as the primary closer, GitHub Actions keeper as backup.**
+Three layers, all safe to run together (whichever finalizes a bounty first wins; the
+others see it is no longer finalizable and skip it):
 
 1. **`finalize(id)` is public and permissionless** (§4.7). This alone guarantees no bounty
    is ever stuck: the frontend shows a **Finalize** button on expired bounties.
-2. **Primary: Chainlink CRE cron workflow.**
+2. **Primary: KeeperHub workflow.**
 
    ```mermaid
    sequenceDiagram
-       participant W as CRE workflow (TypeScript, cron)
+       participant KH as KeeperHub workflow (hosted, scheduled)
        participant BM as BountyManager
-       participant F as KeystoneForwarder (Chainlink)
-       participant A as FinalizerAdapter
-       W->>BM: read bountyCount() + isFinalizable(id)
-       W->>W: build report = list of finalizable ids
-       W->>F: signed report (Chainlink network)
-       F->>A: onReport(metadata, report)
-       A->>A: require msg.sender == forwarder
-       loop each id
-           A->>BM: finalize(id) (try/catch, skip if already closed)
+       KH->>BM: read nextFinalizable()
+       alt id ≠ 0
+           KH->>BM: finalize(id) from the KeeperHub wallet
+           BM-->>KH: event BountyClosed
+       else 0: nothing to close
+           KH->>KH: stop, no transaction
        end
    ```
 
-   - **Workflow** (TypeScript, Claude): cron trigger (CRE allows intervals down to 30 s),
-     reads the contract, sends a report only when there is something to close.
-   - **`FinalizerAdapter`** (Solidity, author, ~30 lines): implements CRE's `IReceiver`
-     (`onReport` + ERC-165), accepts reports only from the Sepolia `KeystoneForwarder`
-     (optionally checks the workflow ID), and calls `finalize` for each ID inside
-     `try/catch` so one failure never blocks the others.
-   - **`BountyManager` does not change** — the adapter is just another caller of a
-     permissionless function.
-   - Fast enough to close a bounty **live during the jury demo**.
+   - **Workflow** (designed by Claude, created in the author's KeeperHub account): Schedule
+     trigger → Read Contract `nextFinalizable()` → Condition `result ≠ 0` → Write Contract
+     `finalize(result)`. These are documented building blocks: KeeperHub's own "Keeper
+     Network Job Scanner" example uses the same read → condition → write pattern.
+   - **`nextFinalizable()`** (Solidity, author, ~10 lines): a view that returns the lowest
+     id for which `isFinalizable(id)` is true, or `0` if there is none. It loops over all
+     bounties, which is acceptable only because it is called off-chain (`eth_call`, free)
+     and never by the contract itself. Each run closes **one** bounty; several expired
+     bounties close over successive runs. *Why not loop in the workflow:* KeeperHub's docs
+     don't confirm a For Each loop that sends transactions, and Batch Read arguments are
+     typed by hand (no `1..bountyCount` range).
+   - **No adapter contract.** `BountyManager` only gains that view. The KeeperHub wallet
+     (custodial, kept by Turnkey) is just another caller of a permissionless function, so
+     it has **no power over funds**: the worst case is that it stops running.
+   - **Gas:** KeeperHub sponsors gas on Sepolia. If sponsorship stops, the workflow wallet
+     needs a little Sepolia ETH.
+   - **Cadence and cost:** the free tier allows **5,000 runs/month**, and every run counts,
+     even one that only reads and finds nothing. Every 15 min ≈ 2,900 runs/month (under
+     the cap); every minute ≈ 43,000 (far over it, $0.01 per extra run). So the workflow
+     runs **every 15 minutes normally and every minute only around the jury demo**. The
+     presets start at 5 minutes; one minute needs a custom cron (`* * * * *`), to check at
+     setup. Check too whether the account bills runs over the cap.
+   - **Configuration as code:** KeeperHub has no version history, so the workflow is
+     exported as JSON (`GET /api/workflows/{id}/download`) and committed in
+     `automation/keeperhub/`. **After each Sepolia redeploy** the workflow must be pointed
+     at the new `BountyManager` address (§6.5). Read Contract fetches the ABI from
+     Etherscan, which works because the deploy verifies the contracts.
+   - Fast enough to close a bounty **live during the jury demo** (one-minute schedule).
 3. **Backup: GitHub Actions keeper** (`keeper.yml`, scheduled + manual trigger). A small
-   TypeScript + viem script does the same scan and sends `finalize(id)` from a dedicated
-   keeper wallet funded with a little Sepolia ETH.
-   - Built first: it is small and guarantees closing works even if CRE access is late.
+   TypeScript + viem script reads `bountyCount()`, checks `isFinalizable(id)` with a
+   multicall and sends `finalize(id)` for every expired bounty, from a dedicated keeper
+   wallet funded with a little Sepolia ETH.
+   - Small, and independent of KeeperHub, which is a beta service.
    - The keeper key has **no special power** (`finalize` is permissionless): if it
      leaked, an attacker could only spend its Sepolia ETH.
    - GitHub may delay or skip scheduled runs; by the invariant in §4.7 a delay never
-     changes the outcome — but it is **not reliable enough for a live demo**. Without
-     CRE, the demo shows the automatic early close plus the Finalize button / a manual
-     keeper run.
+     changes the outcome — but it is **not reliable enough for a live demo**. If
+     KeeperHub is down on demo day, the demo shows the automatic early close plus the
+     Finalize button / a manual keeper run.
    - Runs every 15 minutes (the repository is public, §6.5).
 
-**Getting CRE deploy access** (project author, as early as possible): install the CRE CLI,
-run `cre login`, then `cre whoami` (shows `Deploy Access: Not enabled`), then
-`cre account access` and describe the use case. Approval arrives by email; no timing is
-published. Everything can be developed and simulated (`cre workflow simulate`) meanwhile.
+**Setting up KeeperHub** (project author, with Claude's step-by-step instructions): create a
+free account at [app.keeperhub.com](https://app.keeperhub.com/), which provisions the
+workflow wallet; create the workflow from Claude's design (or let Claude build it through
+KeeperHub's MCP server, if the author connects it); test it against a demo deployment with
+short durations (§4.11); then enable it.
 
 ### 6.5 CI/CD (GitHub Actions)
 
@@ -737,7 +762,7 @@ flowchart LR
 | Workflow | Trigger | Jobs |
 |---|---|---|
 | `ci.yml` | PR, push | **contracts:** `npm ci`, `hardhat compile`, `hardhat test` with coverage (Hardhat 3 built-in, node:test + viem) · **slither:** static analysis, fails on high severity (needs crytic-compile ≥ 0.4.0 for Hardhat 3) · **frontend:** lint, typecheck, Vitest, build. Path filters skip untouched parts. |
-| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --verify` (deploys the adapter too), then export addresses + ABIs to the frontend and open a PR with the Ignition deployment files |
+| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --verify`, then export addresses + ABIs to the frontend and open a PR with the Ignition deployment files. The PR description reminds the author to point the KeeperHub workflow at the new `BountyManager` address |
 | `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production | Vercel CLI: `vercel pull` · `vercel build` · `vercel deploy --prebuilt` |
 | `keeper.yml` | `schedule` every 15 min + manual | Run the backup keeper script (§6.4) |
 
@@ -753,8 +778,9 @@ Public-repo hygiene:
   `pull_request_target` is never used, so fork code never runs with secrets.
 - Third-party actions are pinned to a commit SHA.
 
-The CRE workflow is deployed from the author's machine with the CRE CLI (it needs the
-author's CRE login), not from CI; CI only runs its unit tests.
+The KeeperHub workflow lives in the author's KeeperHub account (which holds the workflow
+wallet), not in CI. Its exported JSON is committed in `automation/keeperhub/` and updated
+after each redeploy; no KeeperHub secret is stored in GitHub.
 
 **Why contracts are not deployed on every push:** each deployment creates new addresses
 and an empty state (all bounties gone). Deploying is a deliberate, approved action; the
@@ -786,7 +812,7 @@ Vercel's own Git auto-deploy is disabled so that all deploys go through the pipe
 ```
 decentralized-bounty/
 ├── contracts/                  Hardhat 3 project (author)
-│   ├── contracts/              LintToken · Shop · BountyManager · FinalizerAdapter
+│   ├── contracts/              LintToken · Shop · BountyManager
 │   ├── test/                   node:test + viem tests (author)
 │   ├── ignition/modules/       Deployment module (Claude)
 │   ├── ignition/deployments/   Committed deployment records
@@ -795,7 +821,7 @@ decentralized-bounty/
 │   ├── src/{pages,components,hooks,data,contracts}
 │   └── vercel.json
 ├── automation/
-│   ├── cre-workflow/           Chainlink CRE cron workflow (Claude)
+│   ├── keeperhub/              Exported KeeperHub workflow (JSON) + setup notes (Claude)
 │   └── keeper/                 Backup GitHub Actions keeper script (Claude)
 ├── scripts/                    export-abi.ts (Claude)
 ├── docs/ARCHITECTURE.md        This document
@@ -810,12 +836,12 @@ One `package.json` per folder, npm, Node 24 LTS (Hardhat 3 needs Node ≥ 22)
 
 | Part | Author | Claude's role |
 |---|---|---|
-| Solidity contracts, incl. `FinalizerAdapter` | **Project author** | Review for critical security & performance issues — never writes Solidity |
+| Solidity contracts, incl. the `nextFinalizable()` view | **Project author** | Review for critical security & performance issues — never writes Solidity |
 | Contract tests | **Project author** | Review |
-| CRE deploy-access request, CRE workflow deployment | **Project author** (needs their Chainlink account) | Step-by-step instructions |
+| KeeperHub account (holds the workflow wallet), enabling the workflow, updating its address after a redeploy | **Project author** | Step-by-step instructions; can build the workflow through KeeperHub's MCP server if the author connects it |
 | Ignition deployment module, ABI export script | Claude | — |
 | Frontend + frontend tests | Claude | — |
-| CRE workflow + backup keeper script | Claude | — |
+| KeeperHub workflow design + JSON export, backup keeper script | Claude | — |
 | CI/CD workflows | Claude | — |
 | README + this document | Claude | Kept up to date |
 
@@ -829,7 +855,7 @@ What the contract review will look for:
 - **Reentrancy & ordering:** CEI, `nonReentrant`, SafeERC20.
 - **Access control:** admin-only functions, seat checks on `scoreSubmissions`, role
   exclusions (§3), only-owner cancel only in `WaitingReviewers`, `renounceOwnership`
-  disabled, adapter accepts reports only from the forwarder.
+  disabled.
 - **Input validation:** ladder length 1–5, strictly increasing, all > 0; seats ∈ {3, 5};
   deadline and review period within the protocol bounds (§4.11); stakes and fee > 0;
   score ≤ N; one score per reviewer per submission; one submission per hunter; unique
@@ -838,7 +864,8 @@ What the contract review will look for:
 - **Arithmetic:** equal-split rounding (dust to the owner), median with an even count,
   shop rate with 18 decimals.
 - **DoS / gas:** bounded loops only; `finalize` cannot be blocked by a participant;
-  packed storage; strings only where needed.
+  packed storage; strings only where needed; the unbounded loop in the
+  `nextFinalizable()` view is never reached from a transaction.
 - **Time:** `block.timestamp` is fine at minute/day granularity.
 - **Shop:** ETH withdrawal restricted, no stuck ETH, minting restricted to the shop.
 
@@ -850,13 +877,16 @@ What the contract review will look for:
 | Scores are public when cast → later reviewers can copy | Median of 3–5 reduces impact; deviation shows in reputation | Commit-reveal scoring |
 | A reviewer may collude with a hunter | Median; curated pool; seat by stake | Random seat assignment (Chainlink VRF), larger panels |
 | Fresh wallets have a clean history | "New" badge instead of a good score | Identity / attestation |
-| Closing depends on CRE deploy access, else a centralized GitHub job | `finalize` permissionless + Finalize button + backup keeper | — |
+| Automatic closing relies on KeeperHub, a hosted service in beta: custodial wallet, no audit or status page, not a decentralized network | `finalize` is permissionless, so the KeeperHub wallet has no power over funds; Finalize button + backup GitHub keeper | Decentralized keeper network (e.g. Chainlink CRE once deploy access is granted) |
+| KeeperHub closes one bounty per run, and runs count against a 5,000/month free cap | Every 15 min normally, every minute only around the demo; expired bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
+| `nextFinalizable()` scans every bounty, so the read slows down as bounties accumulate | Fine up to hundreds of bounties (free `eth_call`) | Start the scan from a cursor, or an indexer |
 | A PR is public before it is submitted on-chain → someone could copy it and submit first | Draft-PR flow, unique commit SHA, reviewers score copies 0 | Commit-hash pre-registration |
 | PR ↔ wallet link is checked off-chain only | Verified badge, reviewers double-check | Signed attestations, GitHub App |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
 | wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
 | LINT cannot be sold back for ETH | Reusable on the platform | Buy-back in the shop |
+| The price is fixed in the contract (1 ETH = 1,000 LINT) | Enough for a testnet demo | Admin-adjustable rate with a `RateChanged` event and a `minTokens` slippage guard |
 | A bounty owner could try to fill the 20 slots from throwaway wallets so real hunters can't submit | Minimum hunter stake (10% of max reward) burned for 0-score submissions: blocking costs ~2× the reward | Larger or dynamic submission caps |
 | An honest hunter whose fix fails completely (score 0) loses their stake | Stake is small (≥ 10% of max reward, set by the owner); refunded if reviewers didn't score it | — |
 | Push payouts in `finalize` | Plain ERC-20 without hooks | Pull/claim pattern |
@@ -865,10 +895,10 @@ What the contract review will look for:
 
 | Week | Project author (Solidity) | Claude |
 |---|---|---|
-| Nov 6–15 | **Request CRE deploy access (day 1).** Commit interfaces (ABI freeze). LintToken, Shop, pool, `createBounty`, `joinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
+| Nov 6–15 | Commit interfaces (ABI freeze). LintToken, Shop, pool, `createBounty`, `joinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
 | Nov 16–22 | `submit`, `scoreSubmissions`, median, early close, `finalize` + tests | Bounty list / detail / create, GitHub verification, backup keeper, contract review #1 |
-| Nov 23–29 | `FinalizerAdapter`, edge cases, events, coverage | Scoring UI, profile & reputation, CRE workflow, deploy workflows, contract review #2 |
-| Nov 30–Dec 6 | Fixes from review, trigger the Sepolia deploy workflow, deploy the CRE workflow | Frontend tests, Vercel production, end-to-end demo rehearsal |
+| Nov 23–29 | `nextFinalizable()`, edge cases, events, coverage. Create the KeeperHub account | Scoring UI, profile & reputation, KeeperHub workflow design, deploy workflows, contract review #2 |
+| Nov 30–Dec 6 | Fixes from review, trigger the Sepolia deploy workflow, create and enable the KeeperHub workflow | Frontend tests, Vercel production, end-to-end demo rehearsal |
 | Dec 7–12 | Freeze | Docs final pass, buffer |
 
 ## 11. Decision log
@@ -886,9 +916,10 @@ What the contract review will look for:
 - Reputation is computed from **events**, not stored in the contract.
 - Training-level simplicity: prefer simple mechanisms, list robust ones as future work.
 - Hardhat 3 with viem (node:test).
-- ~~Chainlink Automation for automatic closing~~ — service sunset. **Chainlink CRE
-  workflow as primary closer, GitHub Actions keeper as backup** (§6.4). The author has a
-  Chainlink account and requests CRE deploy access.
+- ~~Chainlink Automation for automatic closing~~ — service sunset. ~~Chainlink CRE
+  workflow~~ — deploy access needs Chainlink's approval (no published timing) and an
+  adapter contract. **KeeperHub workflow as primary closer, GitHub Actions keeper as
+  backup** (§6.4, decided 2026-11-09).
 - The GitHub repository will be **public**.
 
 **Claude's calls** (change any of them freely)

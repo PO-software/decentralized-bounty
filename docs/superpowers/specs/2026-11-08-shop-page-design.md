@@ -74,7 +74,7 @@ and the action button. No purchase history on this page (author's decision).
 Errors in plain words: rejected in the wallet ("nothing was spent"), not enough ETH
 (shows what the wallet holds), amount empty / 0 / not a number / more than 18 decimals,
 and a generic fallback that shows the decoded reason. The minted amount in the success
-message comes from the `TokenBought` event in the receipt, not from the preview.
+message comes from the `TokenPurchased` event in the receipt, not from the preview.
 
 Status messages are announced to screen readers (live region). The page works at phone
 width.
@@ -83,17 +83,17 @@ width.
 
 Under the address: the **LINT balance** of that address (author's request, 2026-11-08;
 `—` while unknown). Section "your purchases" (always the connected wallet's): one row per
-`TokenBought` event for that buyer, newest first: date · ETH paid · LINT received · tx
+`TokenPurchased` event for that buyer, newest first: date · ETH paid · LINT received · tx
 link. Empty state: "no purchases yet" with a link to the shop. Bounty sections come later.
 
 ## 4. Constraints (facts)
 
 - **Contracts today** (`contracts/contracts/`): `Shop.buy()` payable, reverts
   `MinimalAmountRequired()` on 0 ETH; `Shop.token()` returns the LintToken address;
-  `event TokenBought(address indexed buyer, uint256 amount)` (amount = LINT, 18 decimals);
-  the rate is a **public** constant read with `Shop.RATE()` (`uint16`, 1000 = LINT per
-  ETH, both 18 decimals). LintToken is a standard ERC-20 with 18 decimals. ETH paid =
-  `amount / rate`.
+  `event TokenPurchased(address indexed buyer, uint256 amount)` (amount = LINT, 18
+  decimals; renamed from `TokenBought` on 2026-11-09); the rate is a **public** constant
+  read with `Shop.RATE()` (`uint16`, 1000 = LINT per ETH, both 18 decimals). LintToken is a
+  burnable ERC-20 with 18 decimals. ETH paid = `amount / rate`.
 - **Not on Sepolia yet.** Deploying waits for the author's ownership changes
   (`Ownable2Step` + `initialOwner`, disabled `renounceOwnership`). Until then the demo runs
   on a local Hardhat node.

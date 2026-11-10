@@ -55,9 +55,9 @@ events and shown in the app.
 ```mermaid
 flowchart LR
     User["Browser + wallet"] --> FE["React frontend<br/>(Vercel)"]
-    FE --> SC["Smart contracts on Sepolia<br/>LintToken · Shop · BountyManager · FinalizerAdapter"]
+    FE --> SC["Smart contracts on Sepolia<br/>LintToken · Shop · BountyManager"]
     FE --> GH["GitHub API<br/>(issue & PR checks)"]
-    CRE["Chainlink CRE<br/>closing workflow"] -->|finalize expired bounties| SC
+    KH["KeeperHub<br/>closing workflow"] -->|finalize expired bounties| SC
     CI["GitHub Actions<br/>CI · deploy · backup keeper"] --> SC
     CI --> FE
 ```
@@ -66,7 +66,7 @@ flowchart LR
 |---|---|
 | Smart contracts | Solidity, OpenZeppelin, Hardhat 3 (viem, node:test, Ignition) |
 | Frontend | React, TypeScript, Vite, wagmi, viem, RainbowKit, Vitest |
-| Automatic closing | Permissionless `finalize`, triggered by a Chainlink CRE workflow (GitHub Actions keeper as backup) |
+| Automatic closing | Permissionless `finalize`, triggered by a KeeperHub workflow (GitHub Actions keeper as backup) |
 | CI/CD | GitHub Actions (tests, coverage, Slither, Sepolia deploy, Vercel deploy) |
 | Hosting | Sepolia (contracts), Vercel (frontend) |
 
@@ -75,7 +75,7 @@ flowchart LR
 ```
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
-automation/  Chainlink CRE workflow + backup keeper that close expired bounties
+automation/  KeeperHub workflow export + backup keeper that close expired bounties
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
 docs/        Analysis & architecture
 .github/     CI/CD workflows
