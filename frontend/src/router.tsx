@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import { RequireWallet } from "./components/RequireWallet";
 import { AdminPage } from "./pages/AdminPage";
 import { BountyListPage } from "./pages/BountyListPage";
+import { BountyPage } from "./pages/BountyPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ShopPage } from "./pages/ShopPage";
 
@@ -13,6 +14,7 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { index: true, element: <BountyListPage /> },
+      { path: "bounties/:id", element: <BountyPage /> },
       {
         element: <RequireWallet />,
         children: [

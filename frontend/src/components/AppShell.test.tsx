@@ -20,6 +20,7 @@ vi.mock("../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
 vi.mock("../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
 vi.mock("../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
 vi.mock("../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
+vi.mock("../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
 
 function setConnected(isConnected: boolean, { isAdmin = false } = {}) {
   vi.mocked(useAccount).mockReturnValue({ isConnected } as ReturnType<typeof useAccount>);
@@ -85,6 +86,12 @@ describe("AppShell", () => {
     setConnected(false);
     renderAt("/");
     expect(screen.getByText("bounty list")).toBeInTheDocument();
+  });
+
+  it("opens a bounty's page without a wallet", () => {
+    setConnected(false);
+    renderAt("/bounties/3");
+    expect(screen.getByText("bounty page")).toBeInTheDocument();
   });
 
   it("sends unknown paths to the bounty list", async () => {
