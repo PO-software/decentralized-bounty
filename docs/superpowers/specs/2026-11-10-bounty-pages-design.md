@@ -189,9 +189,11 @@ requests (they carry a `pull_request` field) and closed issues (`state: "closed"
 
 ## 7. Prerequisites the author handles (Solidity)
 
-- **Durations for the demo:** with 4 + 4 weeks fixed in the code, no bounty created before the
-  exam can leave "reviewers join". Making both durations constructor parameters (minutes for
-  the local and demo deployments) is needed to *show* phases live; the frontend reads them from
-  the contract either way, so nothing changes on this side.
+- **Durations (decided by the author, 2026-11-10):** reviewers can register for at least 4
+  weeks, then hunters have at least 4 weeks to submit, so a deadline is at least 8 weeks away.
+  Fixed in the contract by design. For the exam (Dec 12), a bounty created on the final Sepolia
+  deployment by about Nov 14 is open to submissions on the day; the deadline can't be reached
+  in real time before January, so the later phases are shown on a local chain fast-forwarded in
+  time (frontend README). The frontend reads both minimums from the contract.
 - **Locked rewards, reviewers, submissions, state changes:** later. Each adds a section or a
   step to these pages (approve + lock on create; seats and submissions on the bounty page).

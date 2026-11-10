@@ -126,8 +126,11 @@ caught before the transaction.
   (`approve` then `createBounty`).
 - Tier descriptions are emitted in the creation event, not stored, to save gas
   **(Claude's call)**. The frontend reads them from the event.
-- **Demo-friendly durations:** the bounds are deployment parameters (§4.11), so a demo
-  deployment can allow periods of a few minutes and show the full lifecycle live.
+- **Minimum durations (decided by the author):** reviewers can register for at least
+  **4 weeks**, then hunters have at least **4 weeks** to submit, so the deadline is at
+  least **8 weeks** after creation. Both minimums are fixed in the contract. For the jury
+  demo, a bounty created on Sepolia at least 4 weeks before the exam is open to submissions
+  on the day; the later phases are shown on a local chain fast-forwarded in time.
 - The bounty records its **creation block number**, so the frontend can fetch its
   `BountyCreated` event (tier descriptions) with a single narrow log query.
 
@@ -299,6 +302,8 @@ After the review period, `finalize`:
 
 Bounds are **constructor parameters** (immutable), so the test suite and the jury demo can
 use short durations while a "realistic" deployment uses safe ones **(Claude's call)**.
+Exception decided by the author: the reviewer registration and submission minimums are fixed
+at 4 weeks each (§4.3); tests and demos move the chain's clock instead.
 
 | Parameter | Demo / tests | Realistic | Why |
 |---|---|---|---|
@@ -916,6 +921,8 @@ What the contract review will look for:
 - Reputation is computed from **events**, not stored in the contract.
 - Training-level simplicity: prefer simple mechanisms, list robust ones as future work.
 - Hardhat 3 with viem (node:test).
+- Minimum durations: 4 weeks of reviewer registration, then 4 weeks for hunters to submit,
+  so a deadline is at least 8 weeks away; fixed in the contract (2026-11-10).
 - ~~Chainlink Automation for automatic closing~~ — service sunset. ~~Chainlink CRE
   workflow~~ — deploy access needs Chainlink's approval (no published timing) and an
   adapter contract. **KeeperHub workflow as primary closer, GitHub Actions keeper as
