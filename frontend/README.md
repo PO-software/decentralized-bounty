@@ -1,11 +1,13 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: wallet connection, the LINT shop and the
-purchase history on the profile page.
+React single-page app for Code Enhancement Bounty: the bounty list (state filter), a page per
+bounty, bounty creation, the LINT shop, the profile (balance and purchases) and the admin page
+(reviewers, shop withdrawal).
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
-Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3
-and [the shop page design](../docs/superpowers/specs/2026-11-08-shop-page-design.md).
+Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3,
+[the shop page design](../docs/superpowers/specs/2026-11-08-shop-page-design.md) and
+[the bounty pages design](../docs/superpowers/specs/2026-11-10-bounty-pages-design.md).
 
 ## Prerequisites
 
@@ -38,7 +40,7 @@ npx hardhat node
   --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts)
 node scripts/export-abi.ts
 
-# 3. The app (from frontend/), then open http://localhost:5173/shop
+# 3. The app (from frontend/), then open http://localhost:5173
 npm install
 npm run dev
 ```
@@ -55,6 +57,23 @@ deployment. That folder is git-ignored.
    import a real key into a development setup.
 3. After restarting the node, clear MetaMask's activity for that account
    (Settings → Advanced → Clear activity tab data), otherwise it reuses stale nonces.
+
+### Seeing the bounty phases locally
+
+A bounty stays in *reviewers join* for `minDelayForReviewersRegistration` (4 weeks in the
+contract today), then is *open* until its deadline. To jump ahead on the local chain, move its
+clock and mine a block; the open pages pick it up within a minute (or reload):
+
+```bash
+curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
+  -d '{"jsonrpc":"2.0","id":1,"method":"evm_increaseTime","params":[2422800]}'   # 4 weeks + 1 hour
+curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
+  -d '{"jsonrpc":"2.0","id":2,"method":"evm_mine","params":[]}'
+```
+
+The app's "now" is the later of the browser clock and the latest block, so phases follow the
+fast-forwarded chain. Issue titles come from GitHub's public API (60 requests per hour per IP,
+no token); when it can't be reached, the app shows `owner/repo#number` instead.
 
 ## Scripts
 
@@ -73,9 +92,15 @@ From the repo root, `node --test scripts/` runs the export script's tests.
 ```
 src/
   contracts/   generated ABIs + per-chain addresses (scripts/export-abi.ts), getDeployment()
-  lib/         pure logic: amount parsing, formatting, errors, explorer links, purchase logs
-  hooks/       wagmi access: useReadChain, useShopReads, useBuyTokens, useTokenBalance, usePurchases
-  pages/       ShopPage, ProfilePage (the connected wallet's), ComingSoonPage
-  components/  AppShell (top bar + routes outlet)
+  lib/         pure logic: amounts, reward ladders, deadlines, bounty phases, issue URLs, the
+               GitHub check, formatting, errors, explorer links, event reads (purchases,
+               reviewers, bounties)
+  hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
+               useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
+               useBounties, useBountyDelays, useChainNow, useIssue, useCreateBounty
+  pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
+               ShopPage, ProfilePage, AdminPage
+  components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
+               IssueTitle, BountyTimeline
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

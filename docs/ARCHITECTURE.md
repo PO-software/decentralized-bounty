@@ -592,12 +592,12 @@ artifacts. Any later interface change is announced so the frontend can follow.
 
 | Route | Page | Main actions |
 |---|---|---|
-| `/` | Bounty list | Filter by status & category, sort by reward / deadline |
-| `/bounties/new` | Create bounty | Issue check, ladder editor, `approve` + `createBounty` |
-| `/bounties/:id` | Bounty detail | Issue & ladder, timeline, reviewers with trust badges, submissions with scores. Role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
+| `/` | Bounty list (public) | **Built:** newest first, filter by state (reviewers join · open · ended · closed · cancelled) kept in the URL. Later: category filter, sort by reward / deadline |
+| `/bounties/new` | Create bounty (wallet only) | **Built:** GitHub issue check (title, open, not a PR), 4-tier ladder editor, deadline date picker, `createBounty`. Later: `approve` + reward lock once the contract escrows |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, timeline (reviewers join → open → deadline). Later: reviewers with trust badges, submissions with scores, role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
 | `/shop` | Buy LINT | Rate, balance, `buy` |
 | `/profile` | Profile (connected wallet; no address in the URL) | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
-| `/admin` | Admin (admin wallet only) | Add/remove reviewers, set rate, withdraw ETH |
+| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, withdraw the shop's ETH |
 
 #### 6.3.3 Module structure and data access
 
