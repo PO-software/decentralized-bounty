@@ -11,5 +11,9 @@ library Errors {
     error IssueUrlRequired();
     error MalformedRewardLadder();
     error BountyNotFound();
-    
+    error InvalidReviewersCount();
+    error ReviewersFeesTooLow();
+    error ReviewersRegistrationClosed();
+    error ReviewerAlreadyJoined();
+    error OwnerCannotReview();
 }

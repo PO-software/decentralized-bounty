@@ -1,17 +1,39 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
 
+const WEEK = 7 * 24 * 60 * 60;
+const LINT = 10n ** 18n;
+
 export default buildModule("BountyManagerModule", (m) => {
   // Admin (initial owner) of Shop and BountyManager. Required on purpose: no default,
   // so a deploy that forgets it fails instead of silently making the deployer
   // (e.g. the CI key) the admin. Supplied by ignition/parameters/<network>.json.
   const admin = m.getParameter<string>("admin");
 
+  // The bounty rules. The admin can change each of them later; a change only applies
+  // to bounties created afterwards. Override any of them in the parameters file
+  // (bigint amounts as strings ending in "n", e.g. "5000000000000000000n").
+  const maxReviewersCount = m.getParameter("maxReviewersCount", 5);
+  const minDelayForReviewersRegistration = m.getParameter("minDelayForReviewersRegistration", 4 * WEEK);
+  const minDelayForOpenBounty = m.getParameter("minDelayForOpenBounty", 4 * WEEK);
+  const minReviewersFees = m.getParameter("minReviewersFees", 5n * LINT); // per reviewer
+  const reviewersStake = m.getParameter("reviewersStake", 20n * LINT);
+  const huntersStake = m.getParameter("huntersStake", 5n * LINT);
+
   // The shop deploys LintToken in its constructor; read its address back so
-  // the token appears in the deployment artifacts and can be passed on.
+  // the token appears in the deployment artifacts and the bounty manager escrows it.
   const shop = m.contract("Shop", [admin]);
   const lintToken = m.contractAt("LintToken", m.staticCall(shop, "token"));
 
-  const bountyManager = m.contract("BountyManager", [admin]);
+  const bountyManager = m.contract("BountyManager", [
+    admin,
+    maxReviewersCount,
+    minDelayForReviewersRegistration,
+    minDelayForOpenBounty,
+    minReviewersFees,
+    reviewersStake,
+    huntersStake,
+    lintToken,
+  ]);
 
   return { shop, lintToken, bountyManager };
 });
