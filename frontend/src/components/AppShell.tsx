@@ -13,23 +13,25 @@ export function AppShell() {
   return (
     <>
       <header className={styles.bar}>
-        <Link to="/" className={styles.brand}>
-          ~/code-bounty
-        </Link>
-        <nav className={styles.nav} aria-label="main">
-          <NavLink to="/" end>
-            bounties
-          </NavLink>
-          {isConnected && (
-            <>
-              <NavLink to="/shop">shop</NavLink>
-              <NavLink to="/profile">profile</NavLink>
-              {isAdmin && <NavLink to="/admin">admin</NavLink>}
-            </>
-          )}
-        </nav>
-        <div className={styles.wallet}>
-          <ConnectButton label="connect wallet" showBalance={false} chainStatus="icon" accountStatus="address" />
+        <div className={styles.barInner}>
+          <Link to="/" className={styles.brand}>
+            ~/code-bounty
+          </Link>
+          <nav className={styles.nav} aria-label="main">
+            <NavLink to="/" end>
+              Bounties
+            </NavLink>
+            {isConnected && (
+              <>
+                <NavLink to="/shop">Shop</NavLink>
+                <NavLink to="/profile">Profile</NavLink>
+                {isAdmin && <NavLink to="/admin">Admin</NavLink>}
+              </>
+            )}
+          </nav>
+          <div className={styles.wallet}>
+            <ConnectButton label="connect wallet" showBalance={false} chainStatus="icon" accountStatus="address" />
+          </div>
         </div>
       </header>
       <main className={styles.main}>

@@ -46,7 +46,7 @@ describe("useTx", () => {
     const onConfirmed = vi.fn();
     const { result } = renderHook(() => useTx<{ reviewer: Address }>(read()));
 
-    let done!: Promise<void>;
+    let done!: Promise<unknown>;
     act(() => {
       done = result.current.run(() => signed.promise, () => ({ reviewer: USER2 }), onConfirmed);
     });
@@ -107,6 +107,33 @@ describe("useTx", () => {
       status: "error",
       message: "You rejected the transaction in your wallet. Nothing was spent.",
     });
+  });
+
+  it("resolves to the result on success, and to undefined when it reverts or the wallet refuses", async () => {
+    const { result } = renderHook(() => useTx<{ amount: bigint }>(read()));
+
+    mocks.waitForReceipt.mockResolvedValue(receipt("success"));
+    let outcome: { amount: bigint } | undefined;
+    await act(async () => {
+      outcome = await result.current.run(async () => HASH, () => ({ amount: 5n }));
+    });
+    expect(outcome).toEqual({ amount: 5n });
+
+    mocks.waitForReceipt.mockResolvedValue(receipt("reverted"));
+    await act(async () => {
+      outcome = await result.current.run(async () => HASH, () => ({ amount: 5n }));
+    });
+    expect(outcome).toBeUndefined();
+
+    await act(async () => {
+      outcome = await result.current.run(
+        async () => {
+          throw new UserRejectedRequestError(new Error("rejected"));
+        },
+        () => ({ amount: 5n }),
+      );
+    });
+    expect(outcome).toBeUndefined();
   });
 
   it("goes back to idle when the account or the chain changes", async () => {

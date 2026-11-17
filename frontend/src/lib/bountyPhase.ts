@@ -17,23 +17,15 @@ const OPEN = 1;
 const CLOSED = 2;
 const CANCELLED = 3;
 
-/** End of reviewer registration (author's rule): creation time + minDelayForReviewersRegistration. */
-export function registrationEnd(createdAt: bigint, registrationDelay: bigint): bigint {
-  return createdAt + registrationDelay;
-}
-
 /**
- * Closed and cancelled come from the contract. Otherwise the clock decides, since
- * nothing on-chain moves a bounty out of registration yet (a stored Open is trusted).
+ * Closed and cancelled come from the contract. Otherwise the clock decides against the
+ * bounty's own stored registration end and deadline, since nothing on-chain moves a
+ * bounty out of registration yet (a stored Open is trusted).
  */
-export function bountyPhase(
-  b: { state: number; createdAt: bigint; deadline: bigint },
-  registrationDelay: bigint,
-  now: bigint,
-): BountyPhase {
+export function bountyPhase(b: { state: number; registrationEnd: bigint; deadline: bigint }, now: bigint): BountyPhase {
   if (b.state === CLOSED) return "closed";
   if (b.state === CANCELLED) return "cancelled";
-  if (b.state !== OPEN && now < registrationEnd(b.createdAt, registrationDelay)) return "reviewers-join";
+  if (b.state !== OPEN && now < b.registrationEnd) return "reviewers-join";
   if (now < b.deadline) return "open";
   return "ended";
 }

@@ -47,7 +47,7 @@ export function AdminPage() {
   if (!rights.isAdmin) {
     return (
       <section className={styles.card}>
-        <h1 className={styles.title}>admin</h1>
+        <h1 className={styles.title}>Admin</h1>
         <p className={styles.muted}>This page is for the admin wallet only.</p>
       </section>
     );
@@ -71,7 +71,7 @@ export function AdminPage() {
 
   return (
     <div className={styles.stack}>
-      <h1 className={styles.title}>admin</h1>
+      <h1 className={styles.title}>Admin</h1>
 
       {read.isWrongNetwork && (
         <div className={`${styles.notice} ${styles.warn}`}>
@@ -87,7 +87,7 @@ export function AdminPage() {
       {rights.ownsBountyManager && (
         <section className={styles.card} aria-labelledby="reviewers-title">
           <h2 id="reviewers-title" className={styles.subtitle}>
-            reviewers
+            Reviewers
           </h2>
           <p className={styles.muted}>Wallets allowed to take a reviewer seat on a bounty.</p>
 
@@ -161,7 +161,7 @@ export function AdminPage() {
       {rights.ownsShop && (
         <section className={styles.card} aria-labelledby="shop-title">
           <h2 id="shop-title" className={styles.subtitle}>
-            shop
+            Shop
           </h2>
           <p className={styles.label}>ETH held by the shop</p>
           <p className={styles.balance}>{eth === undefined ? "—" : `${formatToken(eth)} ETH`}</p>

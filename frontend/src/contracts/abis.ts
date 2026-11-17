@@ -647,6 +647,41 @@ export const bountyManagerAbi = [
         "internalType": "address",
         "name": "owner",
         "type": "address"
+      },
+      {
+        "internalType": "uint8",
+        "name": "_maxReviewersCount",
+        "type": "uint8"
+      },
+      {
+        "internalType": "uint32",
+        "name": "_minDelayForReviewersRegistration",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint32",
+        "name": "_minDelayForOpenBounty",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_minReviewersFees",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_reviewersStake",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "_huntersStake",
+        "type": "uint256"
+      },
+      {
+        "internalType": "contract LintToken",
+        "name": "_token",
+        "type": "address"
       }
     ],
     "stateMutability": "nonpayable",
@@ -660,6 +695,11 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "DeadlineTooShort",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidReviewersCount",
     "type": "error"
   },
   {
@@ -695,6 +735,27 @@ export const bountyManagerAbi = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "ReviewersFeesTooLow",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "bits",
+        "type": "uint8"
+      },
+      {
+        "internalType": "uint256",
+        "name": "value",
+        "type": "uint256"
+      }
+    ],
+    "name": "SafeCastOverflowedUintDowncast",
+    "type": "error"
+  },
+  {
     "anonymous": false,
     "inputs": [
       {
@@ -717,6 +778,71 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "BountyCreated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "HuntersStakeChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "newCount",
+        "type": "uint8"
+      }
+    ],
+    "name": "MaxReviewersCountChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint32",
+        "name": "newDelay",
+        "type": "uint32"
+      }
+    ],
+    "name": "MinDelayForOpenBountyChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint32",
+        "name": "newDelay",
+        "type": "uint32"
+      }
+    ],
+    "name": "MinDelayForReviewersRegistrationChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "MinReviewersFeesChanged",
     "type": "event"
   },
   {
@@ -784,6 +910,32 @@ export const bountyManagerAbi = [
     "type": "event"
   },
   {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReviewersStakeChanged",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "MIN_REVIEWERS_COUNT",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "acceptOwnership",
     "outputs": [],
@@ -832,6 +984,16 @@ export const bountyManagerAbi = [
         "internalType": "uint256",
         "name": "delay",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "reviewersCount",
+        "type": "uint8"
+      },
+      {
+        "internalType": "uint256",
+        "name": "reviewersFees",
+        "type": "uint256"
       }
     ],
     "name": "createBounty",
@@ -858,6 +1020,11 @@ export const bountyManagerAbi = [
           },
           {
             "internalType": "uint8",
+            "name": "reviewersCount",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
             "name": "bestScore",
             "type": "uint8"
           },
@@ -867,19 +1034,39 @@ export const bountyManagerAbi = [
             "type": "address"
           },
           {
+            "internalType": "uint40",
+            "name": "reviewersRegistrationDeadline",
+            "type": "uint40"
+          },
+          {
             "internalType": "address",
             "name": "owner",
             "type": "address"
           },
           {
-            "internalType": "uint256[4]",
-            "name": "rewardLadder",
-            "type": "uint256[4]"
+            "internalType": "uint40",
+            "name": "deadline",
+            "type": "uint40"
           },
           {
             "internalType": "uint256",
-            "name": "deadline",
+            "name": "reviewersFees",
             "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "reviewersStake",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "huntersStake",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256[4]",
+            "name": "rewardLadder",
+            "type": "uint256[4]"
           }
         ],
         "internalType": "struct Bounty",
@@ -892,12 +1079,38 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "huntersStake",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "maxReviewersCount",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "minDelayForOpenBounty",
     "outputs": [
       {
-        "internalType": "uint24",
+        "internalType": "uint32",
         "name": "",
-        "type": "uint24"
+        "type": "uint32"
       }
     ],
     "stateMutability": "view",
@@ -908,9 +1121,22 @@ export const bountyManagerAbi = [
     "name": "minDelayForReviewersRegistration",
     "outputs": [
       {
-        "internalType": "uint24",
+        "internalType": "uint32",
         "name": "",
-        "type": "uint24"
+        "type": "uint32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "minReviewersFees",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -960,6 +1186,110 @@ export const bountyManagerAbi = [
     "name": "renounceOwnership",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "reviewersStake",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_huntersStake",
+        "type": "uint256"
+      }
+    ],
+    "name": "setHuntersStake",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "_maxReviewersCount",
+        "type": "uint8"
+      }
+    ],
+    "name": "setMaxReviewersCount",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "_minDelayForOpenBounty",
+        "type": "uint32"
+      }
+    ],
+    "name": "setMinDelayForOpenBounty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "_minDelayForReviewersRegistration",
+        "type": "uint32"
+      }
+    ],
+    "name": "setMinDelayForReviewersRegistration",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_minReviewersFees",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMinReviewersFees",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_reviewersStake",
+        "type": "uint256"
+      }
+    ],
+    "name": "setReviewersStake",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "token",
+    "outputs": [
+      {
+        "internalType": "contract LintToken",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {

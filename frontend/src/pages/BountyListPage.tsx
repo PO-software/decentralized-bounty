@@ -3,11 +3,10 @@ import { Link, useSearchParams } from "react-router";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
 import { useBounties } from "../hooks/useBounties";
-import { useBountyDelays } from "../hooks/useBountyDelays";
 import { useChainNow } from "../hooks/useChainNow";
 import { useReadChain } from "../hooks/useReadChain";
 import type { BountyView } from "../lib/bounties";
-import { type BountyPhase, bountyPhase, isBountyPhase, PHASE_LABELS, PHASES, registrationEnd } from "../lib/bountyPhase";
+import { type BountyPhase, bountyPhase, isBountyPhase, PHASE_LABELS, PHASES } from "../lib/bountyPhase";
 import { formatDay, formatToken, timeLeft } from "../lib/format";
 import { issueLabel, parseIssueUrl } from "../lib/issueUrl";
 import styles from "./BountyListPage.module.css";
@@ -15,8 +14,8 @@ import styles from "./BountyListPage.module.css";
 type Row = { bounty: BountyView; phase: BountyPhase };
 
 /** What the current phase still lasts, or when it stopped. */
-function timing({ bounty, phase }: Row, registrationDelay: bigint, now: bigint): string | undefined {
-  if (phase === "reviewers-join") return `reviewers join until ${formatDay(registrationEnd(bounty.createdAt, registrationDelay))}`;
+function timing({ bounty, phase }: Row, now: bigint): string | undefined {
+  if (phase === "reviewers-join") return `reviewers join until ${formatDay(bounty.registrationEnd)}`;
   if (phase === "open") return `${timeLeft(bounty.deadline - now)} left`;
   if (phase === "ended") return `ended ${formatDay(bounty.deadline)}`;
   return undefined;
@@ -26,17 +25,13 @@ function timing({ bounty, phase }: Row, registrationDelay: bigint, now: bigint):
 export function BountyListPage() {
   const read = useReadChain();
   const { bounties, isLoading, isError } = useBounties(read);
-  const { registrationDelay } = useBountyDelays(read);
   const now = useChainNow(read);
   const [params, setParams] = useSearchParams();
   const requested = params.get("state");
   const filter: BountyPhase | "all" = isBountyPhase(requested) ? requested : "all";
   const choose = (value: BountyPhase | "all") => setParams(value === "all" ? {} : { state: value });
 
-  const rows: Row[] | undefined =
-    bounties && registrationDelay !== undefined
-      ? bounties.map((bounty) => ({ bounty, phase: bountyPhase(bounty, registrationDelay, now) }))
-      : undefined;
+  const rows: Row[] | undefined = bounties?.map((bounty) => ({ bounty, phase: bountyPhase(bounty, now) }));
   const shown = rows?.filter((row) => filter === "all" || row.phase === filter);
 
   let body;
@@ -48,7 +43,7 @@ export function BountyListPage() {
         Couldn't load the bounties. Try again later.
       </p>
     );
-  } else if (isLoading || rows === undefined || shown === undefined || registrationDelay === undefined) {
+  } else if (isLoading || rows === undefined || shown === undefined) {
     body = <p className={styles.muted}>loading bounties…</p>;
   } else if (rows.length === 0) {
     body = (
@@ -91,7 +86,7 @@ export function BountyListPage() {
             {shown.map((row) => {
               const { bounty } = row;
               const ref = parseIssueUrl(bounty.issueUrl);
-              const when = timing(row, registrationDelay, now);
+              const when = timing(row, now);
               return (
                 <li key={bounty.id.toString()}>
                   <Link to={`/bounties/${bounty.id}`} className={styles.row}>
@@ -102,10 +97,16 @@ export function BountyListPage() {
                       </span>{" "}
                       <PhaseBadge phase={row.phase} />
                       <span className={styles.facts}>
-                        {ref ? issueLabel(ref) : bounty.issueUrl} · up to{" "}
-                        <span className={styles.reward}>{formatToken(bounty.rewardLadder[3])} LINT</span>
+                        {ref ? issueLabel(ref) : bounty.issueUrl}
+                        {` · ${bounty.reviewersJoined}/${bounty.reviewersCount} reviewers · fee `}
+                        <span className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</span>
+                        {" each"}
                         {when && ` · ${when}`}
                       </span>
+                    </span>
+                    <span className={styles.prize}>
+                      <span className={styles.prizeLabel}>up to </span>
+                      <span className={styles.prizeAmount}>{formatToken(bounty.rewardLadder[3])} LINT</span>
                     </span>
                     <span className={styles.chevron} aria-hidden="true">
                       →
@@ -124,7 +125,7 @@ export function BountyListPage() {
     <section className={styles.card}>
       <div className={styles.header}>
         <h1 className={styles.heading}>
-          bounties{rows && " "}
+          Bounties{rows && " "}
           {rows && <span className={styles.muted}>· {rows.length}</span>}
         </h1>
         <Link to="/bounties/new" className={styles.create}>

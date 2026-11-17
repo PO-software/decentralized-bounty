@@ -2,18 +2,18 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
 }
 
 .title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .who {
   margin: 4px 0 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
 
@@ -28,7 +28,7 @@
   background: var(--error-bg);
   border: 1px solid var(--error-border);
   color: var(--error-text);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .tableWrap {
@@ -38,11 +38,12 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-variant-numeric: tabular-nums;
 }
 
 .table th {
+  font-size: var(--fs-sm);
   color: var(--muted);
   font-weight: 400;
   text-align: left;
@@ -66,7 +67,7 @@
 
 .balance {
   color: var(--balance);
-  font-size: 20px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

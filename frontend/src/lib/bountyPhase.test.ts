@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { bountyPhase, isBountyPhase, PHASES, registrationEnd } from "./bountyPhase";
+import { bountyPhase, isBountyPhase, PHASES } from "./bountyPhase";
 
-// Created at 1000, reviewers join for 100 s (until 1100), deadline at 5000.
-const at = (state: number, now: bigint) => bountyPhase({ state, createdAt: 1000n, deadline: 5000n }, 100n, now);
+// Reviewers join until 1100 (stored in the bounty), deadline at 5000.
+const at = (state: number, now: bigint) => bountyPhase({ state, registrationEnd: 1100n, deadline: 5000n }, now);
 
 describe("bountyPhase", () => {
   it.each([999n, 1050n, 3000n, 6000n])("shows a closed bounty as closed at %i, whatever the clock", (now) => {
@@ -25,12 +25,6 @@ describe("bountyPhase", () => {
 
   it("trusts the contract when it already says open, even during the registration time", () => {
     expect(at(1, 1050n)).toBe("open");
-  });
-});
-
-describe("registrationEnd", () => {
-  it("is the creation time plus the registration delay", () => {
-    expect(registrationEnd(1000n, 100n)).toBe(1100n);
   });
 });
 

@@ -2,12 +2,12 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
 }
 
 .title {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .muted {
@@ -16,9 +16,9 @@
 
 .label {
   display: block;
-  margin: 14px 0 4px;
+  margin: 20px 0 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-md);
   letter-spacing: 0.04em;
 }
 
@@ -29,7 +29,7 @@
 .field {
   box-sizing: border-box;
   width: 100%;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--bg);
   border: 1px solid var(--field-border);
   border-radius: var(--radius);
@@ -67,14 +67,86 @@
 
 .tierName {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-sm);
+}
+
+.reviewers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 560px) {
+  .reviewers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Form on the left, what it locks and the button on the right; stacked on narrow screens. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 40px;
+  align-items: start;
+}
+
+.fields {
+  min-width: 0;
+}
+
+.summary {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 20px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .summary {
+    position: static;
+  }
+}
+
+.summary p {
+  margin: 0;
+}
+
+.lockLabel {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.04em;
+}
+
+.lockAmount {
+  color: var(--balance);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.lockDetail {
+  color: var(--muted);
+  font-size: var(--fs-md);
 }
 
 .hint {
   min-height: 1.4em;
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .ok {
@@ -90,8 +162,8 @@
 }
 
 .button {
-  margin-top: 16px;
-  padding: 8px 18px;
+  width: 100%;
+  padding: 10px 20px;
   background: var(--accent);
   color: var(--accent-ink);
   border: 0;

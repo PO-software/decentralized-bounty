@@ -2,7 +2,7 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
 }
 
 .header {
@@ -16,11 +16,11 @@
 
 .heading {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .create {
-  padding: 6px 14px;
+  padding: 10px 20px;
   background: var(--accent);
   color: var(--accent-ink);
   border-radius: var(--radius);
@@ -39,7 +39,7 @@
   background: var(--error-bg);
   border: 1px solid var(--error-border);
   color: var(--error-text);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .filter {
@@ -56,7 +56,7 @@
   border: 1px solid var(--field-border);
   border-radius: 14px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -77,15 +77,28 @@
   list-style: none;
 }
 
+/* id · what it is · how much it pays · go */
 .row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "id main prize chevron";
+  gap: 6px 20px;
   align-items: center;
-  padding: 10px 4px;
+  padding: 18px 8px;
   border-top: 1px solid var(--border);
   color: var(--text);
   text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id main chevron"
+      "id prize chevron";
+    gap: 6px 12px;
+    padding: 14px 4px;
+  }
 }
 
 .row:hover .title {
@@ -94,25 +107,63 @@
 }
 
 .id {
+  grid-area: id;
   color: var(--muted);
+  font-size: var(--fs-lg);
   font-variant-numeric: tabular-nums;
 }
 
 .main {
+  grid-area: main;
   min-width: 0;
 }
 
 .title {
+  font-size: var(--fs-lg);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .facts {
   display: block;
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-md);
   overflow-wrap: anywhere;
+}
+
+/* The reward is what people scan the list for: its own column, large. */
+.prize {
+  grid-area: prize;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.prizeLabel {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.prizeAmount {
+  color: var(--balance);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+  .prize {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .prizeAmount {
+    font-size: var(--fs-lg);
+  }
 }
 
 .reward {
@@ -120,6 +171,7 @@
 }
 
 .chevron {
+  grid-area: chevron;
   color: var(--muted);
 }
 

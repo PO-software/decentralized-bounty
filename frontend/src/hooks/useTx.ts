@@ -19,7 +19,8 @@ const IDLE = { status: "idle" } as const;
  * One transaction at a time: wallet confirmation, then the block, then success or
  * an error in plain words. The result is built from the successful receipt (throw
  * UnexpectedReceiptError when it lacks the expected effect), kept for the success
- * message and handed to `onConfirmed`. The state
+ * message and handed to `onConfirmed`; `run` also resolves to it, or to undefined when
+ * the transaction didn't succeed (so a next step can wait on it). The state
  * belongs to one account on one network: switching either clears it.
  */
 export function useTx<T>(read: ReadChain) {
@@ -34,7 +35,7 @@ export function useTx<T>(read: ReadChain) {
     send: () => Promise<Hash>,
     toResult: (receipt: TransactionReceipt) => T,
     onConfirmed?: (result: T) => void,
-  ): Promise<void> {
+  ): Promise<T | undefined> {
     const set = (next: TxState<T>) =>
       setEntry((current) => (current.key === key ? { key, state: next } : current));
 
@@ -50,13 +51,15 @@ export function useTx<T>(read: ReadChain) {
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") {
         set({ status: "error", message: "The transaction failed on-chain. Nothing changed.", hash });
-        return;
+        return undefined;
       }
       const result = toResult(receipt);
       set({ status: "success", hash, result });
       onConfirmed?.(result);
+      return result;
     } catch (error) {
       set(hash ? { status: "error", message: describeTxError(error), hash } : { status: "error", message: describeTxError(error) });
+      return undefined;
     }
   }
 

@@ -47,35 +47,35 @@ describe("AppShell", () => {
 
   it("links to bounties, shop and profile when a wallet is connected", () => {
     renderAt("/shop");
-    expect(screen.getByRole("link", { name: "bounties" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "shop" })).toHaveAttribute("href", "/shop");
-    expect(screen.getByRole("link", { name: "profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "Bounties" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("href", "/shop");
+    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
 
   it("adds the admin tab for the admin wallet only", () => {
     setConnected(true, { isAdmin: true });
     renderAt("/shop");
-    expect(screen.getByRole("link", { name: "admin" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("hides the admin tab from any other wallet", () => {
     setConnected(true, { isAdmin: false });
     renderAt("/shop");
-    expect(screen.queryByRole("link", { name: "admin" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
   });
 
   it("hides shop and profile when no wallet is connected", () => {
     setConnected(false);
     renderAt("/");
-    expect(screen.getByRole("link", { name: "bounties" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "shop" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "profile" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Bounties" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Shop" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
   });
 
   it("marks the current page", () => {
     renderAt("/shop");
-    expect(screen.getByRole("link", { name: "shop" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "bounties" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Bounties" })).not.toHaveAttribute("aria-current");
   });
 
   it("shows the wallet button", () => {

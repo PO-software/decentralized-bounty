@@ -17,6 +17,12 @@ const contractErrors: Partial<Record<string, string>> = {
   MalformedRewardLadder: "Each reward tier must be above 0 and above the previous one.",
   DeadlineTooShort: "The deadline is too close: pick a later date.",
   BountyNotFound: "This bounty doesn't exist.",
+  InvalidReviewersCount: "Pick one of the reviewer counts offered: the contract's rules may have just changed.",
+  ReviewersFeesTooLow: "The reviewer fee is below the minimum: raise it.",
+  SafeCastOverflowedUintDowncast: "The deadline is too far in the future.",
+  // Raised by the token, inside createBounty.
+  ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
+  ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",
 };
 
 /** A mined transaction whose receipt lacks the expected effect (replaced or cancelled); its message is shown as is. */

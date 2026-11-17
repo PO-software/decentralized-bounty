@@ -20,11 +20,47 @@ const contractErrorsAbi = [
   { type: "error", name: "MalformedRewardLadder", inputs: [] },
   { type: "error", name: "DeadlineTooShort", inputs: [] },
   { type: "error", name: "BountyNotFound", inputs: [] },
+  { type: "error", name: "InvalidReviewersCount", inputs: [] },
+  { type: "error", name: "ReviewersFeesTooLow", inputs: [] },
+  {
+    type: "error",
+    name: "SafeCastOverflowedUintDowncast",
+    inputs: [
+      { name: "bits", type: "uint8" },
+      { name: "value", type: "uint256" },
+    ],
+  },
+  {
+    type: "error",
+    name: "ERC20InsufficientBalance",
+    inputs: [
+      { name: "sender", type: "address" },
+      { name: "balance", type: "uint256" },
+      { name: "needed", type: "uint256" },
+    ],
+  },
+  {
+    type: "error",
+    name: "ERC20InsufficientAllowance",
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "allowance", type: "uint256" },
+      { name: "needed", type: "uint256" },
+    ],
+  },
 ] as const;
+
+const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const ERROR_ARGS: Partial<Record<(typeof contractErrorsAbi)[number]["name"], readonly unknown[]>> = {
+  OwnableUnauthorizedAccount: [USER1],
+  SafeCastOverflowedUintDowncast: [40, 2n ** 40n],
+  ERC20InsufficientBalance: [USER1, 100n, 415n],
+  ERC20InsufficientAllowance: [USER1, 0n, 415n],
+};
 
 /** A wallet/RPC error wrapping a revert with `errorName`, as viem raises it. */
 function revertedWith(errorName: (typeof contractErrorsAbi)[number]["name"]) {
-  const args = errorName === "OwnableUnauthorizedAccount" ? ["0x70997970C51812dc3A010C7d01b50e0d17dc79C8"] : [];
+  const args = ERROR_ARGS[errorName] ?? [];
   const reverted = new ContractFunctionRevertedError({
     abi: contractErrorsAbi,
     functionName: "withdraw",
@@ -77,7 +113,20 @@ describe("describeTxError", () => {
     ["MalformedRewardLadder", "Each reward tier must be above 0 and above the previous one."],
     ["DeadlineTooShort", "The deadline is too close: pick a later date."],
     ["BountyNotFound", "This bounty doesn't exist."],
+    ["InvalidReviewersCount", "Pick one of the reviewer counts offered: the contract's rules may have just changed."],
+    ["ReviewersFeesTooLow", "The reviewer fee is below the minimum: raise it."],
+    ["SafeCastOverflowedUintDowncast", "The deadline is too far in the future."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
+    expect(describeTxError(revertedWith(name))).toBe(sentence);
+  });
+
+  it.each([
+    ["ERC20InsufficientBalance", "You don't have enough LINT for this. Buy more in the shop."],
+    [
+      "ERC20InsufficientAllowance",
+      "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",
+    ],
+  ] as const)("explains the token's %s revert inside createBounty", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);
   });
 

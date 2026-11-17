@@ -59,10 +59,19 @@ deployment. That folder is git-ignored.
 3. After restarting the node, clear MetaMask's activity for that account
    (Settings → Advanced → Clear activity tab data), otherwise it reuses stale nonces.
 
+### Creating a bounty locally
+
+Creating a bounty locks its max reward plus one fee per reviewer in the bounty manager, so the
+wallet needs that much LINT: buy some in the shop first (1 ETH = 1,000 LINT). The wallet then
+asks for two confirmations: approve the amount on the token, then create the bounty (only the
+second one when an earlier approval still covers it).
+
 ### Seeing the bounty phases locally
 
-A bounty stays in *reviewers join* for `minDelayForReviewersRegistration` (4 weeks in the
-contract today), then is *open* until its deadline. To jump ahead on the local chain, move its
+A bounty stays in *reviewers join* until the registration end stored in it when it was created
+(creation + `minDelayForReviewersRegistration`, 4 weeks by default), then is *open* until its
+deadline. The admin can change the delay later; existing bounties keep their dates. To jump
+ahead on the local chain, move its
 clock and mine a block; the open pages pick it up within a minute (or reload):
 
 ```bash

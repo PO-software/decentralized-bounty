@@ -1,43 +1,50 @@
+/* The reviewer and shop cards side by side when there is room; the title and notices span both. */
 .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.stack > h1,
+.stack > .notice {
+  grid-column: 1 / -1;
 }
 
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
 }
 
 .title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .subtitle {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .muted {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .label {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.06em;
 }
 
 .balance {
   margin: 4px 0 14px;
   color: var(--balance);
-  font-size: 24px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -55,7 +62,7 @@
   gap: 12px;
   padding: 8px 0;
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .address {
@@ -74,7 +81,7 @@
   flex: 1 1 260px;
   display: flex;
   align-items: center;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--bg);
   border: 1px solid var(--field-border);
   border-radius: var(--radius);
@@ -95,7 +102,7 @@
 
 .button,
 .secondary {
-  padding: 8px 18px;
+  padding: 10px 20px;
   border-radius: var(--radius);
   font-weight: 700;
   cursor: pointer;
@@ -126,7 +133,7 @@
   margin: 8px 0 0;
   min-height: 1.5em;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .invalid {
@@ -136,7 +143,7 @@
 .notice {
   padding: 10px 12px;
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .notice p {

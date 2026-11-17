@@ -82,7 +82,7 @@ export function ProfilePage() {
 
   return (
     <section className={styles.card}>
-      <h1 className={styles.title}>your purchases</h1>
+      <h1 className={styles.title}>Your purchases</h1>
       <p className={styles.who}>{owner}</p>
       <p className={styles.balanceLine}>
         <span className={styles.muted}>balance</span>{" "}

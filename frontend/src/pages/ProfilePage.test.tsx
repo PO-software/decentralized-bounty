@@ -68,7 +68,7 @@ describe("ProfilePage", () => {
   it("shows the connected wallet's purchases, without the address in the URL", () => {
     const router = setup();
 
-    expect(screen.getByRole("heading", { name: "your purchases" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your purchases" })).toBeInTheDocument();
     expect(screen.getByText(USER1)).toBeInTheDocument();
     expect(usePurchases).toHaveBeenCalledWith(expect.anything(), USER1, 1000n);
     expect(router.state.location.pathname).toBe("/profile");

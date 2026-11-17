@@ -1,8 +1,8 @@
 .bar {
   position: relative;
   display: flex;
-  height: 8px;
-  margin: 6px 0 4px;
+  height: 10px;
+  margin: 8px 0 6px;
   border-radius: 4px;
   background: var(--border);
 }
@@ -17,6 +17,11 @@
   flex: 1;
   background: var(--success-border);
   border-radius: 0 4px 4px 0;
+}
+
+/* The open phase alone (registration is over): round both ends. */
+.only {
+  border-radius: 4px;
 }
 
 .now {
@@ -34,11 +39,11 @@
   justify-content: space-between;
   gap: 4px 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-md);
 }
 
 .current {
   margin: 8px 0 0;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }

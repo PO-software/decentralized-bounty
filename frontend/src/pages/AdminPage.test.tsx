@@ -89,8 +89,8 @@ function setup(overrides: Overrides = {}) {
   return { user: userEvent.setup() };
 }
 
-const reviewersCard = () => screen.getByRole("region", { name: "reviewers" });
-const shopCard = () => screen.getByRole("region", { name: "shop" });
+const reviewersCard = () => screen.getByRole("region", { name: "Reviewers" });
+const shopCard = () => screen.getByRole("region", { name: "Shop" });
 const addressField = () => screen.getByRole("textbox", { name: "reviewer address" });
 const addButton = () => screen.getByRole("button", { name: "add reviewer" });
 const withdrawButton = () => screen.getByRole("button", { name: "withdraw to the admin wallet" });
@@ -105,8 +105,8 @@ describe("AdminPage", () => {
       setup({ rights: { isAdmin: false, ownsShop: false, ownsBountyManager: false } });
 
       expect(screen.getByText("This page is for the admin wallet only.")).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "reviewers" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "shop" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Reviewers" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Shop" })).not.toBeInTheDocument();
     });
 
     it("waits for the admin rights before showing anything", () => {
@@ -120,7 +120,7 @@ describe("AdminPage", () => {
       setup({ rights: { ownsShop: false } });
 
       expect(reviewersCard()).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "shop" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Shop" })).not.toBeInTheDocument();
     });
 
     it("says when the contracts aren't deployed on the network", () => {
