@@ -14,6 +14,12 @@ export type BountyRules = {
   maxReviewers?: number;
   /** minReviewersFees: the lowest fee per reviewer, in LINT base units. */
   minFee?: bigint;
+  /** reviewersStake: what each reviewer of a new bounty locks to take a seat, in LINT base units. */
+  reviewerStake?: bigint;
+  /** huntersStake: what each hunter of a new bounty locks to submit, in LINT base units. */
+  hunterStake?: bigint;
+  /** Reads them again, e.g. after the admin changed one. */
+  refetch: () => void;
 };
 
 /**
@@ -23,7 +29,7 @@ export type BountyRules = {
 export function useBountyRules(read: ReadChain): BountyRules {
   const address = read.deployment?.bountyManager;
   const chainId = read.chainId;
-  const { data } = useReadContracts({
+  const query = useReadContracts({
     allowFailure: false,
     contracts: [
       { address, abi: bountyManagerAbi, functionName: "minDelayForReviewersRegistration", chainId },
@@ -31,17 +37,23 @@ export function useBountyRules(read: ReadChain): BountyRules {
       { address, abi: bountyManagerAbi, functionName: "MIN_REVIEWERS_COUNT", chainId },
       { address, abi: bountyManagerAbi, functionName: "maxReviewersCount", chainId },
       { address, abi: bountyManagerAbi, functionName: "minReviewersFees", chainId },
+      { address, abi: bountyManagerAbi, functionName: "reviewersStake", chainId },
+      { address, abi: bountyManagerAbi, functionName: "huntersStake", chainId },
     ],
     query: { enabled: address !== undefined },
   });
+  const refetch = () => void query.refetch();
 
-  if (!data) return {};
-  const [registrationDelay, openDelay, minReviewers, maxReviewers, minFee] = data;
+  if (!query.data) return { refetch };
+  const [registrationDelay, openDelay, minReviewers, maxReviewers, minFee, reviewerStake, hunterStake] = query.data;
   return {
     registrationDelay: BigInt(registrationDelay),
     openDelay: BigInt(openDelay),
     minReviewers,
     maxReviewers,
     minFee,
+    reviewerStake,
+    hunterStake,
+    refetch,
   };
 }

@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
-import { fetchReviewers, type ReviewersClient } from "./reviewers";
+import { fetchBountyReviewers, fetchReviewers, type ReviewersClient } from "./reviewers";
 
 const BOUNTY_MANAGER: Address = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -84,5 +84,58 @@ describe("fetchReviewers", () => {
     expect(client.getLogs).toHaveBeenNthCalledWith(3, expect.objectContaining({ fromBlock: 20_001n, toBlock: 25_000n }));
     const [{ events }] = client.getLogs.mock.calls[0] as unknown as [{ events: { name: string }[] }];
     expect(events.map((event) => event.name)).toEqual(["ReviewerAdded", "ReviewerRemoved"]);
+  });
+});
+
+type JoinLog = { args: { reviewer: Address; bountyId: bigint }; blockNumber: bigint };
+const joined = (reviewer: Address, bountyId: bigint, blockNumber: bigint): JoinLog => ({
+  args: { reviewer, bountyId },
+  blockNumber,
+});
+
+/** A node holding `logs` (oldest first), answering eth_getLogs with the indexed bountyId filter. */
+function fakeJoinClient(logs: JoinLog[], latest = 25_000n) {
+  return {
+    getBlockNumber: vi.fn(async () => latest),
+    getLogs: vi.fn(
+      async ({ fromBlock, toBlock, args }: { fromBlock: bigint; toBlock: bigint; args: { bountyId: bigint } }) =>
+        logs.filter(
+          (log) => log.blockNumber >= fromBlock && log.blockNumber <= toBlock && log.args.bountyId === args.bountyId,
+        ),
+    ),
+  };
+}
+
+describe("fetchBountyReviewers", () => {
+  const seatsOf = (logs: JoinLog[], bountyId: bigint) =>
+    fetchBountyReviewers(fakeJoinClient(logs) as unknown as ReviewersClient, {
+      bountyManager: BOUNTY_MANAGER,
+      bountyId,
+      fromBlock: 1n,
+    });
+
+  it("lists the reviewers who joined this bounty, in the order they joined, across chunks", async () => {
+    const logs = [joined(USER2, 7n, 3n), joined(USER1, 8n, 4n), joined(USER3, 7n, 20_001n)];
+
+    expect(await seatsOf(logs, 7n)).toEqual([USER2, USER3]);
+  });
+
+  it("asks the node only for ReviewerJoinedBounty events of this bounty, up to the real latest block", async () => {
+    const client = fakeJoinClient([]);
+
+    await fetchBountyReviewers(client as unknown as ReviewersClient, {
+      bountyManager: BOUNTY_MANAGER,
+      bountyId: 7n,
+      fromBlock: 1n,
+    });
+
+    expect(client.getBlockNumber).toHaveBeenCalledWith({ cacheTime: 0 });
+    expect(client.getLogs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: BOUNTY_MANAGER,
+        event: expect.objectContaining({ name: "ReviewerJoinedBounty" }),
+        args: { bountyId: 7n },
+      }),
+    );
   });
 });

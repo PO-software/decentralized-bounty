@@ -85,8 +85,9 @@ const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   state: 0,
   owner: USER1,
   rewardLadder: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
-  reviewersCount: 3,
+  reviewerSeats: 3,
   reviewersJoined: 0,
+  reviewerStake: 20n * LINT,
   reviewerFee: 5n * LINT,
   issueUrl: "https://github.com/ACME/Vault/issues/12",
   createdAt: NOW - 5n * WEEK,
@@ -103,6 +104,7 @@ function setup(overrides: Overrides = {}) {
     minReviewers: 3,
     maxReviewers: overrides.maxReviewers ?? 5,
     minFee: 5n * LINT,
+    refetch: () => {},
   });
   clock.now = NOW;
   vi.mocked(useChainNow).mockImplementation(() => useSyncExternalStore(subscribe, () => clock.now));

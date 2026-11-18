@@ -98,7 +98,7 @@ export function BountyListPage() {
                       <PhaseBadge phase={row.phase} />
                       <span className={styles.facts}>
                         {ref ? issueLabel(ref) : bounty.issueUrl}
-                        {` · ${bounty.reviewersJoined}/${bounty.reviewersCount} reviewers · fee `}
+                        {` · ${bounty.reviewersJoined}/${bounty.reviewerSeats} reviewers · fee `}
                         <span className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</span>
                         {" each"}
                         {when && ` · ${when}`}

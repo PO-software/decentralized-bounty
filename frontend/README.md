@@ -1,8 +1,8 @@
 # Frontend
 
 React single-page app for Code Enhancement Bounty: the bounty list (state filter), a page per
-bounty, bounty creation, the LINT shop, the profile (balance and purchases) and the admin page
-(reviewers, shop withdrawal).
+bounty (with joining as a reviewer), bounty creation, the LINT shop, the profile (balance and
+purchases) and the admin page (reviewers, bounty rules, shop withdrawal).
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
 Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3,
@@ -37,7 +37,7 @@ pnpm hardhat node
 # 2. Deploy, then export the ABIs and addresses to frontend/src/contracts (from the repo root).
 #    The parameters file sets the admin (initial owner) of Shop and BountyManager:
 #    test account #1, while account #0 only pays the deploy gas.
-(cd contracts && pnpm hardhat ignition deploy --network localhost --reset \
+(cd contracts && pnpm hardhat ignition deploy --network localhost --reset --build-profile default \
   --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts)
 node scripts/export-abi.ts
 
@@ -49,6 +49,12 @@ pnpm dev
 `--reset` is needed after **every** node restart: the node forgets its chain, while
 Ignition's journal in `contracts/ignition/deployments/chain-31337` still remembers the old
 deployment. That folder is git-ignored.
+
+`--build-profile default` compiles like `pnpm hardhat build`. Without it, Ignition uses the
+`production` profile, which compiles each file on its own; the struct-only files (`Bounty.sol`,
+`Submission.sol`) then get build files without contracts, and the next `pnpm hardhat node`
+fails with *Failed to parse build info: missing field `contracts`*. If that happens, run
+`pnpm hardhat clean && pnpm hardhat build` in `contracts/`, then start the node again.
 
 ### MetaMask on the local chain
 
@@ -66,11 +72,19 @@ wallet needs that much LINT: buy some in the shop first (1 ETH = 1,000 LINT). Th
 asks for two confirmations: approve the amount on the token, then create the bounty (only the
 second one when an earlier approval still covers it).
 
+### Joining a bounty locally
+
+A wallet can take a reviewer seat once the admin (account #1) has added it on the admin page,
+while the bounty is in *reviewers join*. Joining locks the bounty's reviewer stake (20 LINT by
+default), so buy LINT in the shop first. The wallet asks for two confirmations, like creating a
+bounty: approve the stake, then join. The bounty's owner can't take a seat. When the last seat
+is taken, the bounty opens right away.
+
 ### Seeing the bounty phases locally
 
-A bounty stays in *reviewers join* until the registration end stored in it when it was created
-(creation + `minDelayForReviewersRegistration`, 4 weeks by default), then is *open* until its
-deadline. The admin can change the delay later; existing bounties keep their dates. To jump
+A bounty stays in *reviewers join* until its last seat is taken or the registration end stored
+in it when it was created (creation + `minDelayForReviewersRegistration`, 4 weeks by default),
+then is *open* until its deadline. The admin can change the delay later; existing bounties keep their dates. To jump
 ahead on the local chain, move its
 clock and mine a block; the open pages pick it up within a minute (or reload):
 
@@ -107,10 +121,11 @@ src/
                reviewers, bounties)
   hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
                useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
-               useBounties, useBountyDelays, useChainNow, useIssue, useCreateBounty
+               useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
+               useLintApproval, useCreateBounty, useJoinBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
-               IssueTitle, BountyTimeline
+               IssueTitle, BountyTimeline, ReviewerSeats (who joined + the join action)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

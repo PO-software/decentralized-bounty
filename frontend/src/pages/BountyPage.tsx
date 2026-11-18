@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { BountyTimeline } from "../components/BountyTimeline";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
+import { ReviewerSeats } from "../components/ReviewerSeats";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { useReadChain } from "../hooks/useReadChain";
@@ -18,7 +19,7 @@ const TIER_NAMES = ["tier 1", "tier 2", "tier 3", "tier 4 · max"];
 export function BountyPage() {
   const { id = "" } = useParams();
   const read = useReadChain();
-  const { bounties, isLoading, isFetching, isError } = useBounties(read);
+  const { bounties, isLoading, isFetching, isError, refetch } = useBounties(read);
   const now = useChainNow(read);
 
   const notFound = (
@@ -106,26 +107,30 @@ export function BountyPage() {
 
       <h2 className={styles.section}>Reviewers</h2>
       <div className={styles.tableWrap}>
-        {/* Three of the rewards table's four column widths: its columns line up under tiers 1–3. */}
-        <table className={`${styles.table} ${styles.threeQuarters}`}>
+        {/* Four columns, like the rewards table: they line up under its tiers. */}
+        <table className={styles.table}>
           <thead>
             <tr>
               <th scope="col">joined</th>
               <th scope="col">fee per reviewer</th>
               <th scope="col">fees in total</th>
+              <th scope="col">stake per reviewer</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>
-                {bounty.reviewersJoined} / {bounty.reviewersCount}
+                {bounty.reviewersJoined} / {bounty.reviewerSeats}
               </td>
               <td className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</td>
-              <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewersCount))} LINT</td>
+              <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewerSeats))} LINT</td>
+              <td>{formatToken(bounty.reviewerStake)} LINT</td>
             </tr>
           </tbody>
         </table>
       </div>
+      {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
+      <ReviewerSeats key={bounty.id.toString()} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
 
       <h2 className={styles.section}>Timeline</h2>
       <BountyTimeline
@@ -134,6 +139,7 @@ export function BountyPage() {
         deadline={bounty.deadline}
         now={now}
         phase={phase}
+        seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
       />
     </section>
   );

@@ -1,12 +1,17 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type { Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BountiesResult, useBounties } from "../hooks/useBounties";
+import { useBountyReviewers } from "../hooks/useBountyReviewers";
 import { useChainNow } from "../hooks/useChainNow";
 import { useIssue } from "../hooks/useIssue";
+import { useJoinBounty } from "../hooks/useJoinBounty";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
+import { useReviewers } from "../hooks/useReviewers";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import type { BountyView } from "../lib/bounties";
 import { parseIssueUrl } from "../lib/issueUrl";
 import { BountyPage } from "./BountyPage";
@@ -15,8 +20,14 @@ vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useBounties", () => ({ useBounties: vi.fn() }));
 vi.mock("../hooks/useChainNow", () => ({ useChainNow: vi.fn() }));
 vi.mock("../hooks/useIssue", () => ({ useIssue: vi.fn() }));
+vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
+vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
+vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
+vi.mock("../hooks/useJoinBounty", () => ({ useJoinBounty: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
 const DAY = 86400n;
 const WEEK = 7n * DAY;
 const at = (year: number, month: number, day: number) => BigInt(Date.UTC(year, month - 1, day, 12) / 1000);
@@ -29,9 +40,10 @@ const OPEN: BountyView = {
   state: 0,
   owner: USER1,
   rewardLadder: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
-  reviewersCount: 3,
-  reviewersJoined: 0,
+  reviewerSeats: 3,
+  reviewersJoined: 1,
   reviewerFee: 5n * LINT,
+  reviewerStake: 20n * LINT,
   issueUrl: ISSUE,
   createdAt: NOW - 5n * WEEK,
   // Reviewers joined for 4 weeks after creation.
@@ -44,6 +56,14 @@ const ENDED: BountyView = {
   createdAt: at(2026, 9, 1),
   registrationEnd: at(2026, 9, 1) + 4n * WEEK,
   deadline: at(2026, 11, 19),
+};
+// Reviewers still join: 3 weeks left, 1 of 3 seats taken (by USER2).
+const JOINING: BountyView = {
+  ...OPEN,
+  id: 4n,
+  createdAt: NOW - 1n * WEEK,
+  registrationEnd: NOW + 3n * WEEK,
+  deadline: at(2027, 2, 1),
 };
 
 const hardhat: ReadChain = {
@@ -63,8 +83,14 @@ const hardhat: ReadChain = {
   switchToDefault: () => {},
 };
 
-function setup(id: string, bounties: Partial<BountiesResult> = {}) {
-  vi.mocked(useReadChain).mockReturnValue(hardhat);
+const join = vi.fn();
+
+function setup(
+  id: string,
+  bounties: Partial<BountiesResult> = {},
+  wallet: { read?: Partial<ReadChain>; pool?: readonly Address[]; seated?: readonly Address[]; balance?: bigint } = {},
+) {
+  vi.mocked(useReadChain).mockReturnValue({ ...hardhat, ...wallet.read });
   vi.mocked(useBounties).mockReturnValue({
     bounties: [OPEN, ENDED],
     isLoading: false,
@@ -79,15 +105,38 @@ function setup(id: string, bounties: Partial<BountiesResult> = {}) {
     check: { status: "open", title: "Reduce the gas cost of buy" },
     isChecking: false,
   }));
+  vi.mocked(useReviewers).mockReturnValue({
+    reviewers: [...(wallet.pool ?? [USER1, USER2, USER3])],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+  });
+  vi.mocked(useBountyReviewers).mockReturnValue({
+    reviewers: [...(wallet.seated ?? [USER2])],
+    isLoading: false,
+    isError: false,
+    refetch: () => {},
+  });
+  vi.mocked(useTokenBalance).mockReturnValue(wallet.balance ?? 100n * LINT);
+  vi.mocked(useJoinBounty).mockReturnValue({
+    approval: { status: "idle" },
+    state: { status: "idle" },
+    join,
+    reset: () => {},
+  });
   const router = createMemoryRouter(
     [
       { path: "/", element: <p>bounty list</p> },
+      { path: "/shop", element: <p>shop</p> },
       { path: "/bounties/:id", element: <BountyPage /> },
     ],
     { initialEntries: [`/bounties/${id}`] },
   );
   render(<RouterProvider router={router} />);
 }
+
+/** USER3: a pool reviewer, not the owner, not seated yet. */
+const reviewer3: Partial<ReadChain> = { account: USER3, isConnected: true };
 
 describe("BountyPage", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -107,9 +156,10 @@ describe("BountyPage", () => {
     expect(rewards).toEqual(["100 LINT", "200 LINT", "300 LINT", "400 LINT"]);
 
     const reviewerHeaders = within(reviewersTable).getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(reviewerHeaders).toEqual(["joined", "fee per reviewer", "fees in total"]);
+    expect(reviewerHeaders).toEqual(["joined", "fee per reviewer", "fees in total", "stake per reviewer"]);
     const reviewers = within(reviewersTable).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(reviewers).toEqual(["0 / 3", "5 LINT", "15 LINT"]);
+    expect(reviewers).toEqual(["1 / 3", "5 LINT", "15 LINT", "20 LINT"]);
+    expect(within(screen.getByRole("list", { name: "reviewers who joined" })).getByText(USER2)).toBeInTheDocument();
 
     // Registration is over: only the open phase is shown.
     expect(screen.getByText("open since Nov 24, 12:00")).toBeInTheDocument();
@@ -119,19 +169,73 @@ describe("BountyPage", () => {
   });
 
   it("while reviewers join, shows both phases and the time left to join", () => {
-    const joining: BountyView = {
-      ...OPEN,
-      id: 4n,
-      createdAt: NOW - 1n * WEEK,
-      registrationEnd: NOW + 3n * WEEK,
-      deadline: at(2027, 2, 1),
-    };
-    setup("4", { bounties: [joining] });
+    setup("4", { bounties: [JOINING] });
 
     expect(screen.getByText("reviewers join until Dec 22, 12:00")).toBeInTheDocument();
     expect(screen.getByText("deadline Feb 1, 12:00")).toBeInTheDocument();
     expect(screen.getByText("21 days left to join as a reviewer")).toBeInTheDocument();
     expect(screen.queryByText(/open since/)).not.toBeInTheDocument();
+  });
+
+  it("says when every seat is filled: the bounty opened before its registration end", () => {
+    const filled: BountyView = { ...JOINING, state: 1, reviewersJoined: 3 };
+    setup("4", { bounties: [filled] }, { seated: [USER2, USER3, USER1] });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("open");
+    expect(screen.getByText("open since every seat was filled")).toBeInTheDocument();
+    expect(screen.queryByText(/reviewers join until/)).not.toBeInTheDocument();
+  });
+
+  it("says when no reviewer has joined yet", () => {
+    setup("4", { bounties: [{ ...JOINING, reviewersJoined: 0 }] }, { seated: [] });
+
+    expect(screen.getByText("No reviewer has joined yet.")).toBeInTheDocument();
+  });
+
+  it("marks the connected wallet among the reviewers who joined", () => {
+    setup("4", { bounties: [JOINING] }, { read: { account: USER2, isConnected: true } });
+
+    expect(screen.getByRole("list", { name: "reviewers who joined" })).toHaveTextContent(`${USER2} (you)`);
+  });
+
+  it("offers a pool reviewer a free seat while reviewers join, for the bounty's own stake", async () => {
+    setup("4", { bounties: [JOINING] }, { read: reviewer3 });
+
+    expect(screen.getByText("Lock 20 LINT as your stake to take one of the 2 free seats.", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("you have 100 LINT")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "join as reviewer" }));
+
+    expect(join).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 4n, reviewerStake: 20n * LINT }),
+      expect.any(Function),
+    );
+  });
+
+  it.each([
+    ["no wallet is connected", "4", {}],
+    ["the wallet isn't in the reviewer pool", "4", { read: reviewer3, pool: [USER1, USER2] }],
+    ["the wallet created the bounty", "4", { read: { account: USER1, isConnected: true } }],
+    ["the wallet already sits on it", "4", { read: reviewer3, seated: [USER2, USER3] }],
+    ["registration is over", "3", { read: reviewer3 }],
+  ] as const)("offers no seat when %s", (_, id, wallet) => {
+    setup(id, { bounties: [OPEN, JOINING] }, wallet);
+
+    expect(screen.queryByRole("button", { name: "join as reviewer" })).not.toBeInTheDocument();
+  });
+
+  it("asks for LINT first when the wallet holds less than the stake", () => {
+    setup("4", { bounties: [JOINING] }, { read: reviewer3, balance: 5n * LINT });
+
+    expect(screen.getByRole("button", { name: "join as reviewer" })).toBeDisabled();
+    expect(screen.getByText("You have only 5 LINT.", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Buy LINT in the shop" })).toHaveAttribute("href", "/shop");
+  });
+
+  it("offers to switch networks instead of joining from the wrong one", () => {
+    setup("4", { bounties: [JOINING] }, { read: { ...reviewer3, isWrongNetwork: true } });
+
+    expect(screen.queryByRole("button", { name: "join as reviewer" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "switch to Hardhat" })).toBeInTheDocument();
   });
 
   it("links only to a GitHub issue, never to another address stored on-chain", () => {

@@ -713,6 +713,11 @@ export const bountyManagerAbi = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "NotAuthorizedReviewer",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -736,7 +741,22 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "OwnerCannotReview",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewerAlreadyJoined",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "ReviewersFeesTooLow",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewersRegistrationClosed",
     "type": "error"
   },
   {
@@ -904,6 +924,25 @@ export const bountyManagerAbi = [
         "internalType": "address",
         "name": "reviewer",
         "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReviewerJoinedBounty",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reviewer",
+        "type": "address"
       }
     ],
     "name": "ReviewerRemoved",
@@ -987,7 +1026,7 @@ export const bountyManagerAbi = [
       },
       {
         "internalType": "uint8",
-        "name": "reviewersCount",
+        "name": "reviewersMaxCount",
         "type": "uint8"
       },
       {
@@ -1021,6 +1060,11 @@ export const bountyManagerAbi = [
           {
             "internalType": "uint8",
             "name": "reviewersCount",
+            "type": "uint8"
+          },
+          {
+            "internalType": "uint8",
+            "name": "reviewersMaxCount",
             "type": "uint8"
           },
           {
@@ -1184,6 +1228,19 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "renounceOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "reviewerJoinBounty",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

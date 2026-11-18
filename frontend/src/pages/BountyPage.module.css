@@ -54,10 +54,6 @@
   table-layout: fixed;
 }
 
-.threeQuarters {
-  width: 75%;
-}
-
 .table th {
   font-size: var(--fs-sm);
   padding: 0 12px 6px 0;

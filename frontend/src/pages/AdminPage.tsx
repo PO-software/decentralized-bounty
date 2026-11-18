@@ -4,17 +4,41 @@ import { useBalance } from "wagmi";
 
 import { TxStatus } from "../components/TxStatus";
 import { useAdmin } from "../hooks/useAdmin";
-import { useAdminActions } from "../hooks/useAdminActions";
+import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
+import { type BountyRules, useBountyRules } from "../hooks/useBountyRules";
 import { useReadChain } from "../hooks/useReadChain";
 import { useReviewers } from "../hooks/useReviewers";
 import type { TxState } from "../hooks/useTx";
+import { formatDays, parseRuleInput, type RuleKind } from "../lib/bountyRules";
 import { formatToken, shortAddress } from "../lib/format";
 import styles from "./AdminPage.module.css";
 
 const busy = (state: TxState<unknown>) => state.status === "wallet" || state.status === "mining";
 
+/** The bounty manager's adjustable rules, in the order of the card. */
+const RULES: readonly { key: RuleKey; label: string; about: string; kind: RuleKind }[] = [
+  { key: "maxReviewers", label: "max seats", about: "most reviewers a bounty can ask for", kind: "seats" },
+  { key: "registrationDelay", label: "reviewers registration", about: "how long reviewers can join a new bounty", kind: "days" },
+  { key: "openDelay", label: "minimum open time", about: "shortest time a bounty then stays open to submissions", kind: "days" },
+  { key: "minFee", label: "min fee per reviewer", about: "lowest fee an owner can offer each reviewer", kind: "lint" },
+  { key: "reviewerStake", label: "reviewer stake", about: "what a reviewer locks to take a seat", kind: "lint" },
+  { key: "hunterStake", label: "hunter stake", about: "what a hunter locks to submit", kind: "lint" },
+];
+
+const UNITS: Record<RuleKind, string> = { seats: "", days: "days", lint: "LINT" };
+
+/** A rule's value for display, in its field's unit. */
+function showRule(kind: RuleKind, value: bigint | number): string {
+  if (kind === "days") return formatDays(BigInt(value));
+  if (kind === "lint") return `${formatToken(BigInt(value))} LINT`;
+  return value.toString();
+}
+
+const ruleOf = (key: RuleKey) => RULES.find((rule) => rule.key === key)!;
+
 /**
- * /admin: the reviewer whitelist (bounty manager owner) and the shop's ETH (shop owner).
+ * /admin: the reviewer whitelist and the bounty rules (bounty manager owner), and the
+ * shop's ETH (shop owner).
  * Reached through RequireWallet; the contracts enforce the rights, the page only hides
  * what the wallet can't do.
  */
@@ -27,13 +51,19 @@ export function AdminPage() {
     chainId: read.chainId,
     query: { enabled: read.deployment !== undefined },
   });
+  const rules = useBountyRules(read);
   const [input, setInput] = useState("");
+  const [ruleInputs, setRuleInputs] = useState<Partial<Record<RuleKey, string>>>({});
   const actions = useAdminActions(read, {
     onReviewersChanged: () => {
       setInput("");
       reviewers.refetch();
     },
     onWithdrawn: () => void shopEth.refetch(),
+    onRuleChanged: (key) => {
+      setRuleInputs((inputs) => ({ ...inputs, [key]: "" }));
+      rules.refetch();
+    },
   });
 
   if (read.deployment === undefined) {
@@ -68,6 +98,10 @@ export function AdminPage() {
 
   const eth = shopEth.data?.value;
   const canWithdraw = eth !== undefined && eth > 0n && !busy(actions.withdrawTx) && canWrite;
+
+  const current: Partial<Record<RuleKey, bigint | number>> = rules satisfies BountyRules;
+  const minSeats = rules.minReviewers;
+  const ruleBusy = busy(actions.ruleTx);
 
   return (
     <div className={styles.stack}>
@@ -180,6 +214,82 @@ export function AdminPage() {
             state={actions.withdrawTx}
             chainId={read.chainId}
             success={({ amount }) => `Withdrew ${formatToken(amount)} ETH to the admin wallet.`}
+          />
+        </section>
+      )}
+
+      {rights.ownsBountyManager && (
+        <section className={`${styles.card} ${styles.wide}`} aria-labelledby="rules-title">
+          <h2 id="rules-title" className={styles.subtitle}>
+            Bounty rules
+          </h2>
+          <p className={styles.muted}>
+            Only bounties created after a change follow it: each bounty keeps the fee, stakes and dates it was created
+            with. Seats start at {minSeats ?? "—"}, fixed in the contract.
+          </p>
+
+          {minSeats === undefined ? (
+            <p className={styles.muted}>loading the rules…</p>
+          ) : (
+            <div className={styles.rules}>
+              {RULES.map(({ key, label, about, kind }) => {
+                const typed = ruleInputs[key] ?? "";
+                const parsed = parseRuleInput(kind, typed, minSeats);
+                const value = current[key];
+                const canSave = parsed.ok && !ruleBusy && canWrite;
+                const error = parsed.ok ? undefined : parsed.error;
+                return (
+                  <form
+                    key={key}
+                    aria-label={label}
+                    className={styles.rule}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (canSave) void actions.setRule(key, parsed.value);
+                    }}
+                  >
+                    <span className={styles.ruleName}>
+                      {label}
+                      <span className={styles.ruleAbout}>{about}</span>
+                    </span>
+                    <span className={styles.ruleNow}>{value === undefined ? "—" : showRule(kind, value)}</span>
+                    <label className={`${styles.field} ${styles.ruleField}`}>
+                      <input
+                        aria-label={`new ${label}`}
+                        value={typed}
+                        onChange={(event) => {
+                          setRuleInputs((inputs) => ({ ...inputs, [key]: event.target.value }));
+                          if (actions.ruleTx.status === "success" || actions.ruleTx.status === "error") {
+                            actions.resetRuleTx();
+                          }
+                        }}
+                        disabled={ruleBusy}
+                        autoComplete="off"
+                        inputMode={kind === "seats" ? "numeric" : "decimal"}
+                        placeholder="new value"
+                        aria-invalid={error !== undefined}
+                        aria-describedby={`rule-${key}-hint`}
+                      />
+                      {UNITS[kind] && <span className={styles.unit}>{UNITS[kind]}</span>}
+                    </label>
+                    <button type="submit" className={styles.button} disabled={!canSave}>
+                      save
+                    </button>
+                    <p id={`rule-${key}-hint`} className={`${styles.ruleHint} ${styles.invalid}`}>
+                      {error}
+                    </p>
+                  </form>
+                );
+              })}
+            </div>
+          )}
+          <TxStatus
+            state={actions.ruleTx}
+            chainId={read.chainId}
+            success={({ rule, value }) => {
+              const { label, kind } = ruleOf(rule);
+              return `${label[0].toUpperCase()}${label.slice(1)} is now ${showRule(kind, value)}.`;
+            }}
           />
         </section>
       )}

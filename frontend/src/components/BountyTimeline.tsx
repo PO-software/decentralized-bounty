@@ -13,8 +13,9 @@ function percent(from: bigint, to: bigint, at: bigint): string {
  * The bounty's phases as a bar with a "now" marker, and what the current phase still lasts.
  * While reviewers join (and on the create page's preview): reviewers join (creation →
  * registration end), then open (→ deadline). Once registration is over (open, ended), only
- * the open phase is shown. Closed and cancelled bounties show their dates only; a preview
- * hides the time left.
+ * the open phase is shown. Filling the last seat opens a bounty on-chain before its
+ * registration end, so a full bounty shows its open phase from creation. Closed and
+ * cancelled bounties show their dates only; a preview hides the time left.
  */
 export function BountyTimeline({
   createdAt,
@@ -23,6 +24,7 @@ export function BountyTimeline({
   now,
   phase,
   showCurrent = true,
+  seatsFilled = false,
 }: {
   createdAt: bigint;
   registrationEnd: bigint;
@@ -30,9 +32,11 @@ export function BountyTimeline({
   now: bigint;
   phase: BountyPhase;
   showCurrent?: boolean;
+  /** Every reviewer seat is taken. */
+  seatsFilled?: boolean;
 }) {
   const registrationOver = phase === "open" || phase === "ended";
-  const start = registrationOver ? registrationEnd : createdAt;
+  const start = registrationOver && !seatsFilled ? registrationEnd : createdAt;
 
   let current: string | undefined;
   if (phase === "reviewers-join") current = `${timeLeft(registrationEnd - now)} left to join as a reviewer`;
@@ -50,9 +54,11 @@ export function BountyTimeline({
       </div>
       <div className={styles.labels}>
         <span>
-          {registrationOver
-            ? `open since ${formatDateTime(registrationEnd)}`
-            : `reviewers join until ${formatDateTime(registrationEnd)}`}
+          {!registrationOver
+            ? `reviewers join until ${formatDateTime(registrationEnd)}`
+            : seatsFilled
+              ? "open since every seat was filled"
+              : `open since ${formatDateTime(registrationEnd)}`}
         </span>
         <span>deadline {formatDateTime(deadline)}</span>
       </div>

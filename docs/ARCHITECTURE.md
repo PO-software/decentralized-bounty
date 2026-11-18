@@ -138,9 +138,12 @@ caught before the transaction.
 
 ### 4.4 Reviewer seats (first come, first served)
 
-- Any pool reviewer can take a free seat by locking the stake (`approve` then `joinBounty`),
-  **only before the submission deadline**.
-- When the last seat is filled, the bounty becomes **Active** and hunters can submit.
+- Any pool reviewer can take a free seat by locking the bounty's stake (`approve` then
+  `reviewerJoinBounty`), **while reviewers join**: until the bounty's stored registration end.
+  The contract doesn't check that time yet: **KeeperHub will end registration on-chain**
+  (author, 2026-11-18), and the app stops offering seats at that time.
+- When the last seat is filled, the bounty becomes **Open** (`BountyState.Open`), even before
+  its registration end, and hunters can submit.
 - While seats are not all filled:
   - a seated reviewer may **leave** (`leaveBounty`) and gets their stake back;
   - the owner may **cancel**: the owner gets reward + fee back, seated reviewers get
@@ -629,10 +632,10 @@ artifacts. Any later interface change is announced so the frontend can follow.
 |---|---|---|
 | `/` | Bounty list (public) | **Built:** newest first, filter by state (reviewers join · open · ended · closed · cancelled) kept in the URL; each row shows the max reward, reviewers joined / seats and the fee each. Later: category filter, sort by reward / deadline |
 | `/bounties/new` | Create bounty (wallet only) | **Built:** GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, total to lock with a balance check, a check that no active bounty (not closed or cancelled) already covers the issue, deadline date picker, then `approve` (when the allowance is short) and `createBounty` |
-| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total; joined is 0 until `joinBounty` exists), timeline (reviewers join → open → deadline; once open, only the open phase). Later: reviewers with trust badges, submissions with scores, role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total, stake each; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left, with a balance check): `approve` the stake (when the allowance is short) then `reviewerJoinBounty`; timeline (reviewers join → open → deadline; once open, only the open phase, "open since every seat was filled" when the last seat opened it). Later: reviewers with trust badges, submissions with scores, role-aware actions: submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
 | `/shop` | Buy LINT | Rate, balance, `buy` |
 | `/profile` | Profile (connected wallet; no address in the URL) | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
-| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, withdraw the shop's ETH |
+| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, both delays in days, minimum fee and both stakes, each sent with its setter), withdraw the shop's ETH |
 
 #### 6.3.3 Module structure and data access
 
@@ -910,6 +913,7 @@ What the contract review will look for:
 |---|---|---|
 | Admin is a single trusted key (controls the pool and the shop) | Two-step ownership transfer | Multisig (e.g. Safe), governance |
 | Scores are public when cast → later reviewers can copy | Median of 3–5 reduces impact; deviation shows in reputation | Commit-reveal scoring |
+| Nothing on-chain ends reviewer registration yet: a direct contract call can still take a seat after the registration end, and a bounty past it with free seats shows as open in the app | The app stops offering seats at the bounty's stored registration end | KeeperHub ends registration on-chain (author, 2026-11-18) |
 | Several bounties can cover the same issue: the contract accepts it | The create page blocks an issue that an active bounty already covers (owner and repo compared without case) | A per-issue mapping in the contract; or one shared bounty that several funders top up |
 | A reviewer may collude with a hunter | Median; curated pool; seat by stake | Random seat assignment (Chainlink VRF), larger panels |
 | Fresh wallets have a clean history | "New" badge instead of a good score | Identity / attestation |
@@ -962,6 +966,9 @@ What the contract review will look for:
   (2026-11-17).
 - The fee minimum and both stakes are **set by the admin** (not by each owner) and copied into
   each bounty at creation (2026-11-17).
+- Reviewer registration ends at each bounty's stored registration end; **KeeperHub will end it
+  on-chain** (`reviewerJoinBounty` doesn't check the time); until then the app stops offering
+  seats at that time (2026-11-18).
 - **One active bounty per issue, checked by the app only** (not in the contract): the create
   page blocks an issue that a bounty not yet closed or cancelled already covers (2026-11-17).
 - ~~Chainlink Automation for automatic closing~~ — service sunset. ~~Chainlink CRE

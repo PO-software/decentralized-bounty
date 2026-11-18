@@ -14,18 +14,15 @@ export type OnchainBounty = {
   state: number;
   owner: Address;
   rewardLadder: Ladder;
+  /** Reviewers who joined so far. */
   reviewersCount: number;
+  /** Seats: the number of reviewers the bounty needs. */
+  reviewersMaxCount: number;
   reviewersFees: bigint;
+  reviewersStake: bigint;
   reviewersRegistrationDeadline: number;
   deadline: number;
 };
-
-/**
- * Reviewers who joined a bounty. The contract has no way to join yet (no joinBounty) and
- * keeps its reviewer list private, so this is 0 for every bounty: the author's choice
- * (2026-11-17) until joinBounty lands. Replace it with the contract's count then.
- */
-export const REVIEWERS_JOINED_UNTIL_JOIN_EXISTS = 0;
 
 /** A bounty as the pages show it, timestamps in unix seconds as bigint (like the chain's "now"). */
 export type BountyView = {
@@ -34,11 +31,13 @@ export type BountyView = {
   owner: Address;
   rewardLadder: Ladder;
   /** Seats: the number of reviewers the bounty needs. */
-  reviewersCount: number;
+  reviewerSeats: number;
   /** Seats taken so far. */
   reviewersJoined: number;
   /** Fee each reviewer earns, in LINT base units. */
   reviewerFee: bigint;
+  /** LINT each reviewer locks to take a seat, copied into the bounty when it was created. */
+  reviewerStake: bigint;
   issueUrl: string;
   createdAt: bigint;
   /** End of reviewer registration, as stored in the bounty when it was created. */
@@ -100,9 +99,10 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       state,
       owner,
       rewardLadder,
-      reviewersCount: bounty.reviewersCount,
-      reviewersJoined: REVIEWERS_JOINED_UNTIL_JOIN_EXISTS,
+      reviewerSeats: bounty.reviewersMaxCount,
+      reviewersJoined: bounty.reviewersCount,
       reviewerFee: bounty.reviewersFees,
+      reviewerStake: bounty.reviewersStake,
       issueUrl: creation.issueUrl,
       createdAt: creation.createdAt,
       registrationEnd: BigInt(bounty.reviewersRegistrationDeadline),

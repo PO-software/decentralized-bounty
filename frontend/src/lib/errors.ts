@@ -20,7 +20,11 @@ const contractErrors: Partial<Record<string, string>> = {
   InvalidReviewersCount: "Pick one of the reviewer counts offered: the contract's rules may have just changed.",
   ReviewersFeesTooLow: "The reviewer fee is below the minimum: raise it.",
   SafeCastOverflowedUintDowncast: "The deadline is too far in the future.",
-  // Raised by the token, inside createBounty.
+  NotAuthorizedReviewer: "Only wallets in the reviewer pool can join a bounty.",
+  OwnerCannotReview: "You created this bounty: you can't review it.",
+  ReviewerAlreadyJoined: "You already joined this bounty.",
+  ReviewersRegistrationClosed: "Every seat is taken, or registration is over: this bounty no longer takes reviewers.",
+  // Raised by the token, inside createBounty and reviewerJoinBounty.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
   ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",
 };

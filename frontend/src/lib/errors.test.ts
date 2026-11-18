@@ -22,6 +22,10 @@ const contractErrorsAbi = [
   { type: "error", name: "BountyNotFound", inputs: [] },
   { type: "error", name: "InvalidReviewersCount", inputs: [] },
   { type: "error", name: "ReviewersFeesTooLow", inputs: [] },
+  { type: "error", name: "NotAuthorizedReviewer", inputs: [] },
+  { type: "error", name: "OwnerCannotReview", inputs: [] },
+  { type: "error", name: "ReviewerAlreadyJoined", inputs: [] },
+  { type: "error", name: "ReviewersRegistrationClosed", inputs: [] },
   {
     type: "error",
     name: "SafeCastOverflowedUintDowncast",
@@ -116,6 +120,10 @@ describe("describeTxError", () => {
     ["InvalidReviewersCount", "Pick one of the reviewer counts offered: the contract's rules may have just changed."],
     ["ReviewersFeesTooLow", "The reviewer fee is below the minimum: raise it."],
     ["SafeCastOverflowedUintDowncast", "The deadline is too far in the future."],
+    ["NotAuthorizedReviewer", "Only wallets in the reviewer pool can join a bounty."],
+    ["OwnerCannotReview", "You created this bounty: you can't review it."],
+    ["ReviewerAlreadyJoined", "You already joined this bounty."],
+    ["ReviewersRegistrationClosed", "Every seat is taken, or registration is over: this bounty no longer takes reviewers."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);
   });

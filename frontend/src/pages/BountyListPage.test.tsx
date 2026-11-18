@@ -37,9 +37,10 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint): BountyView => 
   state: 0,
   owner: USER1,
   rewardLadder: LADDER,
-  reviewersCount: id === 2n ? 5 : 3,
-  reviewersJoined: 0,
+  reviewerSeats: id === 2n ? 5 : 3,
+  reviewersJoined: id === 3n ? 2 : 0,
   reviewerFee: 5n * 10n ** 18n,
+  reviewerStake: 20n * 10n ** 18n,
   issueUrl: issue(Number(id)),
   createdAt,
   registrationEnd: createdAt + 4n * WEEK,
@@ -115,7 +116,7 @@ describe("BountyListPage", () => {
 
     expect(rowOf(3)).toHaveTextContent("Reduce the gas cost of buy");
     expect(rowOf(3)).toHaveTextContent("open");
-    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 0/3 reviewers · fee 5 LINT each · 41 days left");
+    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 2/3 reviewers · fee 5 LINT each · 41 days left");
     expect(rowOf(2)).toHaveTextContent("reviewers join");
     expect(rowOf(2)).toHaveTextContent("acme/vault#2 · 0/5 reviewers · fee 5 LINT each · reviewers join until Dec 8");
     expect(rowOf(1)).toHaveTextContent("acme/vault#1 · 0/3 reviewers · fee 5 LINT each · ended Nov 19");

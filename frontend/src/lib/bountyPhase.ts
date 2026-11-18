@@ -18,9 +18,10 @@ const CLOSED = 2;
 const CANCELLED = 3;
 
 /**
- * Closed and cancelled come from the contract. Otherwise the clock decides against the
- * bounty's own stored registration end and deadline, since nothing on-chain moves a
- * bounty out of registration yet (a stored Open is trusted).
+ * Closed and cancelled come from the contract, and so does Open: filling the last reviewer
+ * seat opens a bounty, even before its registration end. Otherwise the clock decides against
+ * the bounty's own stored registration end and deadline: nothing on-chain ends registration
+ * yet (KeeperHub will).
  */
 export function bountyPhase(b: { state: number; registrationEnd: bigint; deadline: bigint }, now: bigint): BountyPhase {
   if (b.state === CLOSED) return "closed";

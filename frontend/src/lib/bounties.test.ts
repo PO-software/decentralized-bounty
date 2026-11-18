@@ -83,8 +83,10 @@ describe("joinBounties", () => {
     state: 0,
     owner: USER1,
     rewardLadder: LADDER,
-    reviewersCount: 3,
+    reviewersCount: 1,
+    reviewersMaxCount: 3,
     reviewersFees: 5n * 10n ** 18n,
+    reviewersStake: 20n * 10n ** 18n,
     reviewersRegistrationDeadline: 1_796_000_000,
     deadline: 1_800_000_000,
   };
@@ -93,7 +95,9 @@ describe("joinBounties", () => {
     owner: USER2,
     rewardLadder: LADDER,
     reviewersCount: 5,
+    reviewersMaxCount: 5,
     reviewersFees: 7n * 10n ** 18n,
+    reviewersStake: 30n * 10n ** 18n,
     reviewersRegistrationDeadline: 1_796_500_000,
     deadline: 1_800_500_000,
   };
@@ -102,7 +106,7 @@ describe("joinBounties", () => {
     { id, owner, issueUrl, createdAt: 1_794_000_000n + id },
   ];
 
-  it("gives each on-chain bounty (id = position + 1) its issue URL and creation time, newest first", () => {
+  it("gives each on-chain bounty (id = position + 1) its seats taken, issue URL and creation time, newest first", () => {
     const creations = new Map([creationOf(1n, USER1, ISSUE_1), creationOf(2n, USER2, ISSUE_2)]);
 
     expect(joinBounties([first, second], creations)).toEqual([
@@ -111,9 +115,10 @@ describe("joinBounties", () => {
         state: 3,
         owner: USER2,
         rewardLadder: LADDER,
-        reviewersCount: 5,
-        reviewersJoined: 0,
+        reviewerSeats: 5,
+        reviewersJoined: 5,
         reviewerFee: 7n * 10n ** 18n,
+        reviewerStake: 30n * 10n ** 18n,
         issueUrl: ISSUE_2,
         createdAt: 1_794_000_002n,
         registrationEnd: 1_796_500_000n,
@@ -124,9 +129,10 @@ describe("joinBounties", () => {
         state: 0,
         owner: USER1,
         rewardLadder: LADDER,
-        reviewersCount: 3,
-        reviewersJoined: 0,
+        reviewerSeats: 3,
+        reviewersJoined: 1,
         reviewerFee: 5n * 10n ** 18n,
+        reviewerStake: 20n * 10n ** 18n,
         issueUrl: ISSUE_1,
         createdAt: 1_794_000_001n,
         registrationEnd: 1_796_000_000n,
@@ -150,9 +156,10 @@ describe("activeBountyFor", () => {
     state: 0,
     owner: USER1,
     rewardLadder: LADDER,
-    reviewersCount: 3,
+    reviewerSeats: 3,
     reviewersJoined: 0,
     reviewerFee: 5n * LINT,
+    reviewerStake: 20n * LINT,
     issueUrl,
     createdAt: NOW - 10n,
     registrationEnd: NOW + 100n,

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBalance } from "wagmi";
 
 import { type AdminRights, useAdmin } from "../hooks/useAdmin";
-import { useAdminActions } from "../hooks/useAdminActions";
+import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
+import { useBountyRules } from "../hooks/useBountyRules";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import { type ReviewersResult, useReviewers } from "../hooks/useReviewers";
 import type { TxState } from "../hooks/useTx";
@@ -20,6 +21,9 @@ const mocks = vi.hoisted(() => ({
   refetchReviewers: vi.fn(),
   refetchBalance: vi.fn(),
   switchToDefault: vi.fn(),
+  setRule: vi.fn(),
+  resetRuleTx: vi.fn(),
+  refetchRules: vi.fn(),
 }));
 
 vi.mock("wagmi", () => ({ useBalance: vi.fn() }));
@@ -27,12 +31,15 @@ vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
 vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
 vi.mock("../hooks/useAdminActions", () => ({ useAdminActions: vi.fn() }));
+vi.mock("../hooks/useBountyRules", () => ({ useBountyRules: vi.fn() }));
 
 const ADMIN: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
 const HASH: Hash = `0x${"ab".repeat(32)}`;
 const ONE_AND_A_HALF_ETH = 15n * 10n ** 17n;
+const LINT = 10n ** 18n;
+const FOUR_WEEKS = 28n * 86400n;
 
 const adminOnHardhat: ReadChain = {
   chainId: 31337,
@@ -60,6 +67,7 @@ type Overrides = {
   shopEth?: bigint;
   reviewerTx?: TxState<{ reviewer: Address; added: boolean }>;
   withdrawTx?: TxState<{ amount: bigint }>;
+  ruleTx?: TxState<{ rule: RuleKey; value: bigint }>;
 };
 
 function setup(overrides: Overrides = {}) {
@@ -84,12 +92,27 @@ function setup(overrides: Overrides = {}) {
     withdrawTx: overrides.withdrawTx ?? { status: "idle" },
     withdraw: mocks.withdraw,
     resetWithdrawTx: mocks.resetWithdrawTx,
+    ruleTx: overrides.ruleTx ?? { status: "idle" },
+    setRule: mocks.setRule,
+    resetRuleTx: mocks.resetRuleTx,
+  });
+  vi.mocked(useBountyRules).mockReturnValue({
+    registrationDelay: FOUR_WEEKS,
+    openDelay: FOUR_WEEKS,
+    minReviewers: 3,
+    maxReviewers: 5,
+    minFee: 5n * LINT,
+    reviewerStake: 20n * LINT,
+    hunterStake: 5n * LINT,
+    refetch: mocks.refetchRules,
   });
   render(<AdminPage />);
   return { user: userEvent.setup() };
 }
 
 const reviewersCard = () => screen.getByRole("region", { name: "Reviewers" });
+const rulesCard = () => screen.getByRole("region", { name: "Bounty rules" });
+const ruleRow = (name: string) => within(rulesCard()).getByRole("form", { name });
 const shopCard = () => screen.getByRole("region", { name: "Shop" });
 const addressField = () => screen.getByRole("textbox", { name: "reviewer address" });
 const addButton = () => screen.getByRole("button", { name: "add reviewer" });
@@ -120,7 +143,15 @@ describe("AdminPage", () => {
       setup({ rights: { ownsShop: false } });
 
       expect(reviewersCard()).toBeInTheDocument();
+      expect(rulesCard()).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Shop" })).not.toBeInTheDocument();
+    });
+
+    it("shows the bounty rules only to the bounty manager's owner", () => {
+      setup({ rights: { ownsBountyManager: false } });
+
+      expect(shopCard()).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Bounty rules" })).not.toBeInTheDocument();
     });
 
     it("says when the contracts aren't deployed on the network", () => {
@@ -270,6 +301,76 @@ describe("AdminPage", () => {
 
       expect(within(shopCard()).getByRole("status")).toHaveTextContent("confirm in your wallet…");
       expect(withdrawButton()).toBeDisabled();
+    });
+  });
+
+  describe("bounty rules", () => {
+    it.each([
+      ["max seats", "5"],
+      ["reviewers registration", "28 days"],
+      ["minimum open time", "28 days"],
+      ["min fee per reviewer", "5 LINT"],
+      ["reviewer stake", "20 LINT"],
+      ["hunter stake", "5 LINT"],
+    ])("shows the current %s: %s", (rule, current) => {
+      setup();
+
+      expect(within(ruleRow(rule)).getByText(current, { exact: true })).toBeInTheDocument();
+    });
+
+    it("says the minimum seat count is fixed and that only new bounties follow a change", () => {
+      setup();
+
+      expect(within(rulesCard()).getByText(/Seats start at 3, fixed in the contract\./)).toBeInTheDocument();
+      expect(within(rulesCard()).getByText(/Only bounties created after a change follow it/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ["max seats", "7", "maxReviewers", 7n],
+      ["reviewers registration", "0.5", "registrationDelay", 43200n],
+      ["minimum open time", "14", "openDelay", 14n * 86400n],
+      ["min fee per reviewer", "2.5", "minFee", 25n * 10n ** 17n],
+      ["reviewer stake", "25", "reviewerStake", 25n * LINT],
+      ["hunter stake", "0", "hunterStake", 0n],
+    ] as const)("saves a new %s (%s) with its setter", async (rule, typed, key, value) => {
+      const { user } = setup();
+
+      await user.type(within(ruleRow(rule)).getByRole("textbox", { name: `new ${rule}` }), typed);
+      await user.click(within(ruleRow(rule)).getByRole("button", { name: "save" }));
+
+      expect(mocks.setRule).toHaveBeenCalledExactlyOnceWith(key, value);
+    });
+
+    it("explains an invalid value and doesn't send it", async () => {
+      const { user } = setup();
+
+      await user.type(within(ruleRow("max seats")).getByRole("textbox", { name: "new max seats" }), "4");
+
+      expect(within(ruleRow("max seats")).getByText("An odd number from 3 to 255")).toBeInTheDocument();
+      expect(within(ruleRow("max seats")).getByRole("button", { name: "save" })).toBeDisabled();
+    });
+
+    it("clears the saved field and reads the rules again once the change is confirmed", async () => {
+      const { user } = setup();
+      const field = within(ruleRow("reviewer stake")).getByRole("textbox", { name: "new reviewer stake" });
+      await user.type(field, "25");
+
+      act(() => callbacksPassedToActions().onRuleChanged("reviewerStake"));
+
+      expect(field).toHaveValue("");
+      expect(mocks.refetchRules).toHaveBeenCalledOnce();
+    });
+
+    it("says what the rule is now once the change is confirmed", () => {
+      setup({ ruleTx: { status: "success", hash: HASH, result: { rule: "reviewerStake", value: 25n * LINT } } });
+
+      expect(within(rulesCard()).getByText(/Reviewer stake is now 25 LINT\./)).toBeInTheDocument();
+    });
+
+    it("blocks every save while a rule change is pending", () => {
+      setup({ ruleTx: { status: "mining", hash: HASH } });
+
+      for (const button of within(rulesCard()).getAllByRole("button", { name: "save" })) expect(button).toBeDisabled();
     });
   });
 });

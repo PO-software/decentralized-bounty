@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lockedAmount, reviewerCounts, validateFee } from "./bountyRules";
+import { formatDays, lockedAmount, parseRuleInput, reviewerCounts, validateFee } from "./bountyRules";
 
 const LINT = 10n ** 18n;
 
@@ -52,5 +52,49 @@ describe("validateFee", () => {
 
   it("treats an empty field as not filled in yet, without a message", () => {
     expect(validateFee("", 5n * LINT)).toEqual({ ok: false });
+  });
+});
+
+describe("parseRuleInput", () => {
+  const DAY = 86400n;
+
+  it("reads a max seat count: odd, from the minimum to 255 (uint8)", () => {
+    expect(parseRuleInput("seats", "7", 3)).toEqual({ ok: true, value: 7n });
+    expect(parseRuleInput("seats", " 255 ", 3)).toEqual({ ok: true, value: 255n });
+    for (const bad of ["4", "1", "257", "5.0", "-5", "abc"]) {
+      expect(parseRuleInput("seats", bad, 3)).toEqual({ ok: false, error: "An odd number from 3 to 255" });
+    }
+  });
+
+  it("reads a duration in days, decimals allowed (comma too), as whole seconds", () => {
+    expect(parseRuleInput("days", "28", 3)).toEqual({ ok: true, value: 28n * DAY });
+    expect(parseRuleInput("days", "0.5", 3)).toEqual({ ok: true, value: DAY / 2n });
+    expect(parseRuleInput("days", "0,01", 3)).toEqual({ ok: true, value: 864n });
+  });
+
+  it("refuses a duration of 0, beyond uint32 seconds, or not a number", () => {
+    expect(parseRuleInput("days", "0", 3)).toEqual({ ok: false, error: "More than 0 days" });
+    expect(parseRuleInput("days", "49711", 3)).toEqual({ ok: false, error: "At most 49,710 days" });
+    expect(parseRuleInput("days", "2w", 3)).toEqual({ ok: false, error: "Enter a number of days, like 28 or 0.5" });
+  });
+
+  it("reads a LINT amount, 0 included", () => {
+    expect(parseRuleInput("lint", "25", 3)).toEqual({ ok: true, value: 25n * LINT });
+    expect(parseRuleInput("lint", "0", 3)).toEqual({ ok: true, value: 0n });
+    expect(parseRuleInput("lint", "1e3", 3)).toEqual({ ok: false, error: "Enter a number, like 0.5" });
+    expect(parseRuleInput("lint", `0.${"1".repeat(19)}`, 3)).toEqual({ ok: false, error: "LINT has at most 18 decimals" });
+  });
+
+  it.each(["seats", "days", "lint"] as const)("leaves an empty %s field invalid without a message", (kind) => {
+    expect(parseRuleInput(kind, "  ", 3)).toEqual({ ok: false });
+  });
+});
+
+describe("formatDays", () => {
+  it("shows seconds as days, with at most 2 decimals", () => {
+    expect(formatDays(28n * 86400n)).toBe("28 days");
+    expect(formatDays(86400n)).toBe("1 day");
+    expect(formatDays(43200n)).toBe("0.5 days");
+    expect(formatDays(600n)).toBe("0.01 days");
   });
 });

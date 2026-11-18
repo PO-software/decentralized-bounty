@@ -1,4 +1,4 @@
-/* The reviewer and shop cards side by side when there is room; the title and notices span both. */
+/* The reviewer and shop cards side by side when there is room; the title, notices and rules span both. */
 .stack {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
@@ -7,7 +7,8 @@
 }
 
 .stack > h1,
-.stack > .notice {
+.stack > .notice,
+.stack > .wide {
   grid-column: 1 / -1;
 }
 
@@ -161,6 +162,70 @@
   background: var(--error-bg);
   border: 1px solid var(--error-border);
   color: var(--error-text);
+}
+
+/* Bounty rules: name · current value · new value · save, one row each (wrapping on narrow screens). */
+.rules {
+  display: grid;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(90px, 1fr) minmax(180px, 1.5fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+
+.ruleName {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ruleAbout {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.ruleNow {
+  color: var(--balance);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruleField {
+  padding: 6px 12px;
+}
+
+.unit {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.ruleHint {
+  grid-column: 3 / -1;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.ruleHint:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .rule {
+    grid-template-columns: 1fr auto;
+  }
+
+  .ruleField {
+    grid-column: 1;
+  }
+
+  .ruleHint {
+    grid-column: 1 / -1;
+  }
 }
 
 .visuallyHidden {
