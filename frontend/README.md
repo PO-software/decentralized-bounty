@@ -1,7 +1,7 @@
 # Frontend
 
 React single-page app for Code Enhancement Bounty: the bounty list (state filter), a page per
-bounty (with joining as a reviewer), bounty creation, the LINT shop, the profile (balance and
+bounty (with joining as a reviewer and submitting a fix), bounty creation, the LINT shop, the profile (balance and
 purchases) and the admin page (reviewers, bounty rules, shop withdrawal).
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
@@ -80,6 +80,15 @@ default), so buy LINT in the shop first. The wallet asks for two confirmations, 
 bounty: approve the stake, then join. The bounty's owner can't take a seat. When the last seat
 is taken, the bounty opens right away.
 
+### Submitting a fix locally
+
+Once every reviewer seat is taken, the bounty is open and a hunter (not its owner, not one of
+its reviewers) can submit a pull request on the bounty's repository. The app checks it on
+GitHub: it must reference the issue and hold the hunter's wallet address in its description.
+A local bounty on a made-up issue can't pass that check; use a real repository where you can
+open a pull request. Submitting locks the bounty's hunter stake (5 LINT by default): approve,
+then submit.
+
 ### Seeing the bounty phases locally
 
 A bounty stays in *reviewers join* until its last seat is taken or the registration end stored
@@ -116,16 +125,18 @@ From the repo root, `node --test scripts/` runs the export script's tests.
 ```
 src/
   contracts/   generated ABIs + per-chain addresses (scripts/export-abi.ts), getDeployment()
-  lib/         pure logic: amounts, reward ladders, deadlines, bounty phases, issue URLs, the
-               GitHub check, formatting, errors, explorer links, event reads (purchases,
-               reviewers, bounties)
+  lib/         pure logic: amounts, reward ladders, deadlines, bounty phases, issue and pull
+               request URLs, the GitHub checks (issue, pull request), formatting, errors,
+               explorer links, event reads (purchases, reviewers, bounties, submissions)
   hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
                useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
-               useLintApproval, useCreateBounty, useJoinBounty
+               useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
+               useSubmitFix
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
-               IssueTitle, BountyTimeline, ReviewerSeats (who joined + the join action)
+               IssueTitle, BountyTimeline, ReviewerSeats (who joined + the join action),
+               Submissions (the list, checked on GitHub + the submit form)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

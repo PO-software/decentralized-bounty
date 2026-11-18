@@ -4,6 +4,7 @@ import { BountyTimeline } from "../components/BountyTimeline";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
 import { ReviewerSeats } from "../components/ReviewerSeats";
+import { Submissions } from "../components/Submissions";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { useReadChain } from "../hooks/useReadChain";
@@ -130,7 +131,7 @@ export function BountyPage() {
         </table>
       </div>
       {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
-      <ReviewerSeats key={bounty.id.toString()} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
+      <ReviewerSeats key={`seats-${bounty.id}`} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
 
       <h2 className={styles.section}>Timeline</h2>
       <BountyTimeline
@@ -141,6 +142,9 @@ export function BountyPage() {
         phase={phase}
         seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
       />
+
+      <h2 className={styles.section}>Submissions</h2>
+      <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} />
     </section>
   );
 }

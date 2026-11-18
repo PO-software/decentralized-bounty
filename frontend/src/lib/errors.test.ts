@@ -26,6 +26,11 @@ const contractErrorsAbi = [
   { type: "error", name: "OwnerCannotReview", inputs: [] },
   { type: "error", name: "ReviewerAlreadyJoined", inputs: [] },
   { type: "error", name: "ReviewersRegistrationClosed", inputs: [] },
+  { type: "error", name: "OwnerCannotSubmit", inputs: [] },
+  { type: "error", name: "ReviewerCannotSubmit", inputs: [] },
+  { type: "error", name: "AlreadySubmitted", inputs: [] },
+  { type: "error", name: "CommitShaRequired", inputs: [] },
+  { type: "error", name: "SubmissionNotOpened", inputs: [] },
   {
     type: "error",
     name: "SafeCastOverflowedUintDowncast",
@@ -124,6 +129,11 @@ describe("describeTxError", () => {
     ["OwnerCannotReview", "You created this bounty: you can't review it."],
     ["ReviewerAlreadyJoined", "You already joined this bounty."],
     ["ReviewersRegistrationClosed", "Every seat is taken, or registration is over: this bounty no longer takes reviewers."],
+    ["OwnerCannotSubmit", "You created this bounty: you can't submit a fix to it."],
+    ["ReviewerCannotSubmit", "You review this bounty: you can't submit a fix to it."],
+    ["AlreadySubmitted", "You already submitted to this bounty, or this commit was already submitted."],
+    ["CommitShaRequired", "The commit to judge is missing: check your pull request again."],
+    ["SubmissionNotOpened", "This bounty doesn't take submissions now: it's still waiting for reviewers, or it's closed."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);
   });

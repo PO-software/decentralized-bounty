@@ -575,18 +575,19 @@ addresses so they can be filtered):
 **Design rules for gas and safety**
 
 - All loops are bounded: ≤ `maxReviewersCount` reviewers (5 at deployment), ≤ 20 submissions,
-  ≤ 5 tiers. Median of ≤ `maxReviewersCount` values = insertion sort in memory. Worst-case
-  `finalize` with 5 seats ≈ 20 hunter refunds + 5 reviewer payouts + owner refund ≈ 26
-  transfers — well within a block. The admin should keep `maxReviewersCount` small (a `uint8`
-  caps it at 255).
+  ≤ 5 tiers. Median of ≤ `maxReviewersCount` values = insertion sort in memory. `finalize`
+  only records the outcome and transfers nothing: everyone **claims** their own share
+  afterwards (pull over push, author 2026-11-18). The admin should keep `maxReviewersCount`
+  small (a `uint8` caps it at 255).
 - No list of "active bounties" is needed on-chain: the closers find expired bounties
   off-chain with view calls (`nextFinalizable()`, `isFinalizable(id)`).
 - `nextFinalizable()` returns the lowest finalizable id, or `0`. Its loop over all
   bounties is acceptable only because it is never called on-chain (§6.4).
 - Checks-effects-interactions + `nonReentrant` on functions that move tokens; mark the
   bounty `Closed` **before** transferring.
-- Use `SafeERC20`. Since LINT has no hooks, direct ("push") payouts in `finalize` are
-  acceptable; a pull/claim pattern is listed as future work.
+- Use `SafeERC20`. **Pull over push for every payout** (author, 2026-11-18): the winner's
+  reward, reviewer fees and stakes, hunter stakes and the owner's refund are each claimed by
+  their recipient. Mark the claim as done **before** transferring, so nothing is paid twice.
 - `finalize` must never revert for a reason a participant controls (otherwise funds get
   stuck — anti-goal).
 - Store timestamps and small numbers in packed types (`uint64`, `uint8`) inside the
@@ -632,7 +633,7 @@ artifacts. Any later interface change is announced so the frontend can follow.
 |---|---|---|
 | `/` | Bounty list (public) | **Built:** newest first, filter by state (reviewers join · open · ended · closed · cancelled) kept in the URL; each row shows the max reward, reviewers joined / seats and the fee each. Later: category filter, sort by reward / deadline |
 | `/bounties/new` | Create bounty (wallet only) | **Built:** GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, total to lock with a balance check, a check that no active bounty (not closed or cancelled) already covers the issue, deadline date picker, then `approve` (when the allowance is short) and `createBounty` |
-| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total, stake each; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left, with a balance check): `approve` the stake (when the allowance is short) then `reviewerJoinBounty`; timeline (reviewers join → open → deadline; once open, only the open phase, "open since every seat was filled" when the last seat opened it). Later: reviewers with trust badges, submissions with scores, role-aware actions: submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total, stake each; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left, with a balance check): `approve` the stake (when the allowance is short) then `reviewerJoinBounty`; timeline (reviewers join → open → deadline; once open, only the open phase, "open since every seat was filled" when the last seat opened it); **submissions** (from `SubmissionCreated` events: hunter, pull request, commit, verified / unverified / not checked against GitHub) and the **submit form** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, one submission each): GitHub pull request check (§6.3.4), `approve` the hunter stake then `submit`. Later: reviewers with trust badges, scores, role-aware actions: score (seated reviewer), cancel (owner), claim (everyone), finalize (anyone, after review period) |
 | `/shop` | Buy LINT | Rate, balance, `buy` |
 | `/profile` | Profile (connected wallet; no address in the URL) | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
 | `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, both delays in days, minimum fee and both stakes, each sent with its setter), withdraw the shop's ETH |
@@ -686,8 +687,11 @@ Before enabling **Submit**, the frontend calls the public GitHub REST API:
 4. It reads the PR's head commit SHA, which is sent with the submission.
 
 If a check fails → submission blocked with an explanation. If GitHub is unreachable or
-rate-limited (60 unauthenticated requests/hour/IP) → warning, and submission allowed as
-"unverified". Reviewers see a **verified / unverified** badge on each submission.
+rate-limited (60 unauthenticated requests/hour/IP) → warning, and the hunter types the commit
+to judge (its full 40-character hash) to submit anyway. Each submission in the list is checked
+the same way against its hunter's wallet and shows **verified**, **unverified** (with the
+failing check) or **not checked** (GitHub unreachable). Only a pull request on the bounty's
+repository is linked or looked up: anything else stored on-chain stays plain text.
 
 To shrink the window in which someone could copy a public PR and submit it first, the UI
 tells hunters to open the PR as a **draft**, submit on-chain right away, then mark it ready.
@@ -888,8 +892,9 @@ One `package.json` per folder, **pnpm** (npm refused through `devEngines`, autho
 What the contract review will look for:
 
 - **Fund safety:** every path out of `WaitingReviewers` / `Active` ends in `Closed` or
-  `Cancelled` with all tokens distributed; sum in == sum out + burned (the invariant tests should
-  assert it); no double payment (status set before transfers).
+  `Cancelled` with every token claimable by someone (or burned); sum in == sum claimable +
+  burned (the invariant tests should assert it); no double claim (claim marked before the
+  transfer).
 - **Reentrancy & ordering:** CEI, `nonReentrant`, SafeERC20.
 - **Access control:** admin-only functions, seat checks on `scoreSubmissions`, role
   exclusions (§3), only-owner cancel only in `WaitingReviewers`, `renounceOwnership`
@@ -930,7 +935,7 @@ What the contract review will look for:
 | The price is fixed in the contract (1 ETH = 1,000 LINT) | Enough for a testnet demo | Admin-adjustable rate with a `RateChanged` event and a `minTokens` slippage guard |
 | A bounty owner could try to fill the 20 slots from throwaway wallets so real hunters can't submit | Minimum hunter stake (10% of max reward) burned for 0-score submissions: blocking costs ~2× the reward | Larger or dynamic submission caps |
 | An honest hunter whose fix fails completely (score 0) loses their stake | Stake is small (≥ 10% of max reward, set by the owner); refunded if reviewers didn't score it | — |
-| Push payouts in `finalize` | Plain ERC-20 without hooks | Pull/claim pattern |
+| Payouts are claimed, not sent: every participant must come back to collect their share | The app lists what each wallet can claim | — |
 
 ## 10. Suggested schedule
 
@@ -976,6 +981,8 @@ What the contract review will look for:
   adapter contract. **KeeperHub workflow as primary closer, GitHub Actions keeper as
   backup** (§6.4, decided 2026-11-09).
 - The GitHub repository will be **public**.
+- **Pull over push for every payout** (2026-11-18): `finalize` records the outcome, then the
+  winner, reviewers, hunters and owner each claim their own share.
 
 **Claude's calls** (change any of them freely)
 

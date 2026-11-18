@@ -24,6 +24,14 @@ vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
 vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useJoinBounty", () => ({ useJoinBounty: vi.fn() }));
+// Tested on its own (Submissions.test.tsx): here, only where the page puts it.
+vi.mock("../components/Submissions", () => ({
+  Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
+    <p>
+      submissions of #{bounty.id.toString()} ({phase})
+    </p>
+  ),
+}));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -44,6 +52,7 @@ const OPEN: BountyView = {
   reviewersJoined: 1,
   reviewerFee: 5n * LINT,
   reviewerStake: 20n * LINT,
+  hunterStake: 5n * LINT,
   issueUrl: ISSUE,
   createdAt: NOW - 5n * WEEK,
   // Reviewers joined for 4 weeks after creation.
@@ -161,11 +170,22 @@ describe("BountyPage", () => {
     expect(reviewers).toEqual(["1 / 3", "5 LINT", "15 LINT", "20 LINT"]);
     expect(within(screen.getByRole("list", { name: "reviewers who joined" })).getByText(USER2)).toBeInTheDocument();
 
+    expect(screen.getByRole("heading", { level: 2, name: "Submissions" })).toBeInTheDocument();
+    expect(screen.getByText("submissions of #3 (open)")).toBeInTheDocument();
+
     // Registration is over: only the open phase is shown.
     expect(screen.getByText("open since Nov 24, 12:00")).toBeInTheDocument();
     expect(screen.getByText("deadline Jan 11, 12:00")).toBeInTheDocument();
     expect(screen.getByText("41 days left to submit")).toBeInTheDocument();
     expect(screen.queryByText(/reviewers join/)).not.toBeInTheDocument();
+  });
+
+  it("renders without React warnings (e.g. two sections keyed alike)", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    setup("3");
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it("while reviewers join, shows both phases and the time left to join", () => {

@@ -24,7 +24,12 @@ const contractErrors: Partial<Record<string, string>> = {
   OwnerCannotReview: "You created this bounty: you can't review it.",
   ReviewerAlreadyJoined: "You already joined this bounty.",
   ReviewersRegistrationClosed: "Every seat is taken, or registration is over: this bounty no longer takes reviewers.",
-  // Raised by the token, inside createBounty and reviewerJoinBounty.
+  OwnerCannotSubmit: "You created this bounty: you can't submit a fix to it.",
+  ReviewerCannotSubmit: "You review this bounty: you can't submit a fix to it.",
+  AlreadySubmitted: "You already submitted to this bounty, or this commit was already submitted.",
+  CommitShaRequired: "The commit to judge is missing: check your pull request again.",
+  SubmissionNotOpened: "This bounty doesn't take submissions now: it's still waiting for reviewers, or it's closed.",
+  // Raised by the token, inside createBounty, reviewerJoinBounty and submit.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
   ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",
 };

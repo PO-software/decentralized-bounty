@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
-import { readDeployment, renderAbis, renderDeployments } from "./export-abi.ts";
+import { findArtifact, readDeployment, renderAbis, renderDeployments } from "./export-abi.ts";
 
 const journalOf = (lines: object[]) => lines.map((l) => JSON.stringify(l)).join("\n");
 
@@ -55,4 +58,18 @@ test("renders ABIs as const", () => {
   assert.match(out, /export const shopAbi = \[\] as const;/);
   assert.match(out, /export const lintTokenAbi = \[\] as const;/);
   assert.match(out, /export const bountyManagerAbi = \[\] as const;/);
+});
+
+test("finds a contract's artifact in any source folder, so moving a .sol file doesn't break the export", () => {
+  const artifacts = mkdtempSync(join(tmpdir(), "artifacts-"));
+  for (const path of ["BountyManager.sol", "token/Shop.sol", "token/LintToken.sol"]) {
+    const dir = join(artifacts, path);
+    mkdirSync(dir, { recursive: true });
+    const name = path.split("/").at(-1)!.replace(".sol", "");
+    writeFileSync(join(dir, `${name}.json`), "{}");
+  }
+
+  assert.equal(findArtifact(artifacts, "Shop"), join(artifacts, "token/Shop.sol/Shop.json"));
+  assert.equal(findArtifact(artifacts, "BountyManager"), join(artifacts, "BountyManager.sol/BountyManager.json"));
+  assert.throws(() => findArtifact(artifacts, "Missing"), /Missing/);
 });

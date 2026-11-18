@@ -689,7 +689,17 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "AlreadySubmitted",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "BountyNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CommitShaRequired",
     "type": "error"
   },
   {
@@ -746,7 +756,17 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "OwnerCannotSubmit",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "ReviewerAlreadyJoined",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewerCannotSubmit",
     "type": "error"
   },
   {
@@ -773,6 +793,11 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "SafeCastOverflowedUintDowncast",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionNotOpened",
     "type": "error"
   },
   {
@@ -959,6 +984,37 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "ReviewersStakeChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "prUrl",
+        "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      }
+    ],
+    "name": "SubmissionCreated",
     "type": "event"
   },
   {
@@ -1332,6 +1388,29 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "setReviewersStake",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "string",
+        "name": "prUrl",
+        "type": "string"
+      },
+      {
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      }
+    ],
+    "name": "submit",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

@@ -41,6 +41,7 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint): BountyView => 
   reviewersJoined: id === 3n ? 2 : 0,
   reviewerFee: 5n * 10n ** 18n,
   reviewerStake: 20n * 10n ** 18n,
+  hunterStake: 5n * 10n ** 18n,
   issueUrl: issue(Number(id)),
   createdAt,
   registrationEnd: createdAt + 4n * WEEK,

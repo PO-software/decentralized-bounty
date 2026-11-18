@@ -56,6 +56,23 @@ export function readDeployment(
   };
 }
 
+/** The artifact of contract `name` under `artifactsDir`, whatever folder its .sol file is in. */
+export function findArtifact(artifactsDir: string, name: string): string {
+  const search = (dir: string): string | undefined => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = join(dir, entry.name);
+      if (entry.name === `${name}.sol` && existsSync(join(path, `${name}.json`))) return join(path, `${name}.json`);
+      const found = search(path);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const found = search(artifactsDir);
+  if (!found) throw new Error(`No artifact for ${name} in ${artifactsDir}: run \`pnpm hardhat build\` in contracts/`);
+  return found;
+}
+
 export function renderAbis(abis: Abis): string {
   const one = (name: string, abi: unknown[]) =>
     `export const ${name} = ${JSON.stringify(abi, null, 2)} as const;\n`;
@@ -91,7 +108,7 @@ function main(): void {
   const outDir = join(root, "frontend", "src", "contracts");
 
   const abiOf = (name: string): unknown[] =>
-    (JSON.parse(readFileSync(join(artifacts, `${name}.sol`, `${name}.json`), "utf8")) as { abi: unknown[] }).abi;
+    (JSON.parse(readFileSync(findArtifact(artifacts, name), "utf8")) as { abi: unknown[] }).abi;
 
   const byChain: Record<number, ChainDeployment> = {};
   const folders = existsSync(deploymentsDir) ? readdirSync(deploymentsDir) : [];
