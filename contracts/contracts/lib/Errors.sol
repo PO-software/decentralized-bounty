@@ -2,7 +2,6 @@
 pragma solidity 0.8.34;
 
 library Errors {
-
     error MinimalAmountRequired();
     error NoBalanceToWithdraw();
     error WithdrawFailed();
@@ -16,4 +15,10 @@ library Errors {
     error ReviewersRegistrationClosed();
     error ReviewerAlreadyJoined();
     error OwnerCannotReview();
+    error OwnerCannotSubmit();
+    error ReviewerCannotSubmit();
+    error AlreadySubmitted();
+    error CommitShaRequired();
+    error SubmissionNotOpened();
+
 }

@@ -3,8 +3,9 @@ pragma solidity 0.8.34;
 
 struct Submission {
 
+    bytes20 commitSha;
+    uint8 reviewedScoresCount;
     uint8 finalScore;
-    address owner;
-    uint8[] scores;
+    mapping (address => uint8) scores;
 
 }
