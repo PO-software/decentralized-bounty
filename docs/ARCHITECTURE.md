@@ -161,7 +161,11 @@ caught before the transaction.
   (frozen: later pushes to the PR do not count) **(Claude's call)**.
 - Cap of **20 submissions per bounty** to bound gas and reviewer workload
   **(Claude's call)**.
-- A commit SHA can be submitted only once per bounty (cheap on-chain duplicate check).
+- A commit SHA can be submitted only once per bounty (cheap on-chain duplicate check). It
+  protects whoever submits first, not the commit's author: someone who submits a hunter's
+  commit before them blocks it, and the hunter has to push a new commit and submit that one.
+  The intruder's submission fails the wallet check (§6.3.4) and scores `0` (§4.6), so it
+  costs them their stake (§9).
 - **Hunter stake (anti-spam):** submitting locks the bounty's hunter stake
   (`approve` then `submit`). At closing, the hunter gets it back if their submission
   reached **tier 1 or more**, whether they won or not. A submission whose final score is
@@ -181,8 +185,13 @@ caught before the transaction.
   (`scoreSubmissions(id, subIds[], scores[])`), so a reviewer can clear a whole bounty
   at once.
 - Scores are public as soon as they are cast (see §9 for the known limit).
-- **Reviewer guidelines** (off-chain, shown in the scoring UI): judge the frozen commit;
-  a PR that copies an earlier PR (check timestamps on GitHub) scores `0`.
+- **Reviewer guidelines** (off-chain, shown in the scoring UI): judge the frozen commit.
+  These score `0` **(Claude's call)**:
+  - a submission whose PR description doesn't hold the hunter's wallet (the app shows it
+    *unverified*): the PR belongs to someone else;
+  - a PR that copies an earlier one. To tell which came first, compare when each PR was
+    opened on GitHub and when each was submitted on-chain. Never trust commit dates: whoever
+    makes a commit sets its date freely (`git commit --date`).
 - A submission's **final score** is the **median** of the reviewers' scores:
   - all seats scored → median of all scores;
   - at closing time, if only some reviewers scored it → median of the cast scores,
@@ -925,8 +934,9 @@ What the contract review will look for:
 | Automatic closing relies on KeeperHub, a hosted service in beta: custodial wallet, no audit or status page, not a decentralized network | `finalize` is permissionless, so the KeeperHub wallet has no power over funds; Finalize button + backup GitHub keeper | Decentralized keeper network (e.g. Chainlink CRE once deploy access is granted) |
 | KeeperHub closes one bounty per run, and runs count against a 5,000/month free cap | Every 15 min normally, every minute only around the demo; expired bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
 | `nextFinalizable()` scans every bounty, so the read slows down as bounties accumulate | Fine up to hundreds of bounties (free `eth_call`) | Start the scan from a cursor, or an indexer |
-| A PR is public before it is submitted on-chain → someone could copy it and submit first | Draft-PR flow, unique commit SHA, reviewers score copies 0 | Commit-hash pre-registration |
-| PR ↔ wallet link is checked off-chain only | Verified badge, reviewers double-check | Signed attestations, GitHub App |
+| A PR is public before it is submitted on-chain → someone could copy its code into their own PR and submit first | Draft-PR flow shortens the window; reviewers score copies 0, judging by when each PR was opened and submitted on-chain, not by commit dates (§4.6) | Commit-hash pre-registration: the hunter records a hash of their commit and wallet on-chain before pushing the code |
+| The unique commit SHA protects the first submitter, not the commit's author: someone who submits a hunter's commit first (direct contract call, or copying the hunter's pending transaction) blocks it for the hunter | The intruder's submission fails the wallet check, shows *unverified* and is scored 0, so its stake is burned; the hunter pushes a new commit and submits that one | Commit-hash pre-registration (row above) |
+| PR ↔ wallet link is checked off-chain only | Verified badge; reviewers score submissions without the hunter's wallet 0 (§4.6) | Signed attestations, GitHub App |
 | Anyone can create a bounty on any public issue: nothing proves the bounty owner maintains the project | The issue link and repo are shown on every bounty; only reviewers score, so the owner can't steer the result | Maintainer proof: a comment on the issue by the repo's owner/member/collaborator containing the owner's wallet (checked by the frontend for every bounty shown, with a "maintainer-verified" badge), or an attestation checked on-chain |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
@@ -1007,4 +1017,6 @@ What the contract review will look for:
 - Removing a reviewer from the pool only affects future bounties.
 - Reviewer trust formula and badge thresholds (§4.9).
 - Frontend stack (§6.3.1), GitHub-based PR verification and draft-PR flow (§6.3.4).
+- Reviewer guidelines (§4.6): a PR without the hunter's wallet scores 0; copies are judged by
+  when each PR was opened and submitted on-chain, never by commit dates (2026-11-19).
 - Node 24, pnpm (switched from npm by the author on 2026-11-10), one package per folder.
