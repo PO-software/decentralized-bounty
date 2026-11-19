@@ -15,9 +15,10 @@ export default buildModule("BountyManagerModule", (m) => {
   const maxReviewersCount = m.getParameter("maxReviewersCount", 5);
   const minDelayForReviewersRegistration = m.getParameter("minDelayForReviewersRegistration", 4 * WEEK);
   const minDelayForOpenBounty = m.getParameter("minDelayForOpenBounty", 4 * WEEK);
-  const minReviewersFees = m.getParameter("minReviewersFees", 5n * LINT); // per reviewer
-  const reviewersStake = m.getParameter("reviewersStake", 20n * LINT);
-  const huntersStake = m.getParameter("huntersStake", 5n * LINT);
+  const minDelayForBountyReview = m.getParameter("minDelayForBountyReview", 4 * WEEK);
+  const minReviewersFees = m.getParameter("minReviewersFees", 100n * LINT); // per reviewer
+  const reviewersStake = m.getParameter("reviewersStake", 50n * LINT);
+  const huntersStake = m.getParameter("huntersStake", 50n * LINT);
 
   // The shop deploys LintToken in its constructor; read its address back so
   // the token appears in the deployment artifacts and the bounty manager escrows it.
@@ -29,6 +30,7 @@ export default buildModule("BountyManagerModule", (m) => {
     maxReviewersCount,
     minDelayForReviewersRegistration,
     minDelayForOpenBounty,
+    minDelayForBountyReview,
     minReviewersFees,
     reviewersStake,
     huntersStake,

@@ -2,10 +2,16 @@
 pragma solidity 0.8.34;
 
 struct Submission {
-
+    SubmissionState state;
     bytes20 commitSha;
-    uint8 reviewedScoresCount;
-    uint8 finalScore;
-    mapping (address => uint8) scores;
+    uint8 tier;
+    uint8 scoreCount;
+    uint8[5] tierScore;
+    mapping(address => bool) reviewersScored;
+}
 
+enum SubmissionState {
+    NotReviewed,
+    ReviewInProgress,
+    ReviewDone
 }

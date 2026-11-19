@@ -11,6 +11,8 @@ library Errors {
     error MalformedRewardLadder();
     error BountyNotFound();
     error InvalidReviewersCount();
+    error InvalidOpenDelay();
+    error InvalidBountyReviewDelay();
     error ReviewersFeesTooLow();
     error ReviewersRegistrationClosed();
     error ReviewerAlreadyJoined();
@@ -20,5 +22,10 @@ library Errors {
     error AlreadySubmitted();
     error CommitShaRequired();
     error SubmissionNotOpened();
+    error ReviewNotOpened();
+    error NotReviewerOfThisBounty();
+    error SubmissionNotFound();
+    error AlreadyReviewed();
+    error NotAValidScore();
 
 }

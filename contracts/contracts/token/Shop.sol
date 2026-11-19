@@ -6,7 +6,6 @@ import "./LintToken.sol";
 import "../lib/Errors.sol";
 
 contract Shop is Ownable2Step {
-    
     uint16 public constant RATE = 1000;
     LintToken public immutable token;
 
