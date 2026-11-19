@@ -6,7 +6,14 @@ import type { ReadChain } from "./useReadChain";
 import { useTx } from "./useTx";
 
 /** The bounty rules the admin can change, named like their BountyRules field. */
-export type RuleKey = "maxReviewers" | "registrationDelay" | "openDelay" | "minFee" | "reviewerStake" | "hunterStake";
+export type RuleKey =
+  | "maxReviewers"
+  | "registrationDelay"
+  | "openDelay"
+  | "reviewDelay"
+  | "minFee"
+  | "reviewerStake"
+  | "hunterStake";
 
 /** Admin writes: the reviewer whitelist and bounty rules (bounty manager), and the shop's ETH. */
 export function useAdminActions(
@@ -56,6 +63,8 @@ export function useAdminActions(
           return writeContractAsync({ ...call, functionName: "setMinDelayForReviewersRegistration", args: [Number(value)] });
         case "openDelay":
           return writeContractAsync({ ...call, functionName: "setMinDelayForOpenBounty", args: [Number(value)] });
+        case "reviewDelay":
+          return writeContractAsync({ ...call, functionName: "setMinDelayForBountyReview", args: [Number(value)] });
         case "minFee":
           return writeContractAsync({ ...call, functionName: "setMinReviewersFees", args: [value] });
         case "reviewerStake":

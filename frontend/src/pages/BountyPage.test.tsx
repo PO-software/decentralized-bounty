@@ -36,6 +36,7 @@ vi.mock("../components/Submissions", () => ({
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
+const USER4: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65";
 const DAY = 86400n;
 const WEEK = 7n * DAY;
 const at = (year: number, month: number, day: number) => BigInt(Date.UTC(year, month - 1, day, 12) / 1000);
@@ -43,13 +44,14 @@ const NOW = at(2026, 12, 1); // tests run in UTC
 const LINT = 10n ** 18n;
 const ISSUE = "https://github.com/acme/vault/issues/3";
 
+// Open: its 3 seats were filled before the registration end.
 const OPEN: BountyView = {
   id: 3n,
-  state: 0,
+  state: 1,
   owner: USER1,
   rewardLadder: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
   reviewerSeats: 3,
-  reviewersJoined: 1,
+  reviewersJoined: 3,
   reviewerFee: 5n * LINT,
   reviewerStake: 20n * LINT,
   hunterStake: 5n * LINT,
@@ -58,6 +60,7 @@ const OPEN: BountyView = {
   // Reviewers joined for 4 weeks after creation.
   registrationEnd: NOW - 1n * WEEK,
   deadline: NOW + 41n * DAY + 5n,
+  reviewEnd: NOW + 44n * DAY + 5n,
 };
 const ENDED: BountyView = {
   ...OPEN,
@@ -65,14 +68,18 @@ const ENDED: BountyView = {
   createdAt: at(2026, 9, 1),
   registrationEnd: at(2026, 9, 1) + 4n * WEEK,
   deadline: at(2026, 11, 19),
+  reviewEnd: at(2026, 11, 22),
 };
 // Reviewers still join: 3 weeks left, 1 of 3 seats taken (by USER2).
 const JOINING: BountyView = {
   ...OPEN,
   id: 4n,
+  state: 0,
+  reviewersJoined: 1,
   createdAt: NOW - 1n * WEEK,
   registrationEnd: NOW + 3n * WEEK,
   deadline: at(2027, 2, 1),
+  reviewEnd: at(2027, 2, 4),
 };
 
 const hardhat: ReadChain = {
@@ -151,7 +158,7 @@ describe("BountyPage", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("shows everything about the bounty", () => {
-    setup("3");
+    setup("3", {}, { seated: [USER2, USER3, USER4] });
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("#3 Reduce the gas cost of buy open");
     expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
@@ -167,15 +174,16 @@ describe("BountyPage", () => {
     const reviewerHeaders = within(reviewersTable).getAllByRole("columnheader").map((cell) => cell.textContent);
     expect(reviewerHeaders).toEqual(["joined", "fee per reviewer", "fees in total", "stake per reviewer"]);
     const reviewers = within(reviewersTable).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(reviewers).toEqual(["1 / 3", "5 LINT", "15 LINT", "20 LINT"]);
+    expect(reviewers).toEqual(["3 / 3", "5 LINT", "15 LINT", "20 LINT"]);
     expect(within(screen.getByRole("list", { name: "reviewers who joined" })).getByText(USER2)).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { level: 2, name: "Submissions" })).toBeInTheDocument();
     expect(screen.getByText("submissions of #3 (open)")).toBeInTheDocument();
 
-    // Registration is over: only the open phase is shown.
-    expect(screen.getByText("open since Nov 24, 12:00")).toBeInTheDocument();
+    // Every seat was filled: the open and review phases are shown.
+    expect(screen.getByText("open since every seat was filled")).toBeInTheDocument();
     expect(screen.getByText("deadline Jan 11, 12:00")).toBeInTheDocument();
+    expect(screen.getByText("review until Jan 14, 12:00")).toBeInTheDocument();
     expect(screen.getByText("41 days left to submit")).toBeInTheDocument();
     expect(screen.queryByText(/reviewers join/)).not.toBeInTheDocument();
   });
@@ -193,6 +201,7 @@ describe("BountyPage", () => {
 
     expect(screen.getByText("reviewers join until Dec 22, 12:00")).toBeInTheDocument();
     expect(screen.getByText("deadline Feb 1, 12:00")).toBeInTheDocument();
+    expect(screen.getByText("review until Feb 4, 12:00")).toBeInTheDocument();
     expect(screen.getByText("21 days left to join as a reviewer")).toBeInTheDocument();
     expect(screen.queryByText(/open since/)).not.toBeInTheDocument();
   });
@@ -278,9 +287,30 @@ describe("BountyPage", () => {
   it("says an ended bounty waits to be closed", () => {
     setup("1");
 
-    expect(screen.getByText("ended Nov 19, 12:00, waiting to be closed")).toBeInTheDocument();
-    expect(screen.getByText("open since Sep 29, 12:00")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ended");
+    expect(screen.getByText("review ended Nov 22, 12:00, waiting to be closed")).toBeInTheDocument();
+    expect(screen.getByText("deadline Nov 19, 12:00")).toBeInTheDocument();
     expect(screen.queryByText(/ left/)).not.toBeInTheDocument();
+  });
+
+  it("after the deadline, says the bounty is in review and how long reviewers still have", () => {
+    const review: BountyView = { ...OPEN, deadline: NOW - DAY, reviewEnd: NOW + 2n * DAY };
+    setup("3", { bounties: [review] });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("in review");
+    expect(screen.getByText("submissions closed · 2 days left for reviewers to score")).toBeInTheDocument();
+  });
+
+  it("says a bounty whose seats were never all taken never opened and waits to be cancelled", () => {
+    const unfilled: BountyView = { ...JOINING, registrationEnd: NOW - DAY };
+    setup("4", { bounties: [unfilled] });
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ended");
+    expect(screen.getByText("reviewers could join until Nov 30, 12:00")).toBeInTheDocument();
+    expect(
+      screen.getByText("Not every reviewer seat was taken: the bounty never opened and waits to be cancelled."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "join as reviewer" })).not.toBeInTheDocument();
   });
 
   it.each(["0", "abc", "1e3", "99"])("says bounty %j doesn't exist, with a way back to the list", (id) => {

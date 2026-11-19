@@ -11,7 +11,10 @@ import { useTx } from "./useTx";
 export type NewBounty = {
   issueUrl: string;
   tiers: Ladder;
-  delay: bigint;
+  /** Submission period in seconds, counted from the registration end. */
+  openDelay: bigint;
+  /** Review period in seconds, counted from the submission deadline. */
+  reviewDelay: bigint;
   reviewers: number;
   /** Per reviewer, in LINT base units. */
   fee: bigint;
@@ -40,7 +43,7 @@ export function useCreateBounty(read: ReadChain) {
           address: deployment.bountyManager,
           abi: bountyManagerCallAbi,
           functionName: "createBounty",
-          args: [bounty.issueUrl, bounty.tiers, bounty.delay, bounty.reviewers, bounty.fee],
+          args: [bounty.reviewers, bounty.issueUrl, bounty.openDelay, bounty.reviewDelay, bounty.fee, bounty.tiers],
           chainId,
         }),
       (receipt) => {

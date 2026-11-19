@@ -42,11 +42,6 @@
   border-color: var(--accent);
 }
 
-.date {
-  width: auto;
-  color-scheme: dark;
-}
-
 .tiers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -83,12 +78,10 @@
   }
 }
 
-/* Form on the left, what it locks and the button on the right; stacked on narrow screens. */
+/* One column: the form uses the full width, then a bar with what it locks and the create button. */
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  gap: 40px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
 }
 
 .fields {
@@ -96,26 +89,30 @@
 }
 
 .summary {
-  position: sticky;
-  top: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 14px;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, auto);
+  gap: 10px 32px;
+  align-items: center;
+  margin-top: 24px;
+  padding: 18px 20px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
+/* The approval hint and the transaction statuses span the whole bar. */
+.full {
+  grid-column: 1 / -1;
+}
 
+/* No transaction yet: no empty row (and its gap) at the bottom of the bar. */
+.full:empty {
+  display: none;
+}
+
+@media (max-width: 560px) {
   .summary {
-    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

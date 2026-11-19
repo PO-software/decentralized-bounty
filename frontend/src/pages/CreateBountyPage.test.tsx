@@ -13,6 +13,7 @@ import { useIssue } from "../hooks/useIssue";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import type { TxState } from "../hooks/useTx";
+import type { BountyRules } from "../hooks/useBountyRules";
 import type { BountyView } from "../lib/bounties";
 import type { IssueCheck } from "../lib/github";
 import { parseIssueUrl } from "../lib/issueUrl";
@@ -34,9 +35,11 @@ const NOW = BigInt(Date.UTC(2026, 11, 1, 12) / 1000); // Dec 1, 2026 12:00 UTC (
 const LINT = 10n ** 18n;
 const TYPED_URL = "https://www.github.com/acme/vault/issues/12/";
 const ISSUE = "https://github.com/acme/vault/issues/12";
-// Feb 1, 2027 12:00 is 62 days after now; the earliest allowed is Jan 26, 2027 12:10.
-const DEADLINE = "2027-02-01T12:00";
-const DELAY = 62n * 86400n;
+const DAY = 86400n;
+// The admin's rules: reviewers join for 4 weeks (until Tue Dec 29, 2026), then at least 4 weeks of
+// submissions (deadline Tue Jan 26, 2027) and 3 days of review (until Fri Jan 29, 2027).
+const MIN_SUBMISSION = 4n * WEEK;
+const MIN_REVIEW = 3n * DAY;
 
 const connected: ReadChain = {
   chainId: 31337,
@@ -77,12 +80,13 @@ type Overrides = {
   approval?: TxState<{ amount: bigint }>;
   tx?: TxState<{ id: bigint }>;
   bounties?: Partial<BountiesResult>;
+  rules?: Partial<BountyRules>;
 };
 
 /** An existing bounty on the issue the tests type (stored in another form of its URL), open at NOW. */
 const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   id: 3n,
-  state: 0,
+  state: 1,
   owner: USER1,
   rewardLadder: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
   reviewerSeats: 3,
@@ -94,6 +98,7 @@ const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   createdAt: NOW - 5n * WEEK,
   registrationEnd: NOW - 1n * WEEK,
   deadline: NOW + 4n * WEEK,
+  reviewEnd: NOW + 5n * WEEK,
   ...p,
 });
 
@@ -101,11 +106,13 @@ function setup(overrides: Overrides = {}) {
   vi.mocked(useReadChain).mockReturnValue({ ...connected, ...overrides.read });
   vi.mocked(useBountyRules).mockReturnValue({
     registrationDelay: 4n * WEEK,
-    openDelay: 4n * WEEK,
+    openDelay: MIN_SUBMISSION,
+    reviewDelay: MIN_REVIEW,
     minReviewers: 3,
     maxReviewers: overrides.maxReviewers ?? 5,
     minFee: 5n * LINT,
     refetch: () => {},
+    ...overrides.rules,
   });
   clock.now = NOW;
   vi.mocked(useChainNow).mockImplementation(() => useSyncExternalStore(subscribe, () => clock.now));
@@ -143,25 +150,33 @@ function setup(overrides: Overrides = {}) {
 
 const urlField = () => screen.getByRole("textbox", { name: "GitHub issue URL" });
 const tierField = (n: number) => screen.getByRole("textbox", { name: n === 4 ? "tier 4 · max" : `tier ${n}` });
-const deadlineField = () => screen.getByLabelText("deadline");
+const deadlinePicker = () => screen.getByLabelText("deadline");
+const reviewPicker = () => screen.getByLabelText("review ends");
+const submissionButton = (name: string) =>
+  within(screen.getByRole("group", { name: "submission length" })).getByRole("button", { name });
+const reviewButton = (name: string) =>
+  within(screen.getByRole("group", { name: "review length" })).getByRole("button", { name });
+const pressed = (group: string) =>
+  within(screen.getByRole("group", { name: group }))
+    .queryAllByRole("button", { pressed: true })
+    .map((button) => button.textContent);
 const reviewersField = () => screen.getByRole("combobox", { name: "reviewers · odd, so the median is a real score" });
 const feeField = () => screen.getByRole("textbox", { name: "fee per reviewer (LINT)" });
 const createButton = () => screen.getByRole("button", { name: "create bounty" });
 
 async function fillIn(
   user: ReturnType<typeof userEvent.setup>,
-  { tiers = ["100", "200", "300", "400"], fee = "5", deadline = DEADLINE } = {},
+  { tiers = ["100", "200", "300", "400"], fee = "5" } = {},
 ) {
   await user.type(urlField(), TYPED_URL);
   for (const [i, value] of tiers.entries()) await user.type(tierField(i + 1), value);
   if (fee !== "") await user.type(feeField(), fee);
-  fireEvent.change(deadlineField(), { target: { value: deadline } });
 }
 
 describe("CreateBountyPage", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("creates the bounty with the issue, the four tiers, the delay to the chosen deadline, the reviewers and their fee", async () => {
+  it("creates the bounty with the issue, the four tiers, the minimum submission and review lengths, the reviewers and their fee", async () => {
     const { user } = setup();
     await fillIn(user);
 
@@ -171,7 +186,8 @@ describe("CreateBountyPage", () => {
       {
         issueUrl: ISSUE,
         tiers: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
-        delay: DELAY,
+        openDelay: MIN_SUBMISSION,
+        reviewDelay: MIN_REVIEW,
         reviewers: 3,
         fee: 5n * LINT,
       },
@@ -361,32 +377,143 @@ describe("CreateBountyPage", () => {
     expect(tierField(2)).toHaveAttribute("aria-invalid", "false");
   });
 
-  it("refuses a deadline before the minimum, and offers the minimum in the picker", async () => {
-    const { user } = setup();
-    await fillIn(user, { deadline: "2027-01-20T12:00" });
+  describe("schedule", () => {
+    it("shows the default schedule before anything is typed: the admin's minimums, dates with their year", () => {
+      setup();
 
-    expect(screen.getByText("The deadline must be after Jan 26, 12:10 (at least 8 weeks from now).")).toBeInTheDocument();
-    expect(deadlineField()).toHaveAttribute("min", "2027-01-26T12:10");
-    expect(createButton()).toBeDisabled();
-  });
+      expect(screen.getByText("until Tue, Dec 29, 2026 · earlier if every seat fills")).toBeInTheDocument();
+      expect(pressed("submission length")).toEqual(["4 weeks · min"]);
+      expect(pressed("review length")).toEqual(["3 days · min"]);
+      expect(deadlinePicker()).toHaveValue("2027-01-26");
+      expect(reviewPicker()).toHaveValue("2027-01-29");
+      expect(screen.getByText(/Hunters submit until/)).toHaveTextContent(
+        "Hunters submit until Tue, Jan 26, 2027 · reviewers score until Fri, Jan 29, 2027",
+      );
+      expect(screen.getByText("Jan 26, 2027")).toBeInTheDocument(); // under the bar
+    });
 
-  it("blocks the create button once the chosen deadline falls below the minimum", async () => {
-    const { user } = setup();
-    await fillIn(user, { deadline: "2027-01-26T12:30" });
-    expect(createButton()).toBeEnabled();
+    it("offers the usual lengths above the minimum", () => {
+      setup();
 
-    act(() => clock.set(NOW + 3600n));
+      const lengths = (group: string) =>
+        within(screen.getByRole("group", { name: group }))
+          .getAllByRole("button")
+          .map((button) => button.textContent);
+      expect(lengths("submission length")).toEqual(["4 weeks · min", "6 weeks", "8 weeks", "12 weeks"]);
+      expect(lengths("review length")).toEqual(["3 days · min", "1 week", "2 weeks", "4 weeks"]);
+    });
 
-    expect(createButton()).toBeDisabled();
-    expect(screen.getByText("The deadline must be after Jan 26, 13:10 (at least 8 weeks from now).")).toBeInTheDocument();
-  });
+    it("sets the submission length with a button: the deadline moves, the review keeps its length", async () => {
+      const { user } = setup();
+      await fillIn(user);
 
-  it("shows the timeline preview for a valid deadline", async () => {
-    const { user } = setup();
-    await fillIn(user);
+      await user.click(submissionButton("8 weeks"));
 
-    expect(screen.getByText("reviewers join until Dec 29, 12:00")).toBeInTheDocument();
-    expect(screen.getByText("deadline Feb 1, 12:00")).toBeInTheDocument();
+      expect(pressed("submission length")).toEqual(["8 weeks"]);
+      expect(deadlinePicker()).toHaveValue("2027-02-23");
+      expect(reviewPicker()).toHaveValue("2027-02-26");
+      await user.click(createButton());
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ openDelay: 8n * WEEK, reviewDelay: MIN_REVIEW }),
+        expect.any(Function),
+      );
+    });
+
+    it("sets the submission length from a picked deadline, lighting the matching button", async () => {
+      const { user } = setup();
+      await fillIn(user);
+
+      fireEvent.change(deadlinePicker(), { target: { value: "2027-02-09" } });
+
+      expect(pressed("submission length")).toEqual(["6 weeks"]);
+      expect(deadlinePicker()).toHaveAccessibleDescription("6 weeks after the reviewers join · at least 4 weeks");
+      await user.click(createButton());
+      expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ openDelay: 6n * WEEK }), expect.any(Function));
+    });
+
+    it("accepts a deadline no button matches", async () => {
+      const { user } = setup();
+      await fillIn(user);
+
+      fireEvent.change(deadlinePicker(), { target: { value: "2027-02-01" } });
+
+      expect(pressed("submission length")).toEqual([]);
+      expect(deadlinePicker()).toHaveAccessibleDescription("34 days after the reviewers join · at least 4 weeks");
+      expect(createButton()).toBeEnabled();
+    });
+
+    it("refuses a deadline before the minimum, and offers the earliest date in the picker", async () => {
+      const { user } = setup();
+      await fillIn(user);
+      expect(deadlinePicker()).toHaveAttribute("min", "2027-01-26");
+
+      fireEvent.change(deadlinePicker(), { target: { value: "2027-01-20" } });
+
+      expect(deadlinePicker()).toHaveAccessibleDescription(
+        "The deadline must be on or after Tue, Jan 26, 2027 (at least 4 weeks of submissions).",
+      );
+      expect(deadlinePicker()).toHaveAttribute("aria-invalid", "true");
+      expect(createButton()).toBeDisabled();
+    });
+
+    it("sets the review length with a button or a picked end date", async () => {
+      const { user } = setup();
+      await fillIn(user);
+
+      await user.click(reviewButton("1 week"));
+      expect(reviewPicker()).toHaveValue("2027-02-02");
+
+      fireEvent.change(reviewPicker(), { target: { value: "2027-02-05" } });
+      expect(pressed("review length")).toEqual([]);
+      expect(reviewPicker()).toHaveAccessibleDescription("10 days after the deadline · at least 3 days");
+      await user.click(createButton());
+      expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ reviewDelay: 10n * DAY }), expect.any(Function));
+    });
+
+    it("refuses a review that ends before the minimum", async () => {
+      const { user } = setup();
+      await fillIn(user);
+
+      fireEvent.change(reviewPicker(), { target: { value: "2027-01-27" } });
+
+      expect(reviewPicker()).toHaveAccessibleDescription(
+        "The review must end on or after Fri, Jan 29, 2027 (at least 3 days).",
+      );
+      expect(createButton()).toBeDisabled();
+    });
+
+    it("keeps a valid schedule valid as time passes: it holds lengths, not dates", async () => {
+      const { user } = setup();
+      await fillIn(user);
+
+      act(() => clock.set(NOW + 2n * DAY));
+
+      expect(deadlinePicker()).toHaveValue("2027-01-28");
+      expect(createButton()).toBeEnabled();
+    });
+
+    it("starts with the admin's minimum, and only offers the usual lengths above it", () => {
+      setup({ rules: { openDelay: 10n * WEEK } });
+
+      expect(
+        within(screen.getByRole("group", { name: "submission length" }))
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["10 weeks · min", "12 weeks"]);
+    });
+
+    it("shows a demo deployment's short minimum", () => {
+      setup({ rules: { reviewDelay: 300n } });
+
+      expect(reviewButton("5 minutes · min")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("waits for the bounty rules", () => {
+      setup({ rules: { registrationDelay: undefined, openDelay: undefined, reviewDelay: undefined } });
+
+      expect(screen.getByText("loading the bounty rules…")).toBeInTheDocument();
+      expect(createButton()).toBeDisabled();
+    });
   });
 
   it("shows the LINT balance next to the rewards", () => {
@@ -442,8 +569,8 @@ describe("CreateBountyPage", () => {
     });
 
     it("also blocks while that bounty waits for reviewers, or has ended but isn't closed yet", async () => {
-      const joining = existingBounty({ id: 4n, registrationEnd: NOW + WEEK });
-      const ended = existingBounty({ id: 5n, deadline: NOW - 1n });
+      const joining = existingBounty({ id: 4n, state: 0, registrationEnd: NOW + WEEK });
+      const ended = existingBounty({ id: 5n, deadline: NOW - WEEK, reviewEnd: NOW - 1n });
       const { user } = setup({ bounties: { bounties: [joining, ended] } });
       await fillIn(user);
 
@@ -452,8 +579,8 @@ describe("CreateBountyPage", () => {
     });
 
     it("allows a new bounty once the earlier ones are closed or cancelled", async () => {
-      const closed = existingBounty({ state: 2 });
-      const cancelled = existingBounty({ id: 4n, state: 3 });
+      const closed = existingBounty({ state: 3 });
+      const cancelled = existingBounty({ id: 4n, state: 4 });
       const { user } = setup({ bounties: { bounties: [cancelled, closed] } });
       await fillIn(user);
 

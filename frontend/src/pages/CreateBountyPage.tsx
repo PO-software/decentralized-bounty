@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { BountyTimeline } from "../components/BountyTimeline";
+import { BountySchedule } from "../components/BountySchedule";
 import { TxStatus } from "../components/TxStatus";
 import { useBounties } from "../hooks/useBounties";
 import { useBountyRules } from "../hooks/useBountyRules";
@@ -10,8 +10,7 @@ import { useCreateBounty } from "../hooks/useCreateBounty";
 import { useIssue } from "../hooks/useIssue";
 import { useReadChain } from "../hooks/useReadChain";
 import { useTokenBalance } from "../hooks/useTokenBalance";
-import { minDeadline, parseDeadlineInput, toDateTimeLocal } from "../lib/deadline";
-import { formatDateTime, formatToken, timeLeft } from "../lib/format";
+import { formatToken } from "../lib/format";
 import { parseAmountInput } from "../lib/amount";
 import { activeBountyFor } from "../lib/bounties";
 import { PHASE_LABELS } from "../lib/bountyPhase";
@@ -19,27 +18,21 @@ import { lockedAmount, reviewerCounts, validateFee } from "../lib/bountyRules";
 import { validateLadder } from "../lib/ladder";
 import styles from "./CreateBountyPage.module.css";
 
-const WEEK = 7n * 86400n;
 const TIER_LABELS = ["tier 1", "tier 2", "tier 3", "tier 4 · max"] as const;
-
-/** "8 weeks", or "2 hours" for a demo deployment with short periods. */
-const span = (seconds: bigint) =>
-  seconds % WEEK === 0n ? `${seconds / WEEK} week${seconds === WEEK ? "" : "s"}` : timeLeft(seconds);
-
-/** The picker works in whole minutes: round up so its earliest value is never below the minimum. */
-const roundUpToMinute = (seconds: bigint) => ((seconds + 59n) / 60n) * 60n;
 
 type Hint = { text: string; tone: "ok" | "error" | "warn" | "muted" };
 
 /**
  * `/bounties/new` (wallet-only): a GitHub-checked issue, 4 reward tiers, the reviewers
- * (how many, and the fee each earns) and a deadline date. Creating it locks the max
- * reward plus the fees in the bounty manager: approve, then create.
+ * (how many, and the fee each earns) and the schedule (how long submissions and the review
+ * last, the admin's minimums by default). Creating it locks the max reward plus the fees in
+ * the bounty manager: approve, then create.
  */
 export function CreateBountyPage() {
   const read = useReadChain();
   const navigate = useNavigate();
-  const { registrationDelay, openDelay, minReviewers, maxReviewers, minFee } = useBountyRules(read);
+  const { registrationDelay, openDelay: minSubmission, reviewDelay: minReview, minReviewers, maxReviewers, minFee } =
+    useBountyRules(read);
   const now = useChainNow(read);
   const balance = useTokenBalance(read, read.account);
   const existing = useBounties(read);
@@ -47,7 +40,9 @@ export function CreateBountyPage() {
 
   const [url, setUrl] = useState("");
   const [tiers, setTiers] = useState<[string, string, string, string]>(["", "", "", ""]);
-  const [deadlineInput, setDeadlineInput] = useState("");
+  // The two lengths createBounty takes, in seconds: the admin's minimums until the owner picks others.
+  const [chosenSubmission, setChosenSubmission] = useState<bigint>();
+  const [chosenReview, setChosenReview] = useState<bigint>();
   const [chosenReviewers, setChosenReviewers] = useState<number>();
   const [feeInput, setFeeInput] = useState("");
   const edited = () => {
@@ -97,16 +92,18 @@ export function CreateBountyPage() {
     ladder.ok && reviewersOk && fee?.ok ? lockedAmount(ladder.tiers[3], reviewers, fee.units) : undefined;
   const shortOfLint = locked !== undefined && balance !== undefined && balance < locked;
 
-  // Deadline: at least both minimum periods (+ margin) from now.
-  const minimum =
-    registrationDelay !== undefined && openDelay !== undefined ? registrationDelay + openDelay : undefined;
-  const earliest =
-    registrationDelay !== undefined && openDelay !== undefined
-      ? roundUpToMinute(minDeadline(now, registrationDelay, openDelay))
-      : undefined;
-  const deadline = parseDeadlineInput(deadlineInput);
-  const tooEarly = deadline !== undefined && earliest !== undefined && deadline < earliest;
-  const deadlineOk = deadline !== undefined && earliest !== undefined && !tooEarly;
+  // Schedule: lengths, so the contract's checks (at least each minimum) don't depend on when the
+  // transaction is mined.
+  const submissionLength = chosenSubmission ?? minSubmission;
+  const reviewLength = chosenReview ?? minReview;
+  const scheduleOk =
+    registrationDelay !== undefined &&
+    minSubmission !== undefined &&
+    minReview !== undefined &&
+    submissionLength !== undefined &&
+    reviewLength !== undefined &&
+    submissionLength >= minSubmission &&
+    reviewLength >= minReview;
 
   const pending = (status: string) => status === "wallet" || status === "mining";
   const busy = pending(state.status) || pending(approval.status);
@@ -117,7 +114,7 @@ export function CreateBountyPage() {
     ladder.ok &&
     locked !== undefined &&
     !shortOfLint &&
-    deadlineOk &&
+    scheduleOk &&
     !busy &&
     !read.isWrongNetwork;
 
@@ -136,14 +133,26 @@ export function CreateBountyPage() {
         className={styles.layout}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!canCreate || !issue.ref || !ladder.ok || !fee?.ok || deadline === undefined || minimum === undefined) {
+          if (
+            !canCreate ||
+            !issue.ref ||
+            !ladder.ok ||
+            !fee?.ok ||
+            submissionLength === undefined ||
+            reviewLength === undefined
+          ) {
             return;
           }
-          // "now" may have moved since the button was enabled: never send a delay the contract refuses.
-          const delay = deadline - now;
-          if (delay < minimum) return;
-          void create({ issueUrl: issue.ref.url, tiers: ladder.tiers, delay, reviewers, fee: fee.units }, (id) =>
-            navigate(`/bounties/${id}`),
+          void create(
+            {
+              issueUrl: issue.ref.url,
+              tiers: ladder.tiers,
+              openDelay: submissionLength,
+              reviewDelay: reviewLength,
+              reviewers,
+              fee: fee.units,
+            },
+            (id) => navigate(`/bounties/${id}`),
           );
         }}
       >
@@ -282,35 +291,39 @@ export function CreateBountyPage() {
             </div>
           </div>
 
-          <label className={styles.label} htmlFor="deadline">
-            deadline
-          </label>
-          <input
-            id="deadline"
-            type="datetime-local"
-            className={`${styles.field} ${styles.date}`}
-            value={deadlineInput}
-            min={earliest === undefined ? undefined : toDateTimeLocal(earliest)}
-            onChange={(event) => {
-              setDeadlineInput(event.target.value);
-              edited();
-            }}
-            disabled={busy}
-            aria-describedby="deadline-hint"
-          />
-          <p id="deadline-hint" className={`${styles.hint} ${tooEarly ? styles.error : ""}`}>
-            {tooEarly &&
-              earliest !== undefined &&
-              minimum !== undefined &&
-              `The deadline must be after ${formatDateTime(earliest)} (at least ${span(minimum)} from now).`}
-          </p>
+          <p className={styles.label}>schedule</p>
+          {registrationDelay !== undefined &&
+          minSubmission !== undefined &&
+          minReview !== undefined &&
+          submissionLength !== undefined &&
+          reviewLength !== undefined ? (
+            <BountySchedule
+              now={now}
+              registrationLength={registrationDelay}
+              minSubmission={minSubmission}
+              minReview={minReview}
+              submissionLength={submissionLength}
+              reviewLength={reviewLength}
+              onSubmissionLength={(length) => {
+                setChosenSubmission(length);
+                edited();
+              }}
+              onReviewLength={(length) => {
+                setChosenReview(length);
+                edited();
+              }}
+              disabled={busy}
+            />
+          ) : (
+            <p className={styles.muted}>loading the bounty rules…</p>
+          )}
         </div>
 
-        {/* What the bounty locks and when it runs, next to the button that creates it. */}
+        {/* Under the form: what the bounty locks, next to the button that creates it. */}
         <div className={styles.summary}>
           {locked === undefined && (
             <p className={styles.muted}>
-              Fill in the issue, the rewards, the reviewer fee and a deadline to see what the bounty locks.
+              Fill in the issue, the rewards and the reviewer fee to see what the bounty locks.
             </p>
           )}
           {locked !== undefined && ladder.ok && fee?.ok && (
@@ -328,17 +341,6 @@ export function CreateBountyPage() {
             </div>
           )}
 
-          {deadlineOk && deadline !== undefined && registrationDelay !== undefined && (
-            <BountyTimeline
-              createdAt={now}
-              registrationEnd={now + registrationDelay}
-              deadline={deadline}
-              now={now}
-              phase="reviewers-join"
-              showCurrent={false}
-            />
-          )}
-
           {read.isWrongNetwork ? (
             <button type="button" className={styles.button} onClick={read.switchToDefault}>
               switch to {read.defaultChainName}
@@ -349,12 +351,12 @@ export function CreateBountyPage() {
             </button>
           )}
           {locked !== undefined && (
-            <p className={styles.hint}>
+            <p className={`${styles.hint} ${styles.full}`}>
               Your wallet asks you to approve the {formatToken(locked)} LINT first (unless you already did), then to create
               the bounty.
             </p>
           )}
-          <div>
+          <div className={styles.full}>
             <TxStatus
               state={approval}
               chainId={read.chainId}

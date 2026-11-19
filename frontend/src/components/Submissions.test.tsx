@@ -47,6 +47,7 @@ const BOUNTY: BountyView = {
   createdAt: 1_790_000_000n,
   registrationEnd: 1_792_000_000n,
   deadline: 1_800_000_000n,
+  reviewEnd: 1_800_300_000n,
 };
 
 const SUBMITTED: SubmissionView = { hunter: USER4, prUrl: "https://github.com/acme/vault/pull/57", commitSha: SHA_A };
@@ -280,7 +281,8 @@ describe("Submissions", () => {
       ["the wallet created the bounty", { read: { account: USER1 } }],
       ["the wallet reviews the bounty", { read: { account: USER2 } }],
       ["the wallet already submitted", { read: { account: USER4 } }],
-      ["the deadline has passed", { phase: "ended" as const }],
+      ["the deadline has passed", { phase: "review" as const }],
+      ["the review is over", { phase: "ended" as const }],
     ])("isn't offered when %s", (_, p) => {
       setup(p);
 

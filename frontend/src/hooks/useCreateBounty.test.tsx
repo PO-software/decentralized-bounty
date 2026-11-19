@@ -33,8 +33,16 @@ const CREATE_HASH: Hash = `0x${"12".repeat(32)}`;
 const URL = "https://github.com/a/b/issues/7";
 const LINT = 10n ** 18n;
 const TIERS: Ladder = [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT];
-const DELAY = 8n * 7n * 86400n + 3600n;
-const BOUNTY: NewBounty = { issueUrl: URL, tiers: TIERS, delay: DELAY, reviewers: 3, fee: 5n * LINT };
+const OPEN_DELAY = 4n * 7n * 86400n + 3600n;
+const REVIEW_DELAY = 3n * 86400n;
+const BOUNTY: NewBounty = {
+  issueUrl: URL,
+  tiers: TIERS,
+  openDelay: OPEN_DELAY,
+  reviewDelay: REVIEW_DELAY,
+  reviewers: 3,
+  fee: 5n * LINT,
+};
 // 400 max reward + 3 × 5 fee
 const LOCKED = 415n * LINT;
 
@@ -104,7 +112,7 @@ describe("useCreateBounty", () => {
       address: BOUNTY_MANAGER,
       abi: expect.arrayContaining([...bountyManagerAbi]),
       functionName: "createBounty",
-      args: [URL, TIERS, DELAY, 3, 5n * LINT],
+      args: [3, URL, OPEN_DELAY, REVIEW_DELAY, 5n * LINT, TIERS],
       chainId: 31337,
     });
     expect(result.current.approval).toEqual({ status: "success", hash: APPROVE_HASH, result: { amount: LOCKED } });

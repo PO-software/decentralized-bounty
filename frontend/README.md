@@ -75,7 +75,7 @@ second one when an earlier approval still covers it).
 ### Joining a bounty locally
 
 A wallet can take a reviewer seat once the admin (account #1) has added it on the admin page,
-while the bounty is in *reviewers join*. Joining locks the bounty's reviewer stake (20 LINT by
+while the bounty is in *reviewers join*. Joining locks the bounty's reviewer stake (50 LINT by
 default), so buy LINT in the shop first. The wallet asks for two confirmations, like creating a
 bounty: approve the stake, then join. The bounty's owner can't take a seat. When the last seat
 is taken, the bounty opens right away.
@@ -86,7 +86,7 @@ Once every reviewer seat is taken, the bounty is open and a hunter (not its owne
 its reviewers) can submit a pull request on the bounty's repository. The app checks it on
 GitHub: it must reference the issue and hold the hunter's wallet address in its description.
 A local bounty on a made-up issue can't pass that check; use a real repository where you can
-open a pull request. Submitting locks the bounty's hunter stake (5 LINT by default): approve,
+open a pull request. Submitting locks the bounty's hunter stake (50 LINT by default): approve,
 then submit.
 
 ### Seeing the bounty phases locally

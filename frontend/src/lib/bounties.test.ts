@@ -89,7 +89,8 @@ describe("joinBounties", () => {
     reviewersStake: 20n * 10n ** 18n,
     huntersStake: 5n * 10n ** 18n,
     reviewersRegistrationDeadline: 1_796_000_000,
-    deadline: 1_800_000_000,
+    openBountyDeadline: 1_800_000_000,
+    reviewDeadline: 1_800_300_000,
   };
   const second: OnchainBounty = {
     state: 3,
@@ -101,14 +102,15 @@ describe("joinBounties", () => {
     reviewersStake: 30n * 10n ** 18n,
     huntersStake: 6n * 10n ** 18n,
     reviewersRegistrationDeadline: 1_796_500_000,
-    deadline: 1_800_500_000,
+    openBountyDeadline: 1_800_500_000,
+    reviewDeadline: 1_800_800_000,
   };
   const creationOf = (id: bigint, owner: Address, issueUrl: string): [bigint, BountyCreation] => [
     id,
     { id, owner, issueUrl, createdAt: 1_794_000_000n + id },
   ];
 
-  it("gives each on-chain bounty (id = position + 1) its seats taken, issue URL and creation time, newest first", () => {
+  it("gives each on-chain bounty (id = position + 1) its seats taken, dates, issue URL and creation time, newest first", () => {
     const creations = new Map([creationOf(1n, USER1, ISSUE_1), creationOf(2n, USER2, ISSUE_2)]);
 
     expect(joinBounties([first, second], creations)).toEqual([
@@ -126,6 +128,7 @@ describe("joinBounties", () => {
         createdAt: 1_794_000_002n,
         registrationEnd: 1_796_500_000n,
         deadline: 1_800_500_000n,
+        reviewEnd: 1_800_800_000n,
       },
       {
         id: 1n,
@@ -141,6 +144,7 @@ describe("joinBounties", () => {
         createdAt: 1_794_000_001n,
         registrationEnd: 1_796_000_000n,
         deadline: 1_800_000_000n,
+        reviewEnd: 1_800_300_000n,
       },
     ]);
   });
@@ -154,7 +158,7 @@ describe("joinBounties", () => {
 
 describe("activeBountyFor", () => {
   const NOW = 1_800_000_000n;
-  // Reviewers join until NOW + 100, deadline NOW + 1000: in reviewer registration at NOW.
+  // Reviewers join until NOW + 100, deadline NOW + 1000, review until NOW + 2000: in reviewer registration at NOW.
   const bounty = (id: bigint, issueUrl: string, p: Partial<BountyView> = {}): BountyView => ({
     id,
     state: 0,
@@ -169,6 +173,7 @@ describe("activeBountyFor", () => {
     createdAt: NOW - 10n,
     registrationEnd: NOW + 100n,
     deadline: NOW + 1000n,
+    reviewEnd: NOW + 2000n,
     ...p,
   });
   const issue = parseIssueUrl("https://github.com/Acme/Vault/issues/7")!;
@@ -180,17 +185,21 @@ describe("activeBountyFor", () => {
     expect(found?.phase).toBe("reviewers-join");
   });
 
-  it("counts open and ended bounties as still covering the issue", () => {
-    const open = bounty(3n, issue.url, { registrationEnd: NOW - 1n });
-    const ended = bounty(4n, issue.url, { registrationEnd: NOW - 100n, deadline: NOW - 1n });
+  it("counts open, in review and ended bounties as still covering the issue", () => {
+    const open = bounty(3n, issue.url, { state: 1, registrationEnd: NOW - 1n });
+    const review = bounty(4n, issue.url, { state: 1, registrationEnd: NOW - 100n, deadline: NOW - 1n });
+    const ended = bounty(5n, issue.url, { state: 1, registrationEnd: NOW - 100n, deadline: NOW - 50n, reviewEnd: NOW - 1n });
+    const neverFilled = bounty(6n, issue.url, { registrationEnd: NOW - 1n });
 
     expect(activeBountyFor(issue, [open], NOW)?.phase).toBe("open");
+    expect(activeBountyFor(issue, [review], NOW)?.phase).toBe("review");
     expect(activeBountyFor(issue, [ended], NOW)?.phase).toBe("ended");
+    expect(activeBountyFor(issue, [neverFilled], NOW)?.phase).toBe("ended");
   });
 
   it("ignores closed and cancelled bounties: the issue is free again", () => {
-    const closed = bounty(3n, issue.url, { state: 2 });
-    const cancelled = bounty(4n, issue.url, { state: 3 });
+    const closed = bounty(3n, issue.url, { state: 3 });
+    const cancelled = bounty(4n, issue.url, { state: 4 });
 
     expect(activeBountyFor(issue, [closed, cancelled], NOW)).toBeUndefined();
   });

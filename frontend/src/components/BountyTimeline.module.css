@@ -16,11 +16,22 @@
 .open {
   flex: 1;
   background: var(--success-border);
+}
+
+/* The open phase first (registration is over): round its left end. */
+.first {
+  border-radius: 4px 0 0 4px;
+}
+
+.review {
+  flex: none;
+  background: var(--info-border);
   border-radius: 0 4px 4px 0;
 }
 
-/* The open phase alone (registration is over): round both ends. */
-.only {
+/* The only segment (a bounty that never opened): round both ends. */
+.whole {
+  flex: 1;
   border-radius: 4px;
 }
 

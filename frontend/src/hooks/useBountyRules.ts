@@ -6,8 +6,10 @@ import type { ReadChain } from "./useReadChain";
 export type BountyRules = {
   /** minDelayForReviewersRegistration, in seconds. */
   registrationDelay?: bigint;
-  /** minDelayForOpenBounty, in seconds. */
+  /** minDelayForOpenBounty, in seconds: the shortest submission period, counted from the registration end. */
   openDelay?: bigint;
+  /** minDelayForBountyReview, in seconds: the shortest review period, counted from the submission deadline. */
+  reviewDelay?: bigint;
   /** MIN_REVIEWERS_COUNT (fixed in the contract). */
   minReviewers?: number;
   /** maxReviewersCount. */
@@ -34,6 +36,7 @@ export function useBountyRules(read: ReadChain): BountyRules {
     contracts: [
       { address, abi: bountyManagerAbi, functionName: "minDelayForReviewersRegistration", chainId },
       { address, abi: bountyManagerAbi, functionName: "minDelayForOpenBounty", chainId },
+      { address, abi: bountyManagerAbi, functionName: "minDelayForBountyReview", chainId },
       { address, abi: bountyManagerAbi, functionName: "MIN_REVIEWERS_COUNT", chainId },
       { address, abi: bountyManagerAbi, functionName: "maxReviewersCount", chainId },
       { address, abi: bountyManagerAbi, functionName: "minReviewersFees", chainId },
@@ -45,10 +48,12 @@ export function useBountyRules(read: ReadChain): BountyRules {
   const refetch = () => void query.refetch();
 
   if (!query.data) return { refetch };
-  const [registrationDelay, openDelay, minReviewers, maxReviewers, minFee, reviewerStake, hunterStake] = query.data;
+  const [registrationDelay, openDelay, reviewDelay, minReviewers, maxReviewers, minFee, reviewerStake, hunterStake] =
+    query.data;
   return {
     registrationDelay: BigInt(registrationDelay),
     openDelay: BigInt(openDelay),
+    reviewDelay: BigInt(reviewDelay),
     minReviewers,
     maxReviewers,
     minFee,

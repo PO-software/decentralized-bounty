@@ -21,6 +21,9 @@
   --error-bg: #2a1416;
   --error-border: #7a2e33;
   --error-text: #ffb4b4;
+  --info-bg: #101b2a;
+  --info-border: #2b4a6f;
+  --info-text: #a9cdf5;
 
   --font: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 8px;

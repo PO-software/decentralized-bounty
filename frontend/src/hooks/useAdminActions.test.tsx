@@ -109,6 +109,7 @@ describe("useAdminActions", () => {
     ["maxReviewers", 7n, "setMaxReviewersCount", 7],
     ["registrationDelay", 86400n, "setMinDelayForReviewersRegistration", 86400],
     ["openDelay", 43200n, "setMinDelayForOpenBounty", 43200],
+    ["reviewDelay", 259200n, "setMinDelayForBountyReview", 259200],
     ["minFee", 10n ** 18n, "setMinReviewersFees", 10n ** 18n],
     ["reviewerStake", 25n * 10n ** 18n, "setReviewersStake", 25n * 10n ** 18n],
     ["hunterStake", 0n, "setHuntersStake", 0n],

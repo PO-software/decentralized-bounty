@@ -41,6 +41,20 @@ export function formatDay(seconds: bigint): string {
   return day.format(Number(seconds) * 1000);
 }
 
+const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+/** A block timestamp (seconds) as "Jan 14, 2027", in the viewer's time zone. */
+export function formatDate(seconds: bigint): string {
+  return date.format(Number(seconds) * 1000);
+}
+
+const weekdayDate = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+/** A block timestamp (seconds) as "Thu, Jan 14, 2027", in the viewer's time zone. */
+export function formatWeekdayDate(seconds: bigint): string {
+  return weekdayDate.format(Number(seconds) * 1000);
+}
+
 /** A duration in seconds, rounded down: "41 days" (≥ 2 days), "25 hours" (≥ 2 hours), else "N minutes" (at least 1). */
 export function timeLeft(seconds: bigint): string {
   const unit = (n: bigint, name: string) => `${n} ${name}${n === 1n ? "" : "s"}`;

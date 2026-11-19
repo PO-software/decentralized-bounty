@@ -17,7 +17,11 @@ type Row = { bounty: BountyView; phase: BountyPhase };
 function timing({ bounty, phase }: Row, now: bigint): string | undefined {
   if (phase === "reviewers-join") return `reviewers join until ${formatDay(bounty.registrationEnd)}`;
   if (phase === "open") return `${timeLeft(bounty.deadline - now)} left`;
-  if (phase === "ended") return `ended ${formatDay(bounty.deadline)}`;
+  if (phase === "review") return `in review until ${formatDay(bounty.reviewEnd)}`;
+  if (phase === "ended" && bounty.reviewersJoined < bounty.reviewerSeats) {
+    return `not enough reviewers by ${formatDay(bounty.registrationEnd)}`;
+  }
+  if (phase === "ended") return `ended ${formatDay(bounty.reviewEnd)}`;
   return undefined;
 }
 

@@ -20,6 +20,7 @@ const RULES: readonly { key: RuleKey; label: string; about: string; kind: RuleKi
   { key: "maxReviewers", label: "max seats", about: "most reviewers a bounty can ask for", kind: "seats" },
   { key: "registrationDelay", label: "reviewers registration", about: "how long reviewers can join a new bounty", kind: "days" },
   { key: "openDelay", label: "minimum open time", about: "shortest time a bounty then stays open to submissions", kind: "days" },
+  { key: "reviewDelay", label: "minimum review time", about: "shortest time reviewers then have to score", kind: "days" },
   { key: "minFee", label: "min fee per reviewer", about: "lowest fee an owner can offer each reviewer", kind: "lint" },
   { key: "reviewerStake", label: "reviewer stake", about: "what a reviewer locks to take a seat", kind: "lint" },
   { key: "hunterStake", label: "hunter stake", about: "what a hunter locks to submit", kind: "lint" },

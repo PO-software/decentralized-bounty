@@ -22,7 +22,8 @@ export type OnchainBounty = {
   reviewersStake: bigint;
   huntersStake: bigint;
   reviewersRegistrationDeadline: number;
-  deadline: number;
+  openBountyDeadline: number;
+  reviewDeadline: number;
 };
 
 /** A bounty as the pages show it, timestamps in unix seconds as bigint (like the chain's "now"). */
@@ -45,7 +46,10 @@ export type BountyView = {
   createdAt: bigint;
   /** End of reviewer registration, as stored in the bounty when it was created. */
   registrationEnd: bigint;
+  /** Submission deadline (openBountyDeadline): hunters submit until then. */
   deadline: bigint;
+  /** End of the review period (reviewDeadline): reviewers score until then. */
+  reviewEnd: bigint;
 };
 
 export type BountiesClient = Pick<PublicClient, "getBlockNumber" | "getContractEvents" | "getBlock">;
@@ -110,7 +114,8 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       issueUrl: creation.issueUrl,
       createdAt: creation.createdAt,
       registrationEnd: BigInt(bounty.reviewersRegistrationDeadline),
-      deadline: BigInt(bounty.deadline),
+      deadline: BigInt(bounty.openBountyDeadline),
+      reviewEnd: BigInt(bounty.reviewDeadline),
     });
   });
   return bounties.reverse();
@@ -118,7 +123,7 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
 
 /**
  * The bounty that still covers this issue, if any: one not closed or cancelled (an ended one
- * still locks its LINT until it is closed). Only the app checks this: the contract accepts
+ * still locks its LINT until it is closed or cancelled). Only the app checks this: the contract accepts
  * several bounties per issue (the author's choice, 2026-11-17).
  */
 export function activeBountyFor(

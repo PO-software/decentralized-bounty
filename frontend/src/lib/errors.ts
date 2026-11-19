@@ -15,7 +15,8 @@ const contractErrors: Partial<Record<string, string>> = {
   WithdrawFailed: "The admin wallet couldn't receive the ETH.",
   IssueUrlRequired: "Enter the GitHub issue's address.",
   MalformedRewardLadder: "Each reward tier must be above 0 and above the previous one.",
-  DeadlineTooShort: "The deadline is too close: pick a later date.",
+  InvalidOpenDelay: "The deadline is too close: pick a later date.",
+  InvalidBountyReviewDelay: "The review period is below the minimum: make it longer.",
   BountyNotFound: "This bounty doesn't exist.",
   InvalidReviewersCount: "Pick one of the reviewer counts offered: the contract's rules may have just changed.",
   ReviewersFeesTooLow: "The reviewer fee is below the minimum: raise it.",
@@ -28,7 +29,8 @@ const contractErrors: Partial<Record<string, string>> = {
   ReviewerCannotSubmit: "You review this bounty: you can't submit a fix to it.",
   AlreadySubmitted: "You already submitted to this bounty, or this commit was already submitted.",
   CommitShaRequired: "The commit to judge is missing: check your pull request again.",
-  SubmissionNotOpened: "This bounty doesn't take submissions now: it's still waiting for reviewers, or it's closed.",
+  SubmissionNotOpened:
+    "This bounty doesn't take submissions now: it's still waiting for reviewers, its deadline has passed, or it's closed.",
   // Raised by the token, inside createBounty, reviewerJoinBounty and submit.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
   ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",

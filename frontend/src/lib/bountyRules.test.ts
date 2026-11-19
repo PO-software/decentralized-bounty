@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDays, lockedAmount, parseRuleInput, reviewerCounts, validateFee } from "./bountyRules";
+import {
+  formatDays,
+  lockedAmount,
+  parseRuleInput,
+  reviewerCounts,
+  validateFee,
+} from "./bountyRules";
 
 const LINT = 10n ** 18n;
 

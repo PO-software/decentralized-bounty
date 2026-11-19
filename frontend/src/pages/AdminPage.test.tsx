@@ -99,6 +99,7 @@ function setup(overrides: Overrides = {}) {
   vi.mocked(useBountyRules).mockReturnValue({
     registrationDelay: FOUR_WEEKS,
     openDelay: FOUR_WEEKS,
+    reviewDelay: 3n * 86400n,
     minReviewers: 3,
     maxReviewers: 5,
     minFee: 5n * LINT,
@@ -309,6 +310,7 @@ describe("AdminPage", () => {
       ["max seats", "5"],
       ["reviewers registration", "28 days"],
       ["minimum open time", "28 days"],
+      ["minimum review time", "3 days"],
       ["min fee per reviewer", "5 LINT"],
       ["reviewer stake", "20 LINT"],
       ["hunter stake", "5 LINT"],
@@ -329,6 +331,7 @@ describe("AdminPage", () => {
       ["max seats", "7", "maxReviewers", 7n],
       ["reviewers registration", "0.5", "registrationDelay", 43200n],
       ["minimum open time", "14", "openDelay", 14n * 86400n],
+      ["minimum review time", "7", "reviewDelay", 7n * 86400n],
       ["min fee per reviewer", "2.5", "minFee", 25n * 10n ** 17n],
       ["reviewer stake", "25", "reviewerStake", 25n * LINT],
       ["hunter stake", "0", "hunterStake", 0n],

@@ -664,6 +664,11 @@ export const bountyManagerAbi = [
         "type": "uint32"
       },
       {
+        "internalType": "uint32",
+        "name": "_minDelayForBountyReview",
+        "type": "uint32"
+      },
+      {
         "internalType": "uint256",
         "name": "_minReviewersFees",
         "type": "uint256"
@@ -689,6 +694,11 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "AlreadyReviewed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "AlreadySubmitted",
     "type": "error"
   },
@@ -704,7 +714,12 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
-    "name": "DeadlineTooShort",
+    "name": "InvalidBountyReviewDelay",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidOpenDelay",
     "type": "error"
   },
   {
@@ -724,7 +739,17 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "NotAValidScore",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "NotAuthorizedReviewer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotReviewerOfThisBounty",
     "type": "error"
   },
   {
@@ -757,6 +782,11 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "OwnerCannotSubmit",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewNotOpened",
     "type": "error"
   },
   {
@@ -797,6 +827,11 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "SubmissionNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "SubmissionNotOpened",
     "type": "error"
   },
@@ -829,6 +864,25 @@ export const bountyManagerAbi = [
     "anonymous": false,
     "inputs": [
       {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum BountyState",
+        "name": "state",
+        "type": "uint8"
+      }
+    ],
+    "name": "BountyStatusUpdate",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": false,
         "internalType": "uint256",
         "name": "newAmount",
@@ -849,6 +903,19 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "MaxReviewersCountChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint32",
+        "name": "newDelay",
+        "type": "uint32"
+      }
+    ],
+    "name": "MinDelayForBountyReviewChanged",
     "type": "event"
   },
   {
@@ -1018,6 +1085,74 @@ export const bountyManagerAbi = [
     "type": "event"
   },
   {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reviewer",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "score",
+        "type": "uint8"
+      }
+    ],
+    "name": "SubmissionReviewed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum SubmissionState",
+        "name": "state",
+        "type": "uint8"
+      }
+    ],
+    "name": "SubmissionStatusUpdate",
+    "type": "event"
+  },
+  {
     "inputs": [],
     "name": "MIN_REVIEWERS_COUNT",
     "outputs": [
@@ -1066,29 +1201,34 @@ export const bountyManagerAbi = [
   {
     "inputs": [
       {
-        "internalType": "string",
-        "name": "issueUrl",
-        "type": "string"
-      },
-      {
-        "internalType": "uint256[4]",
-        "name": "rewardLadder",
-        "type": "uint256[4]"
-      },
-      {
-        "internalType": "uint256",
-        "name": "delay",
-        "type": "uint256"
-      },
-      {
         "internalType": "uint8",
         "name": "reviewersMaxCount",
         "type": "uint8"
       },
       {
+        "internalType": "string",
+        "name": "issueUrl",
+        "type": "string"
+      },
+      {
+        "internalType": "uint256",
+        "name": "openDelay",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "reviewDelay",
+        "type": "uint256"
+      },
+      {
         "internalType": "uint256",
         "name": "reviewersFees",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256[4]",
+        "name": "rewardLadder",
+        "type": "uint256[4]"
       }
     ],
     "name": "createBounty",
@@ -1139,13 +1279,18 @@ export const bountyManagerAbi = [
             "type": "uint40"
           },
           {
+            "internalType": "uint40",
+            "name": "openBountyDeadline",
+            "type": "uint40"
+          },
+          {
             "internalType": "address",
             "name": "owner",
             "type": "address"
           },
           {
             "internalType": "uint40",
-            "name": "deadline",
+            "name": "reviewDeadline",
             "type": "uint40"
           },
           {
@@ -1198,6 +1343,19 @@ export const bountyManagerAbi = [
         "internalType": "uint8",
         "name": "",
         "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "minDelayForBountyReview",
+    "outputs": [
+      {
+        "internalType": "uint32",
+        "name": "",
+        "type": "uint32"
       }
     ],
     "stateMutability": "view",
@@ -1294,6 +1452,34 @@ export const bountyManagerAbi = [
         "internalType": "uint256",
         "name": "bountyId",
         "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "hunterAddress",
+        "type": "address"
+      },
+      {
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      },
+      {
+        "internalType": "uint8",
+        "name": "score",
+        "type": "uint8"
+      }
+    ],
+    "name": "review",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
       }
     ],
     "name": "reviewerJoinBounty",
@@ -1336,6 +1522,19 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "setMaxReviewersCount",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "_minDelayForBountyReview",
+        "type": "uint32"
+      }
+    ],
+    "name": "setMinDelayForBountyReview",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

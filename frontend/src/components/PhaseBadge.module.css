@@ -20,6 +20,12 @@
   background: var(--success-bg);
 }
 
+.review {
+  color: var(--info-text);
+  border-color: var(--info-border);
+  background: var(--info-bg);
+}
+
 .ended {
   color: var(--text);
   border-color: var(--field-border);

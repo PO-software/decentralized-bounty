@@ -32,13 +32,13 @@ const TITLES: Record<string, string> = {
   [issue(3)]: "Reduce the gas cost of buy",
 };
 
-const bounty = (id: bigint, createdAt: bigint, deadline: bigint): BountyView => ({
+const bounty = (id: bigint, createdAt: bigint, deadline: bigint, p: Partial<BountyView> = {}): BountyView => ({
   id,
   state: 0,
   owner: USER1,
   rewardLadder: LADDER,
   reviewerSeats: id === 2n ? 5 : 3,
-  reviewersJoined: id === 3n ? 2 : 0,
+  reviewersJoined: 0,
   reviewerFee: 5n * 10n ** 18n,
   reviewerStake: 20n * 10n ** 18n,
   hunterStake: 5n * 10n ** 18n,
@@ -46,12 +46,15 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint): BountyView => 
   createdAt,
   registrationEnd: createdAt + 4n * WEEK,
   deadline,
+  reviewEnd: deadline + 3n * DAY,
+  ...p,
 });
 
 // Newest first, as useBounties returns them. Reviewers join for 4 weeks after creation.
-const OPEN = bounty(3n, NOW - 5n * WEEK, NOW + 41n * DAY + 5n);
+// Open and ended: their 3 seats were filled, which opened them.
+const OPEN = bounty(3n, NOW - 5n * WEEK, NOW + 41n * DAY + 5n, { state: 1, reviewersJoined: 3 });
 const JOINING = bounty(2n, at(2026, 12, 8) - 4n * WEEK, at(2027, 2, 1));
-const ENDED = bounty(1n, at(2026, 9, 1), at(2026, 11, 19));
+const ENDED = bounty(1n, at(2026, 9, 1), at(2026, 11, 19), { state: 1, reviewersJoined: 3 });
 
 const hardhat: ReadChain = {
   chainId: 31337,
@@ -117,12 +120,23 @@ describe("BountyListPage", () => {
 
     expect(rowOf(3)).toHaveTextContent("Reduce the gas cost of buy");
     expect(rowOf(3)).toHaveTextContent("open");
-    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 2/3 reviewers · fee 5 LINT each · 41 days left");
+    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 3/3 reviewers · fee 5 LINT each · 41 days left");
     expect(rowOf(2)).toHaveTextContent("reviewers join");
     expect(rowOf(2)).toHaveTextContent("acme/vault#2 · 0/5 reviewers · fee 5 LINT each · reviewers join until Dec 8");
-    expect(rowOf(1)).toHaveTextContent("acme/vault#1 · 0/3 reviewers · fee 5 LINT each · ended Nov 19");
+    expect(rowOf(1)).toHaveTextContent("acme/vault#1 · 3/3 reviewers · fee 5 LINT each · ended Nov 22");
     // The max reward has its own column.
     for (const id of [3, 2, 1]) expect(rowOf(id)).toHaveTextContent("up to 400 LINT");
+  });
+
+  it("shows until when a bounty in review is scored, and a bounty that never got its reviewers", () => {
+    const review = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3 });
+    const unfilled = bounty(2n, NOW - 5n * WEEK, NOW + 3n * WEEK, { reviewersJoined: 2 });
+    setup("/", { bounties: { bounties: [review, unfilled] } });
+
+    expect(rowOf(3)).toHaveTextContent("in review");
+    expect(rowOf(3)).toHaveTextContent("· in review until Dec 3");
+    expect(rowOf(2)).toHaveTextContent("ended");
+    expect(rowOf(2)).toHaveTextContent("· not enough reviewers by Nov 24");
   });
 
   it("falls back to owner/repo#n when GitHub can't be reached", () => {

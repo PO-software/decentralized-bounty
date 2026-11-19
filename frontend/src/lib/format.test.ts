@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime, formatDay, formatToken, shortAddress, timeLeft } from "./format";
+import { formatDate, formatDateTime, formatDay, formatToken, formatWeekdayDate, shortAddress, timeLeft } from "./format";
 
 describe("formatToken", () => {
   it.each([
@@ -53,5 +53,17 @@ describe("timeLeft", () => {
     [0n, "1 minute"],
   ])("says %i seconds as %j", (seconds, text) => {
     expect(timeLeft(seconds)).toBe(text);
+  });
+});
+
+describe("formatDate", () => {
+  it("shows the date with its year, without the time (tests run in UTC)", () => {
+    expect(formatDate(BigInt(Date.UTC(2027, 0, 14, 16, 35) / 1000))).toBe("Jan 14, 2027");
+  });
+});
+
+describe("formatWeekdayDate", () => {
+  it("adds the weekday", () => {
+    expect(formatWeekdayDate(BigInt(Date.UTC(2027, 0, 14, 16, 35) / 1000))).toBe("Thu, Jan 14, 2027");
   });
 });

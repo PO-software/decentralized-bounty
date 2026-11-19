@@ -138,6 +138,7 @@ export function BountyPage() {
         createdAt={bounty.createdAt}
         registrationEnd={bounty.registrationEnd}
         deadline={bounty.deadline}
+        reviewEnd={bounty.reviewEnd}
         now={now}
         phase={phase}
         seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
