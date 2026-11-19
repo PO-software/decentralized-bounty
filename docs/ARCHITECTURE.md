@@ -325,13 +325,15 @@ under it.
 | `MIN_REVIEWERS_COUNT` | 3 (constant) | — | Smallest number of seats |
 | `maxReviewersCount` | 5 | `setMaxReviewersCount` · `MaxReviewersCountChanged` | Odd and ≥ 3 (checked in the constructor too) |
 | `minDelayForReviewersRegistration` | 4 weeks | `setMinDelayForReviewersRegistration` · `…Changed` | Registration end = creation + this |
-| `minDelayForOpenBounty` | 4 weeks | `setMinDelayForOpenBounty` · `…Changed` | Deadline ≥ creation + both delays |
-| `minReviewersFees` | 5 LINT | `setMinReviewersFees` · `…Changed` | Lowest fee per reviewer |
-| `reviewersStake` | 20 LINT | `setReviewersStake` · `…Changed` | Copied into each new bounty |
-| `huntersStake` | 5 LINT | `setHuntersStake` · `…Changed` | Copied into each new bounty |
+| `minDelayForOpenBounty` | 4 weeks | `setMinDelayForOpenBounty` · `…Changed` | Submission period (from the registration end) ≥ this |
+| `minDelayForBountyReview` | 4 weeks | `setMinDelayForBountyReview` · `…Changed` | Review period (from the deadline) ≥ this |
+| `minReviewersFees` | 100 LINT | `setMinReviewersFees` · `…Changed` | Lowest fee per reviewer |
+| `reviewersStake` | 50 LINT | `setReviewersStake` · `…Changed` | Copied into each new bounty |
+| `huntersStake` | 50 LINT | `setHuntersStake` · `…Changed` | Copied into each new bounty |
 
-The "deployed with" values are the Ignition module's defaults **(Claude's call)**; the
-parameters file can override any of them. Deadlines are stored as `uint40` and go through
+The "deployed with" values are the Ignition module's defaults: the review period, fee and stakes
+were set by the author on 2026-11-19, the others are **Claude's call**. The parameters file can
+override any of them. Deadlines are stored as `uint40` and go through
 `SafeCast`, so an oversized delay reverts instead of wrapping around.
 
 **Planned bounds (not in the contract yet).** Constructor parameters, so the test suite and
