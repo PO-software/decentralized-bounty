@@ -28,15 +28,19 @@ flowchart LR
 
 | Score | Result | Reward |
 |---|---|---|
-| 4 | loading < 1 s | **100 LINT (max)** |
-| 3 | 1 s ≤ loading < 2 s | 50 LINT |
-| 2 | 2 s ≤ loading < 3 s | 25 LINT |
-| 1 | 3 s ≤ loading < 5 s | 10 LINT |
+| 4 | loading < 1 s | **10,000 LINT (max)** |
+| 3 | 1 s ≤ loading < 2 s | 5,000 LINT |
+| 2 | 2 s ≤ loading < 3 s | 2,500 LINT |
+| 1 | 3 s ≤ loading < 5 s | 1,000 LINT |
 
-A first hunter's PR gets a median score of 2: they are the current leader. A second
-hunter's PR reaches 4: they are paid 100 LINT at once and the bounty closes. Had nobody
-reached tier 4, the leader would have received 25 LINT after the deadline and the owner
-75 LINT back. Had nobody reached tier 1, the owner would have been fully refunded.
+Three reviewers take a seat, each staking 50 LINT for a 100 LINT fee. A first hunter's PR gets
+a median score of 2: they are the current leader. A second hunter's PR reaches 4: they are paid
+10,000 LINT at once and the bounty closes. Had nobody reached tier 4, the leader would have
+received 2,500 LINT after the review period and the owner 7,500 LINT back. Had nobody reached
+tier 1, the owner would have been fully refunded.
+
+A bounty runs in three phases, each at least 4 weeks by default: reviewers join, hunters
+submit until the deadline, then reviewers finish scoring.
 
 ## Roles
 
@@ -75,19 +79,25 @@ flowchart LR
 ```
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
-automation/  KeeperHub workflow export + backup keeper that close expired bounties
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
-docs/        Analysis & architecture
-.github/     CI/CD workflows
+docs/        Analysis & architecture, design notes
+automation/  (planned) KeeperHub workflow export + backup keeper that close expired bounties
+.github/     (planned) CI/CD workflows
 ```
 
 ## Status
 
-🚧 In progress — design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+🚧 In progress — design in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (§10 tracks where
+things stand).
 
-- **Frontend:** app shell, wallet connection, LINT shop and purchase history on the
-  profile page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Next:** bounty pages, CI/CD, Sepolia deployment.
+- **Contracts:** LINT and its shop; the reviewer pool and the bounty rules (admin); creating a
+  bounty, taking a reviewer seat, submitting a pull request, scoring it, with the median.
+  165 tests. See [contracts/README.md](contracts/README.md).
+- **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
+  on GitHub), bounty creation with an interactive schedule, the LINT shop, the profile's
+  purchases and the admin page. Run it locally with [frontend/README.md](frontend/README.md).
+- **Next:** closing and payouts (early close, `finalize`, claims), the scoring page, reputation,
+  automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
 
 ## License
 

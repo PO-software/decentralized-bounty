@@ -1,13 +1,15 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: the bounty list (state filter), a page per
-bounty (with joining as a reviewer and submitting a fix), bounty creation, the LINT shop, the profile (balance and
-purchases) and the admin page (reviewers, bounty rules, shop withdrawal).
+React single-page app for Code Enhancement Bounty: the bounty list (phase filter), a page per
+bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
+schedule), the LINT shop, the profile (balance and purchases) and the admin page (reviewers,
+bounty rules, shop withdrawal).
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
 Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3,
 [the shop page design](../docs/superpowers/specs/2026-11-08-shop-page-design.md) and
-[the bounty pages design](../docs/superpowers/specs/2026-11-10-bounty-pages-design.md).
+[the bounty pages design](../docs/superpowers/specs/2026-11-10-bounty-pages-design.md) and
+[the schedule design](../docs/superpowers/specs/2026-11-19-bounty-schedule-design.md).
 
 ## Prerequisites
 
@@ -68,14 +70,20 @@ fails with *Failed to parse build info: missing field `contracts`*. If that happ
 ### Creating a bounty locally
 
 Creating a bounty locks its max reward plus one fee per reviewer in the bounty manager, so the
-wallet needs that much LINT: buy some in the shop first (1 ETH = 1,000 LINT). The wallet then
-asks for two confirmations: approve the amount on the token, then create the bounty (only the
-second one when an earlier approval still covers it).
+wallet needs that much LINT: buy some in the shop first (1 ETH = 1,000 LINT). With the default
+rules the fee is at least 100 LINT per reviewer, so a 10,000 LINT bounty with 3 reviewers locks
+10,300 LINT (10.3 ETH).
+
+The schedule starts at the admin's minimums (4 weeks of submissions after the 4 weeks of
+reviewer registration, then 4 weeks of review). Change a phase with its length buttons or its
+date picker; the page sends the two lengths, in whole days. The wallet then asks for two
+confirmations: approve the amount on the token, then create the bounty (only the second one when
+an earlier approval still covers it).
 
 ### Joining a bounty locally
 
 A wallet can take a reviewer seat once the admin (account #1) has added it on the admin page,
-while the bounty is in *reviewers join*. Joining locks the bounty's reviewer stake (50 LINT by
+while the bounty is in *reviewers join*: the contract refuses reviewers after the registration end. Joining locks the bounty's reviewer stake (50 LINT by
 default), so buy LINT in the shop first. The wallet asks for two confirmations, like creating a
 bounty: approve the stake, then join. The bounty's owner can't take a seat. When the last seat
 is taken, the bounty opens right away.
@@ -87,15 +95,22 @@ its reviewers) can submit a pull request on the bounty's repository. The app che
 GitHub: it must reference the issue and hold the hunter's wallet address in its description.
 A local bounty on a made-up issue can't pass that check; use a real repository where you can
 open a pull request. Submitting locks the bounty's hunter stake (50 LINT by default): approve,
-then submit.
+then submit. The contract refuses submissions after the deadline.
 
 ### Seeing the bounty phases locally
 
-A bounty stays in *reviewers join* until its last seat is taken or the registration end stored
-in it when it was created (creation + `minDelayForReviewersRegistration`, 4 weeks by default),
-then is *open* until its deadline. The admin can change the delay later; existing bounties keep their dates. To jump
-ahead on the local chain, move its
-clock and mine a block; the open pages pick it up within a minute (or reload):
+Each bounty stores three dates when it is created; the admin can change the rules later, but
+existing bounties keep their dates. With the default rules:
+
+| Phase | Until | |
+|---|---|---|
+| *reviewers join* | the last seat is taken, or the registration end (creation + 4 weeks) | a bounty still missing reviewers at the registration end shows as *ended*: it can't open any more |
+| *open* | the deadline (registration end + the submission period, ≥ 4 weeks) | hunters submit |
+| *in review* | the review end (deadline + the review period, ≥ 4 weeks) | reviewers finish scoring |
+| *ended* | it is closed | waiting for `finalize` (planned) |
+
+To jump ahead on the local chain, move its clock and mine a block; the open pages pick it up
+within a minute (or reload):
 
 ```bash
 curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
@@ -103,6 +118,9 @@ curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
 curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
   -d '{"jsonrpc":"2.0","id":2,"method":"evm_mine","params":[]}'
 ```
+
+Run it once to pass the registration end, twice to pass a 4-week deadline, three times to pass a
+4-week review.
 
 The app's "now" is the later of the browser clock and the latest block, so phases follow the
 fast-forwarded chain. Issue titles come from GitHub's public API (60 requests per hour per IP,
@@ -125,9 +143,10 @@ From the repo root, `node --test scripts/` runs the export script's tests.
 ```
 src/
   contracts/   generated ABIs + per-chain addresses (scripts/export-abi.ts), getDeployment()
-  lib/         pure logic: amounts, reward ladders, deadlines, bounty phases, issue and pull
-               request URLs, the GitHub checks (issue, pull request), formatting, errors,
-               explorer links, event reads (purchases, reviewers, bounties, submissions)
+  lib/         pure logic: amounts, reward ladders, bounty rules, the schedule (lengths, bar,
+               date pickers), bounty phases, issue and pull request URLs, the GitHub checks
+               (issue, pull request), formatting, errors, explorer links, event reads
+               (purchases, reviewers, bounties, submissions)
   hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
                useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
@@ -136,7 +155,8 @@ src/
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
-               IssueTitle, BountyTimeline, ReviewerSeats (who joined + the join action),
-               Submissions (the list, checked on GitHub + the submit form)
+               IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
+               page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
+               the join action), Submissions (the list, checked on GitHub + the submit form)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

@@ -1,57 +1,79 @@
-# Sample Hardhat 3 Project (`node:test` and `viem`)
+# Contracts
 
-This project showcases a Hardhat 3 project using the native Node.js test runner (`node:test`) and the `viem` library for Ethereum interactions.
+Hardhat 3 project (viem, `node:test`, Ignition) for Code Enhancement Bounty. The Solidity is
+written by the project author; the tests, the deployment module and these docs by Claude.
+Rules and design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §4 (functional rules) and §6.2
+(contracts).
 
-To learn more about Hardhat 3, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3](https://hardhat.org/hardhat3-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+## What's here
 
-## Project Overview
-
-This example project includes:
-
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using [`node:test`](https://nodejs.org/api/test.html), the new Node.js native test runner, and [`viem`](https://viem.sh/).
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
-
-## Usage
-
-### Running Tests
-
-To run all the tests in the project, execute the following command:
-
-```shell
-pnpm hardhat test
+```
+contracts/
+  token/LintToken.sol   LINT, an ERC-20 (burnable); only its owner, the shop, mints
+  token/Shop.sol        sells LINT for ETH at a fixed rate (1 ETH = 1,000 LINT); the admin withdraws the ETH
+  BountyManager.sol     the reviewer pool, the bounty rules, and each bounty's life
+  Bounty.sol            the Bounty struct and BountyState
+  Submission.sol        the Submission struct and SubmissionState
+  lib/Errors.sol        custom errors
+  lib/Events.sol        events
+test/                   TypeScript tests (node:test + viem): BountyManager, Shop, LintToken, Deployment
+ignition/
+  modules/BountyManager.ts      deploys Shop (which deploys LintToken) and BountyManager
+  parameters/localhost.json     the admin for local deployments
 ```
 
-You can also selectively run the Solidity or `node:test` tests:
+`BountyManager` today: the admin manages the reviewer pool and the bounty rules; an owner
+creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
+submit a pull request and its commit (`submit`), reviewers score it (`review`, with the median
+once every seat has scored). **Planned:** early close at the top tier, `finalize`, the claims,
+leaving and cancelling, `nextFinalizable()`.
 
-```shell
-pnpm hardhat test solidity
-pnpm hardhat test nodejs
+## Commands
+
+npm is refused here (`devEngines`): use pnpm.
+
+```bash
+pnpm install
+pnpm hardhat build              # compile
+pnpm hardhat test               # all tests
+pnpm hardhat test --coverage    # with Solidity coverage
+pnpm exec tsc --noEmit          # typecheck the tests and the module (after a build)
 ```
 
-### Make a deployment to Sepolia
+## Deploy
 
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
+The module takes one required parameter, `admin`: the owner of Shop and BountyManager. The
+deployer only pays for gas. The bounty rules have defaults, set in
+`ignition/modules/BountyManager.ts`; override any of them in the parameters file (amounts in
+LINT base units as strings ending in `n`, e.g. `"100000000000000000000n"` for 100 LINT):
 
-To run the deployment to a local chain:
+| Parameter | Default |
+|---|---|
+| `maxReviewersCount` | 5 |
+| `minDelayForReviewersRegistration` | 4 weeks |
+| `minDelayForOpenBounty` | 4 weeks |
+| `minDelayForBountyReview` | 4 weeks |
+| `minReviewersFees` | 100 LINT per reviewer |
+| `reviewersStake` | 50 LINT |
+| `huntersStake` | 50 LINT |
 
-```shell
-pnpm hardhat ignition deploy ignition/modules/Counter.ts
+**Local chain** (the frontend README has the full walkthrough):
+
+```bash
+pnpm hardhat node
+pnpm hardhat ignition deploy --network localhost --reset --build-profile default \
+  --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts
+node ../scripts/export-abi.ts   # ABIs + addresses for the frontend
 ```
 
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
+Keep `--build-profile default`: the `production` profile compiles each file on its own, gives
+the struct-only files build files without contracts, and the next `pnpm hardhat node` then fails
+with *Failed to parse build info: missing field `contracts`*. The fix is
+`pnpm hardhat clean && pnpm hardhat build`.
 
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
-
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
-
-```shell
-pnpm hardhat keystore set SEPOLIA_PRIVATE_KEY
-```
-
-After setting the variable, you can run the deployment with the Sepolia network:
-
-```shell
-pnpm hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+**Sepolia** needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` (the deployer) and, to verify the
+source on Etherscan, `ETHERSCAN_API_KEY`. Set them with the keystore
+(`pnpm hardhat keystore set SEPOLIA_PRIVATE_KEY`) or as environment variables, write a
+`ignition/parameters/sepolia.json` with the admin's address, then deploy with
+`--network sepolia --parameters ignition/parameters/sepolia.json`. The CI deploy workflow is
+planned (ARCHITECTURE §6.5).
