@@ -31,4 +31,5 @@ library Errors {
     error AlreadyReviewed();
     error NotAValidScore();
     error SubmissionNotOpenedForReview();
+    error BountyNotFinalizable();
 }

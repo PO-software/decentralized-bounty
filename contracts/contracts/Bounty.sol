@@ -6,7 +6,6 @@ struct Bounty {
     uint8 reviewersCount;
     uint8 reviewersMaxCount;
     uint8 bestScore;
-    address currentWinner;
     address owner;
     uint reviewersRegistrationDeadline;
     uint openBountyDeadline;
@@ -15,6 +14,7 @@ struct Bounty {
     uint reviewersStake;
     uint huntersStake;
     uint submissionCount;
+    uint winningSubmisionId;
     uint[4] rewardLadder;
 }
 
