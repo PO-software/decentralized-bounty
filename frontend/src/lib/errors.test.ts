@@ -32,14 +32,12 @@ const contractErrorsAbi = [
   { type: "error", name: "AlreadySubmitted", inputs: [] },
   { type: "error", name: "CommitShaRequired", inputs: [] },
   { type: "error", name: "SubmissionNotOpened", inputs: [] },
-  {
-    type: "error",
-    name: "SafeCastOverflowedUintDowncast",
-    inputs: [
-      { name: "bits", type: "uint8" },
-      { name: "value", type: "uint256" },
-    ],
-  },
+  { type: "error", name: "CommitShaMismatch", inputs: [] },
+  { type: "error", name: "NotSubmissionOwner", inputs: [] },
+  { type: "error", name: "PrUrlRequired", inputs: [] },
+  { type: "error", name: "CommitShaAddressHashRequired", inputs: [] },
+  { type: "error", name: "SubmissionNotFound", inputs: [] },
+  { type: "error", name: "SubmissionNotOpenedForReview", inputs: [] },
   {
     type: "error",
     name: "ERC20InsufficientBalance",
@@ -63,7 +61,6 @@ const contractErrorsAbi = [
 const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const ERROR_ARGS: Partial<Record<(typeof contractErrorsAbi)[number]["name"], readonly unknown[]>> = {
   OwnableUnauthorizedAccount: [USER1],
-  SafeCastOverflowedUintDowncast: [40, 2n ** 40n],
   ERC20InsufficientBalance: [USER1, 100n, 415n],
   ERC20InsufficientAllowance: [USER1, 0n, 415n],
 };
@@ -126,18 +123,26 @@ describe("describeTxError", () => {
     ["BountyNotFound", "This bounty doesn't exist."],
     ["InvalidReviewersCount", "Pick one of the reviewer counts offered: the contract's rules may have just changed."],
     ["ReviewersFeesTooLow", "The reviewer fee is below the minimum: raise it."],
-    ["SafeCastOverflowedUintDowncast", "The deadline is too far in the future."],
     ["NotAuthorizedReviewer", "Only wallets in the reviewer pool can join a bounty."],
     ["OwnerCannotReview", "You created this bounty: you can't review it."],
     ["ReviewerAlreadyJoined", "You already joined this bounty."],
     ["ReviewersRegistrationClosed", "Every seat is taken, or registration is over: this bounty no longer takes reviewers."],
     ["OwnerCannotSubmit", "You created this bounty: you can't submit a fix to it."],
     ["ReviewerCannotSubmit", "You review this bounty: you can't submit a fix to it."],
-    ["AlreadySubmitted", "You already submitted to this bounty, or this commit was already submitted."],
+    ["AlreadySubmitted", "You already have a submission on this bounty, or its pull request was already sent."],
     ["CommitShaRequired", "The commit to judge is missing: check your pull request again."],
     [
       "SubmissionNotOpened",
       "This bounty doesn't take submissions now: it's still waiting for reviewers, its deadline has passed, or it's closed.",
+    ],
+    ["CommitShaMismatch", "This isn't the commit you locked: send the pull request whose latest commit is the locked one."],
+    ["NotSubmissionOwner", "This submission belongs to another wallet."],
+    ["PrUrlRequired", "Enter your pull request's address."],
+    ["CommitShaAddressHashRequired", "The commit to lock is missing: paste its hash again."],
+    ["SubmissionNotFound", "This submission doesn't exist."],
+    [
+      "SubmissionNotOpenedForReview",
+      "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",
     ],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);

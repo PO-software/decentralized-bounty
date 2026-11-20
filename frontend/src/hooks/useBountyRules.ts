@@ -51,9 +51,9 @@ export function useBountyRules(read: ReadChain): BountyRules {
   const [registrationDelay, openDelay, reviewDelay, minReviewers, maxReviewers, minFee, reviewerStake, hunterStake] =
     query.data;
   return {
-    registrationDelay: BigInt(registrationDelay),
-    openDelay: BigInt(openDelay),
-    reviewDelay: BigInt(reviewDelay),
+    registrationDelay,
+    openDelay,
+    reviewDelay,
     minReviewers,
     maxReviewers,
     minFee,

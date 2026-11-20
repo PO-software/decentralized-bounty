@@ -5,6 +5,7 @@ import type { Address, Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
+import { useCommitCheck } from "../hooks/useCommitCheck";
 import { usePull } from "../hooks/usePull";
 import type { ReadChain } from "../hooks/useReadChain";
 import { useSubmissions } from "../hooks/useSubmissions";
@@ -12,7 +13,9 @@ import { useSubmitFix } from "../hooks/useSubmitFix";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import type { BountyView } from "../lib/bounties";
 import type { BountyPhase } from "../lib/bountyPhase";
+import type { CommitCheck } from "../lib/commitCheck";
 import type { PullCheck } from "../lib/github";
+import { rememberLockedCommit } from "../lib/lockedCommit";
 import { parsePullUrl } from "../lib/pullUrl";
 import type { SubmissionView } from "../lib/submissions";
 import { Submissions } from "./Submissions";
@@ -22,14 +25,17 @@ vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useSubmitFix", () => ({ useSubmitFix: vi.fn() }));
 vi.mock("../hooks/usePull", () => ({ usePull: vi.fn() }));
+vi.mock("../hooks/useCommitCheck", () => ({ useCommitCheck: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // bounty owner
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // seated reviewer
 const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // hunter, connected
 const USER4: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // hunter who submitted
+const USER5: Address = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // another hunter
 const LINT = 10n ** 18n;
 const SHA_A: Hex = `0x${"a1".repeat(20)}`;
 const SHA_B: Hex = `0x${"b2".repeat(20)}`;
+const SHA_D: Hex = `0x${"d4".repeat(20)}`;
 const HEAD = "c3".repeat(20);
 const MY_PR = "https://github.com/acme/vault/pull/60";
 
@@ -50,7 +56,10 @@ const BOUNTY: BountyView = {
   reviewEnd: 1_800_300_000n,
 };
 
-const SUBMITTED: SubmissionView = { hunter: USER4, prUrl: "https://github.com/acme/vault/pull/57", commitSha: SHA_A };
+const PR57 = "https://github.com/acme/vault/pull/57";
+const SUBMITTED: SubmissionView = { id: 1n, hunter: USER4, opened: { commitSha: SHA_A, prUrl: PR57 } };
+/** The connected hunter's commit, locked as submission #2, its pull request not sent yet. */
+const MINE_LOCKED: SubmissionView = { id: 2n, hunter: USER3 };
 
 const hardhat: ReadChain = {
   chainId: 31337,
@@ -71,7 +80,8 @@ const hardhat: ReadChain = {
 
 const found = (body: string, title = "Cut gas", headSha = HEAD): PullCheck => ({ status: "found", title, body, headSha });
 
-const submit = vi.fn();
+const lock = vi.fn();
+const send = vi.fn();
 const recheck = vi.fn();
 
 function setup(
@@ -84,13 +94,22 @@ function setup(
     balance?: bigint;
     /** What GitHub answers, by normalized pull request URL. */
     pulls?: Record<string, PullCheck>;
+    /** What the simulated submit says, once there is a commit to check. */
+    commitCheck?: CommitCheck | { status: "checking" } | { status: "unreachable"; retry: () => void };
+    /** The commit this browser remembers the connected wallet locked. */
+    locked?: Hex;
   } = {},
 ) {
   const pulls: Record<string, PullCheck> = {
-    [SUBMITTED.prUrl]: found(`Fixes #42\n\nwallet ${USER4}`),
+    [PR57]: found(`Fixes #42\n\nwallet ${USER4}`),
     [MY_PR]: found(`Fixes #42\n\nwallet ${USER3}`),
     ...p.pulls,
   };
+  const read = { ...hardhat, ...p.read };
+  if (p.locked && read.account && read.deployment) {
+    const key = { chainId: read.chainId, bountyManager: read.deployment.bountyManager, bountyId: BOUNTY.id, account: read.account };
+    rememberLockedCommit(key, p.locked);
+  }
   vi.mocked(useSubmissions).mockReturnValue({ submissions: p.submissions ?? [SUBMITTED], isError: false, refetch: () => {} });
   vi.mocked(useBountyReviewers).mockReturnValue({
     reviewers: p.seated ?? [USER2],
@@ -101,37 +120,49 @@ function setup(
   vi.mocked(useTokenBalance).mockReturnValue(p.balance ?? 100n * LINT);
   vi.mocked(useSubmitFix).mockReturnValue({
     approval: { status: "idle" },
-    state: { status: "idle" },
-    submit,
+    lockState: { status: "idle" },
+    sendState: { status: "idle" },
+    lock,
+    send,
     reset: () => {},
   });
   vi.mocked(usePull).mockImplementation((url?: string) => {
     const ref = url === undefined ? undefined : parsePullUrl(url);
     return { ref, check: ref ? pulls[ref.url] : undefined, isChecking: false, recheck };
   });
+  vi.mocked(useCommitCheck).mockImplementation((_, check) => (check === undefined ? undefined : (p.commitCheck ?? { status: "ok" })));
   render(
     <MemoryRouter>
-      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={{ ...hardhat, ...p.read }} />
+      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={read} />
     </MemoryRouter>,
   );
   return { user: userEvent.setup() };
 }
 
 const list = () => screen.getByRole("list", { name: "submissions" });
+const rows = () => within(list()).getAllByRole("listitem");
+const hashField = () => screen.getByRole("textbox", { name: "commit hash" });
+const lockButton = () => screen.getByRole("button", { name: "lock my commit" });
 const prField = () => screen.getByRole("textbox", { name: "pull request URL" });
-const submitButton = () => screen.getByRole("button", { name: "submit fix" });
+const sendButton = () => screen.getByRole("button", { name: "send pull request" });
+const NOT_OPEN =
+  "This bounty doesn't take submissions now: it's still waiting for reviewers, its deadline has passed, or it's closed.";
 
 describe("Submissions", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
 
   describe("list", () => {
-    it("shows each submission's hunter, pull request, commit and check result", () => {
+    it("shows each submission's id, hunter, pull request, commit and check result", () => {
       setup();
 
-      const row = within(list()).getByRole("listitem");
+      const [row] = rows();
+      expect(row).toHaveTextContent("#1");
       expect(row).toHaveTextContent(USER4);
-      expect(within(row).getByRole("link", { name: "acme/vault#57 ↗" })).toHaveAttribute("href", SUBMITTED.prUrl);
-      expect(within(row).getByRole("link", { name: "a1a1a1a" })).toHaveAttribute(
+      expect(within(row!).getByRole("link", { name: "acme/vault#57 ↗" })).toHaveAttribute("href", PR57);
+      expect(within(row!).getByRole("link", { name: "a1a1a1a" })).toHaveAttribute(
         "href",
         `https://github.com/acme/vault/commit/${"a1".repeat(20)}`,
       );
@@ -141,10 +172,10 @@ describe("Submissions", () => {
 
     it("never links to an address that isn't a pull request on the bounty's repository", () => {
       // submit accepts any string when called directly.
-      setup({ submissions: [{ hunter: USER4, prUrl: "https://evil.example/login", commitSha: SHA_B }] });
+      setup({ submissions: [{ id: 1n, hunter: USER4, opened: { commitSha: SHA_B, prUrl: "https://evil.example/login" } }] });
 
-      const row = within(list()).getByRole("listitem");
-      expect(within(row).queryByRole("link", { name: /evil/ })).not.toBeInTheDocument();
+      const [row] = rows();
+      expect(within(row!).queryByRole("link", { name: /evil/ })).not.toBeInTheDocument();
       expect(row).toHaveTextContent("https://evil.example/login");
       expect(row).toHaveTextContent("unverified · not a pull request on acme/vault");
     });
@@ -155,15 +186,34 @@ describe("Submissions", () => {
       ["it doesn't exist", { status: "not-found" } as PullCheck, "unverified · pull request not found"],
       ["GitHub can't be reached", { status: "unreachable" } as PullCheck, "not checked · GitHub unreachable"],
     ])("says why a submission isn't verified when %s", (_, pull, text) => {
-      setup({ pulls: { [SUBMITTED.prUrl]: pull } });
+      setup({ pulls: { [PR57]: pull } });
 
-      expect(within(list()).getByRole("listitem")).toHaveTextContent(text);
+      expect(rows()[0]).toHaveTextContent(text);
+    });
+
+    it("says a locked submission's pull request isn't sent yet", () => {
+      setup({ submissions: [SUBMITTED, { id: 2n, hunter: USER5 }] });
+
+      expect(rows()[1]).toHaveTextContent("#2");
+      expect(rows()[1]).toHaveTextContent("locked, pull request not sent yet");
+    });
+
+    it("marks a later submission of the same commit as a copy of the earliest, instead of a verdict", () => {
+      const pr58 = "https://github.com/acme/vault/pull/58";
+      setup({
+        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: pr58 } }],
+        pulls: { [pr58]: found(`Fixes #42\n\nwallet ${USER5}`) },
+      });
+
+      expect(rows()[1]).toHaveTextContent("copy of #1");
+      expect(rows()[1]).not.toHaveTextContent("verified");
+      expect(rows()[0]).not.toHaveTextContent("copy");
     });
 
     it("marks the connected wallet's submission", () => {
       setup({ read: { account: USER4 } });
 
-      expect(within(list()).getByRole("listitem")).toHaveTextContent(`${USER4} (you)`);
+      expect(rows()[0]).toHaveTextContent(`${USER4} (you)`);
     });
 
     it("says when no fix is submitted yet", () => {
@@ -176,102 +226,56 @@ describe("Submissions", () => {
       setup({ bounty: { state: 0, reviewersJoined: 1 }, phase: "reviewers-join", submissions: [] });
 
       expect(screen.getByText("Hunters can submit once every reviewer seat is taken.")).toBeInTheDocument();
-      expect(screen.queryByRole("textbox", { name: "pull request URL" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
     });
   });
 
-  describe("submit form", () => {
-    it("checks the pull request on GitHub, then submits it with its latest commit", async () => {
+  describe("step 1: lock the commit", () => {
+    it("locks the pasted commit, whatever its case, prefix or spaces", async () => {
       const { user } = setup();
 
+      expect(screen.getByText("step 1 of 2")).toBeInTheDocument();
       expect(screen.getByText(/Lock 5 LINT as your stake/)).toBeInTheDocument();
-      await user.type(prField(), `${MY_PR}/files`);
+      await user.type(hashField(), `  0x${"A1".repeat(20)}  `);
+      await user.click(lockButton());
 
-      expect(screen.getByText("✓ references #42")).toBeInTheDocument();
-      expect(screen.getByText("✓ your wallet is in its description")).toBeInTheDocument();
-      expect(screen.getByText(/commit to judge: c3c3c3c/)).toBeInTheDocument();
-      await user.click(submitButton());
-
-      expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect(lock).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id: 3n, hunterStake: 5n * LINT }),
-        { prUrl: MY_PR, commitSha: `0x${HEAD}` },
+        `0x${"a1".repeat(20)}`,
         expect.any(Function),
       );
     });
 
-    it("asks GitHub again on request, e.g. after a new commit", async () => {
-      const { user } = setup();
-      await user.type(prField(), MY_PR);
+    it("warns, before anything is locked, that the commit is final and the stake comes back only once the pull request is sent", () => {
+      setup();
 
-      await user.click(screen.getByRole("button", { name: "check again" }));
-
-      expect(recheck).toHaveBeenCalledOnce();
+      expect(
+        screen.getByText(
+          "This commit is final: your pull request's latest commit must be this one. If it's already public, make a new commit first.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Lock 5 LINT as your stake. You get it back when the bounty closes, once your pull request is sent, unless reviewers score your fix 0.",
+        ),
+      ).toBeInTheDocument();
     });
 
-    it("blocks a pull request whose description lacks the wallet, and says what to add", async () => {
-      const { user } = setup({ pulls: { [MY_PR]: found("Fixes #42") } });
-
-      await user.type(prField(), MY_PR);
-
-      expect(screen.getByText(`✗ Its description must hold your wallet address, ${USER3}.`)).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-    });
-
-    it("blocks a pull request that doesn't reference the issue", async () => {
-      const { user } = setup({ pulls: { [MY_PR]: found(`wallet ${USER3}`) } });
-
-      await user.type(prField(), MY_PR);
-
-      expect(screen.getByText("✗ Its title or description must reference #42.")).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-    });
-
-    it("blocks a pull request on another repository, without asking GitHub", async () => {
+    it("refuses a hash that isn't 40 hex characters", async () => {
       const { user } = setup();
 
-      await user.type(prField(), "https://github.com/someone/vault/pull/3");
+      await user.type(hashField(), "abc123");
 
-      expect(screen.getByText("✗ This pull request is on someone/vault, not on acme/vault.")).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-      expect(usePull).not.toHaveBeenCalledWith("https://github.com/someone/vault/pull/3");
-    });
-
-    it("blocks a commit already submitted", async () => {
-      const { user } = setup({ pulls: { [MY_PR]: found(`Fixes #42 ${USER3}`, "Cut gas", "a1".repeat(20)) } });
-
-      await user.type(prField(), MY_PR);
-
-      expect(screen.getByText("✗ This commit was already submitted.")).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-    });
-
-    it("explains the address shape when it isn't a pull request URL", async () => {
-      const { user } = setup();
-
-      await user.type(prField(), "https://github.com/acme/vault/issues/42");
-
-      expect(screen.getByText(/Enter a GitHub pull request address/)).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-    });
-
-    it("when GitHub can't be reached, lets the hunter type the commit, and says it will show as unverified", async () => {
-      const { user } = setup({ pulls: { [MY_PR]: { status: "unreachable" } } });
-      await user.type(prField(), MY_PR);
-      expect(screen.getByText(/Couldn't check the pull request on GitHub/)).toBeInTheDocument();
-      expect(submitButton()).toBeDisabled();
-
-      await user.type(screen.getByRole("textbox", { name: "commit to judge" }), "D4".repeat(20));
-      await user.click(submitButton());
-
-      expect(submit).toHaveBeenCalledWith(expect.anything(), { prUrl: MY_PR, commitSha: `0x${"d4".repeat(20)}` }, expect.any(Function));
+      expect(screen.getByText("Paste the full commit hash: 40 characters, 0-9 and a-f.")).toBeInTheDocument();
+      expect(lockButton()).toBeDisabled();
     });
 
     it("asks for LINT first when the wallet holds less than the stake", async () => {
       const { user } = setup({ balance: 1n * LINT });
 
-      await user.type(prField(), MY_PR);
+      await user.type(hashField(), "a1".repeat(20));
 
-      expect(submitButton()).toBeDisabled();
+      expect(lockButton()).toBeDisabled();
       expect(screen.getByText("You have only 1 LINT.", { exact: false })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Buy LINT in the shop" })).toHaveAttribute("href", "/shop");
     });
@@ -280,12 +284,179 @@ describe("Submissions", () => {
       ["no wallet is connected", { read: { account: undefined, isConnected: false } }],
       ["the wallet created the bounty", { read: { account: USER1 } }],
       ["the wallet reviews the bounty", { read: { account: USER2 } }],
-      ["the wallet already submitted", { read: { account: USER4 } }],
+      ["the wallet already sent its pull request", { read: { account: USER4 } }],
       ["the deadline has passed", { phase: "review" as const }],
       ["the review is over", { phase: "ended" as const }],
-    ])("isn't offered when %s", (_, p) => {
+    ])("offers no step when %s", (_, p) => {
       setup(p);
 
+      expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "pull request URL" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("step 2: send the pull request", () => {
+    const withMine = { submissions: [SUBMITTED, MINE_LOCKED] };
+
+    it("offers step 2 from the events alone, with nothing remembered", () => {
+      setup(withMine);
+
+      expect(screen.getByText("Send it here before pushing anything else to it.")).toBeInTheDocument();
+
+      expect(screen.getByText("step 2 of 2")).toBeInTheDocument();
+      expect(screen.getByText("Your commit is locked as submission #2.")).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
+    });
+
+    it("checks the pull request and the commit, then sends it", async () => {
+      const { user } = setup({ ...withMine, locked: `0x${HEAD}` });
+
+      expect(screen.getByText("Commit c3c3c3c locked as submission #2.")).toBeInTheDocument();
+      await user.type(prField(), `${MY_PR}/files`);
+
+      expect(screen.getByText("✓ references #42")).toBeInTheDocument();
+      expect(screen.getByText("✓ your wallet is in its description")).toBeInTheDocument();
+      expect(screen.getByText("✓ its latest commit is the one you locked")).toBeInTheDocument();
+      expect(useCommitCheck).toHaveBeenLastCalledWith(expect.anything(), {
+        bountyId: 3n,
+        submissionId: 2n,
+        commitSha: `0x${HEAD}`,
+        prUrl: MY_PR,
+      });
+      await user.click(sendButton());
+
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 3n }),
+        2n,
+        { prUrl: MY_PR, commitSha: `0x${HEAD}` },
+        expect.any(Function),
+      );
+    });
+
+    it("blocks a pull request whose latest commit isn't the locked one", async () => {
+      const { user } = setup({ ...withMine, locked: SHA_D, commitCheck: { status: "mismatch" } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText("✗ Its latest commit (c3c3c3c) isn't the one you locked (d4d4d4d).")).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("says the latest commit isn't the locked one without naming it when nothing is remembered", async () => {
+      const { user } = setup({ ...withMine, commitCheck: { status: "mismatch" } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText("✗ Its latest commit (c3c3c3c) isn't the commit you locked.")).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("blocks the send when the contract refuses it, with its reason", async () => {
+      const { user } = setup({ ...withMine, commitCheck: { status: "refused", message: NOT_OPEN } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText(`✗ ${NOT_OPEN}`)).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("offers to ask the contract again when the node couldn't be reached", async () => {
+      const retry = vi.fn();
+      const { user } = setup({ ...withMine, commitCheck: { status: "unreachable", retry } });
+      await user.type(prField(), MY_PR);
+      expect(screen.getByText(/Couldn't ask the contract about this commit/)).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+
+      await user.click(screen.getByRole("button", { name: "try again" }));
+
+      expect(retry).toHaveBeenCalledOnce();
+    });
+
+    it("waits for the contract's answer before offering the send", async () => {
+      const { user } = setup({ ...withMine, commitCheck: { status: "checking" } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText("checking the commit with the contract…")).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("when GitHub can't be reached, sends the remembered commit and says it will show as not checked", async () => {
+      const { user } = setup({ ...withMine, locked: SHA_D, pulls: { [MY_PR]: { status: "unreachable" } } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText(/Couldn't check the pull request on GitHub/)).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "commit to judge" })).not.toBeInTheDocument();
+      expect(useCommitCheck).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ commitSha: SHA_D }));
+      await user.click(sendButton());
+
+      expect(send).toHaveBeenCalledWith(expect.anything(), 2n, { prUrl: MY_PR, commitSha: SHA_D }, expect.any(Function));
+    });
+
+    it("when GitHub can't be reached and nothing is remembered, asks for the commit", async () => {
+      const { user } = setup({ ...withMine, pulls: { [MY_PR]: { status: "unreachable" } } });
+      await user.type(prField(), MY_PR);
+      expect(sendButton()).toBeDisabled();
+
+      await user.type(screen.getByRole("textbox", { name: "commit to judge" }), "D4".repeat(20));
+      await user.click(sendButton());
+
+      expect(send).toHaveBeenCalledWith(expect.anything(), 2n, { prUrl: MY_PR, commitSha: SHA_D }, expect.any(Function));
+    });
+
+    it("asks GitHub again on request, e.g. after a new commit", async () => {
+      const { user } = setup(withMine);
+      await user.type(prField(), MY_PR);
+
+      await user.click(screen.getByRole("button", { name: "check again" }));
+
+      expect(recheck).toHaveBeenCalledOnce();
+    });
+
+    it("blocks a pull request whose description lacks the wallet, and says what to add", async () => {
+      const { user } = setup({ ...withMine, pulls: { [MY_PR]: found("Fixes #42") } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText(`✗ Its description must hold your wallet address, ${USER3}.`)).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("blocks a pull request that doesn't reference the issue", async () => {
+      const { user } = setup({ ...withMine, pulls: { [MY_PR]: found(`wallet ${USER3}`) } });
+
+      await user.type(prField(), MY_PR);
+
+      expect(screen.getByText("✗ Its title or description must reference #42.")).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("blocks a pull request on another repository, without asking GitHub", async () => {
+      const { user } = setup(withMine);
+
+      await user.type(prField(), "https://github.com/someone/vault/pull/3");
+
+      expect(screen.getByText("✗ This pull request is on someone/vault, not on acme/vault.")).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+      expect(usePull).not.toHaveBeenCalledWith("https://github.com/someone/vault/pull/3");
+    });
+
+    it("explains the address shape when it isn't a pull request URL", async () => {
+      const { user } = setup(withMine);
+
+      await user.type(prField(), "https://github.com/acme/vault/issues/42");
+
+      expect(screen.getByText(/Enter a GitHub pull request address/)).toBeInTheDocument();
+      expect(sendButton()).toBeDisabled();
+    });
+
+    it("says a locked commit wasn't sent before the deadline, with no form", () => {
+      setup({ ...withMine, phase: "review" });
+
+      expect(
+        screen.getByText("Your commit is locked as submission #2, but its pull request wasn't sent before the deadline."),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "pull request URL" })).not.toBeInTheDocument();
     });
   });

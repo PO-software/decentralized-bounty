@@ -91,11 +91,21 @@ is taken, the bounty opens right away.
 ### Submitting a fix locally
 
 Once every reviewer seat is taken, the bounty is open and a hunter (not its owner, not one of
-its reviewers) can submit a pull request on the bounty's repository. The app checks it on
-GitHub: it must reference the issue and hold the hunter's wallet address in its description.
-A local bounty on a made-up issue can't pass that check; use a real repository where you can
-open a pull request. Submitting locks the bounty's hunter stake (50 LINT by default): approve,
-then submit. The contract refuses submissions after the deadline.
+its reviewers) submits a fix in two steps, both before the deadline:
+
+1. **Lock the commit.** Commit the fix but don't push it yet, and paste its hash
+   (`git rev-parse HEAD`). The app sends only a hash of the commit and the wallet, and locks the
+   bounty's hunter stake (50 LINT by default): approve, then lock. The receipt gives the
+   submission's id.
+2. **Send the pull request.** Push, open the pull request on the bounty's repository and paste
+   its address. The app checks it on GitHub (it must reference the issue and hold the hunter's
+   wallet address in its description), then simulates `submit` to make sure its latest commit is
+   the locked one. One transaction, no stake.
+
+Step 2 comes back after a reload or on another device: it is rebuilt from the events. The
+browser remembers the locked commit, to name it and to send it when GitHub can't be reached.
+A local bounty on a made-up issue can't pass the GitHub check; use a real repository where you
+can open a pull request.
 
 ### Seeing the bounty phases locally
 
@@ -146,17 +156,19 @@ src/
   lib/         pure logic: amounts, reward ladders, bounty rules, the schedule (lengths, bar,
                date pickers), bounty phases, issue and pull request URLs, the GitHub checks
                (issue, pull request), formatting, errors, explorer links, event reads
-               (purchases, reviewers, bounties, submissions)
+               (purchases, reviewers, bounties, submissions), the commitment hash, copies,
+               the remembered locked commit, the simulated submit
   hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
                useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
-               useSubmitFix
+               useSubmitFix (lock, then send), useCommitCheck (simulated submit)
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
                IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
-               the join action), Submissions (the list, checked on GitHub + the submit form)
+               the join action), Submissions (the list by id, checked on GitHub, copies
+               flagged), SubmitFix (step 1: lock the commit, step 2: send the pull request)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

@@ -9,7 +9,7 @@ import { blockRanges, LOG_CHUNK_SIZE } from "./purchases";
 /** What only the BountyCreated event (and its block) knows about a bounty. */
 export type BountyCreation = { id: bigint; owner: Address; issueUrl: string; createdAt: bigint };
 
-/** The part of getBounty(id) the pages use. Its timestamps are uint40, which viem returns as numbers. */
+/** The part of getBounty(id) the pages use. Its timestamps are uint256, which viem returns as bigint. */
 export type OnchainBounty = {
   state: number;
   owner: Address;
@@ -21,9 +21,9 @@ export type OnchainBounty = {
   reviewersFees: bigint;
   reviewersStake: bigint;
   huntersStake: bigint;
-  reviewersRegistrationDeadline: number;
-  openBountyDeadline: number;
-  reviewDeadline: number;
+  reviewersRegistrationDeadline: bigint;
+  openBountyDeadline: bigint;
+  reviewDeadline: bigint;
 };
 
 /** A bounty as the pages show it, timestamps in unix seconds as bigint (like the chain's "now"). */
@@ -113,9 +113,9 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       hunterStake: bounty.huntersStake,
       issueUrl: creation.issueUrl,
       createdAt: creation.createdAt,
-      registrationEnd: BigInt(bounty.reviewersRegistrationDeadline),
-      deadline: BigInt(bounty.openBountyDeadline),
-      reviewEnd: BigInt(bounty.reviewDeadline),
+      registrationEnd: bounty.reviewersRegistrationDeadline,
+      deadline: bounty.openBountyDeadline,
+      reviewEnd: bounty.reviewDeadline,
     });
   });
   return bounties.reverse();

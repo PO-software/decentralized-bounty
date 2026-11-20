@@ -11,6 +11,8 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bountyManagerAbi, lintTokenAbi } from "../contracts";
+import { lockedCommit } from "../lib/lockedCommit";
+import { commitment } from "../lib/submissions";
 import { useSubmitFix } from "./useSubmitFix";
 import type { ReadChain } from "./useReadChain";
 
@@ -29,7 +31,8 @@ const LINT_TOKEN: Address = "0xd8058efe0198ae9dD7D563e1b4938Dcbc86A1F81";
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const APPROVE_HASH: Hash = `0x${"ab".repeat(32)}`;
-const SUBMIT_HASH: Hash = `0x${"34".repeat(32)}`;
+const LOCK_HASH: Hash = `0x${"12".repeat(32)}`;
+const SEND_HASH: Hash = `0x${"34".repeat(32)}`;
 const STAKE = 5n * 10n ** 18n;
 const BOUNTY = { id: 7n, hunterStake: STAKE };
 const PR_URL = "https://github.com/acme/vault/pull/57";
@@ -53,10 +56,16 @@ const read: ReadChain = {
   switchToDefault: () => {},
 };
 
-const submittedLog = (hunter: Address, bountyId: bigint) => ({
+const lockedLog = (hunter: Address, bountyId: bigint, submissionId: bigint) => ({
   address: BOUNTY_MANAGER,
-  topics: encodeEventTopics({ abi: bountyManagerAbi, eventName: "SubmissionCreated", args: { hunter, bountyId } }),
-  data: encodeAbiParameters([{ type: "string" }, { type: "bytes20" }], [PR_URL, SHA]),
+  topics: encodeEventTopics({ abi: bountyManagerAbi, eventName: "SubmissionPreRegistered", args: { hunter, bountyId, submissionId } }),
+  data: "0x",
+});
+
+const openedLog = (hunter: Address, bountyId: bigint, submissionId: bigint) => ({
+  address: BOUNTY_MANAGER,
+  topics: encodeEventTopics({ abi: bountyManagerAbi, eventName: "SubmissionOpened", args: { hunter, bountyId, submissionId } }),
+  data: encodeAbiParameters([{ type: "bytes20" }, { type: "string" }], [SHA, PR_URL]),
 });
 
 const mined = (hash: Hash, logs: unknown[] = [], status = "success") =>
@@ -67,116 +76,167 @@ const sent = () => mocks.writeContractAsync.mock.calls.map(([call]) => (call as 
 
 describe("useSubmitFix", () => {
   beforeEach(() => {
-    mocks.writeContractAsync
-      .mockReset()
-      .mockImplementation(async ({ functionName }: { functionName: string }) =>
-        functionName === "approve" ? APPROVE_HASH : SUBMIT_HASH,
-      );
-    mocks.waitForReceipt
-      .mockReset()
-      .mockImplementation(async ({ hash }: { hash: Hash }) =>
-        hash === APPROVE_HASH ? mined(APPROVE_HASH) : mined(SUBMIT_HASH, [submittedLog(USER1, 7n)]),
-      );
+    localStorage.clear();
+    mocks.writeContractAsync.mockReset().mockImplementation(async ({ functionName }: { functionName: string }) =>
+      functionName === "approve" ? APPROVE_HASH : functionName === "preRegisterSubmission" ? LOCK_HASH : SEND_HASH,
+    );
+    mocks.waitForReceipt.mockReset().mockImplementation(async ({ hash }: { hash: Hash }) =>
+      hash === APPROVE_HASH
+        ? mined(APPROVE_HASH)
+        : hash === LOCK_HASH
+          ? mined(LOCK_HASH, [lockedLog(USER1, 7n, 2n)])
+          : mined(SEND_HASH, [openedLog(USER1, 7n, 2n)]),
+    );
     mocks.readContract.mockReset().mockResolvedValue(0n);
   });
 
-  it("first approves exactly the bounty's hunter stake, then submits the pull request and its commit", async () => {
-    const { result } = renderHook(() => useSubmitFix(read));
+  describe("lock", () => {
+    it("approves exactly the bounty's hunter stake, then pre-registers the hash of the commit and this wallet", async () => {
+      const { result } = renderHook(() => useSubmitFix(read));
 
-    await act(() => result.current.submit(BOUNTY, FIX));
+      await act(() => result.current.lock(BOUNTY, SHA));
 
-    expect(mocks.readContract).toHaveBeenCalledWith({
-      address: LINT_TOKEN,
-      abi: lintTokenAbi,
-      functionName: "allowance",
-      args: [USER1, BOUNTY_MANAGER],
+      expect(mocks.readContract).toHaveBeenCalledWith({
+        address: LINT_TOKEN,
+        abi: lintTokenAbi,
+        functionName: "allowance",
+        args: [USER1, BOUNTY_MANAGER],
+      });
+      expect(mocks.writeContractAsync).toHaveBeenNthCalledWith(1, {
+        address: LINT_TOKEN,
+        abi: lintTokenAbi,
+        functionName: "approve",
+        args: [BOUNTY_MANAGER, STAKE],
+        chainId: 31337,
+      });
+      expect(mocks.writeContractAsync).toHaveBeenNthCalledWith(2, {
+        address: BOUNTY_MANAGER,
+        abi: expect.arrayContaining([...bountyManagerAbi]),
+        functionName: "preRegisterSubmission",
+        args: [7n, commitment(SHA, USER1)],
+        chainId: 31337,
+      });
+      expect(result.current.approval).toEqual({ status: "success", hash: APPROVE_HASH, result: { amount: STAKE } });
     });
-    expect(mocks.writeContractAsync).toHaveBeenNthCalledWith(1, {
-      address: LINT_TOKEN,
-      abi: lintTokenAbi,
-      functionName: "approve",
-      args: [BOUNTY_MANAGER, STAKE],
-      chainId: 31337,
+
+    it("decodes the token's errors too (the stake is pulled inside the token)", async () => {
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.lock(BOUNTY, SHA));
+
+      const lockCall = mocks.writeContractAsync.mock.calls[1][0] as { abi: readonly { type: string; name?: string }[] };
+      const errors = lockCall.abi.filter((item) => item.type === "error").map((item) => item.name);
+      expect(errors).toEqual(expect.arrayContaining(["ERC20InsufficientBalance", "ERC20InsufficientAllowance"]));
     });
-    expect(mocks.writeContractAsync).toHaveBeenNthCalledWith(2, {
-      address: BOUNTY_MANAGER,
-      abi: expect.arrayContaining([...bountyManagerAbi]),
-      functionName: "submit",
-      args: [7n, PR_URL, SHA],
-      chainId: 31337,
+
+    it("skips the approval when the allowance already covers the stake", async () => {
+      mocks.readContract.mockResolvedValue(STAKE);
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.lock(BOUNTY, SHA));
+
+      expect(sent()).toEqual(["preRegisterSubmission"]);
+      expect(result.current.approval).toEqual({ status: "idle" });
     });
-    expect(result.current.approval).toEqual({ status: "success", hash: APPROVE_HASH, result: { amount: STAKE } });
-  });
 
-  it("decodes the token's errors too (the stake is pulled inside the token)", async () => {
-    const { result } = renderHook(() => useSubmitFix(read));
+    it("doesn't lock when the approval is rejected in the wallet", async () => {
+      mocks.writeContractAsync.mockRejectedValueOnce(new UserRejectedRequestError(new Error("rejected")));
+      const onLocked = vi.fn();
+      const { result } = renderHook(() => useSubmitFix(read));
 
-    await act(() => result.current.submit(BOUNTY, FIX));
+      await act(() => result.current.lock(BOUNTY, SHA, onLocked));
 
-    const submitCall = mocks.writeContractAsync.mock.calls[1][0] as { abi: readonly { type: string; name?: string }[] };
-    const errors = submitCall.abi.filter((item) => item.type === "error").map((item) => item.name);
-    expect(errors).toEqual(expect.arrayContaining(["ERC20InsufficientBalance", "ERC20InsufficientAllowance"]));
-  });
-
-  it("skips the approval when the allowance already covers the stake", async () => {
-    mocks.readContract.mockResolvedValue(STAKE);
-    const { result } = renderHook(() => useSubmitFix(read));
-
-    await act(() => result.current.submit(BOUNTY, FIX));
-
-    expect(sent()).toEqual(["submit"]);
-    expect(result.current.approval).toEqual({ status: "idle" });
-  });
-
-  it("doesn't submit when the approval is rejected in the wallet", async () => {
-    mocks.writeContractAsync.mockRejectedValueOnce(new UserRejectedRequestError(new Error("rejected")));
-    const onSubmitted = vi.fn();
-    const { result } = renderHook(() => useSubmitFix(read));
-
-    await act(() => result.current.submit(BOUNTY, FIX, onSubmitted));
-
-    expect(sent()).toEqual(["approve"]);
-    expect(result.current.state).toEqual({ status: "idle" });
-    expect(onSubmitted).not.toHaveBeenCalled();
-  });
-
-  it("confirms the submission from the receipt's event for this account and bounty", async () => {
-    mocks.waitForReceipt.mockImplementation(async ({ hash }: { hash: Hash }) =>
-      hash === APPROVE_HASH ? mined(APPROVE_HASH) : mined(SUBMIT_HASH, [submittedLog(USER2, 7n), submittedLog(USER1, 7n)]),
-    );
-    const onSubmitted = vi.fn();
-    const { result } = renderHook(() => useSubmitFix(read));
-
-    await act(() => result.current.submit(BOUNTY, FIX, onSubmitted));
-
-    expect(result.current.state).toEqual({ status: "success", hash: SUBMIT_HASH, result: { bountyId: 7n } });
-    expect(onSubmitted).toHaveBeenCalledOnce();
-  });
-
-  it("reports a receipt without the account's submission to this bounty as replaced or cancelled", async () => {
-    mocks.waitForReceipt.mockImplementation(async ({ hash }: { hash: Hash }) =>
-      hash === APPROVE_HASH ? mined(APPROVE_HASH) : mined(SUBMIT_HASH, [submittedLog(USER2, 7n), submittedLog(USER1, 8n)]),
-    );
-    const onSubmitted = vi.fn();
-    const { result } = renderHook(() => useSubmitFix(read));
-
-    await act(() => result.current.submit(BOUNTY, FIX, onSubmitted));
-
-    expect(result.current.state).toEqual({
-      status: "error",
-      message: "The transaction was replaced or cancelled. Nothing was submitted.",
-      hash: SUBMIT_HASH,
+      expect(sent()).toEqual(["approve"]);
+      expect(result.current.lockState).toEqual({ status: "idle" });
+      expect(onLocked).not.toHaveBeenCalled();
     });
-    expect(onSubmitted).not.toHaveBeenCalled();
+
+    it("reads the submission id from the receipt's pre-registration for this wallet and bounty, and remembers the commit", async () => {
+      mocks.waitForReceipt.mockImplementation(async ({ hash }: { hash: Hash }) =>
+        hash === APPROVE_HASH ? mined(APPROVE_HASH) : mined(LOCK_HASH, [lockedLog(USER2, 7n, 1n), lockedLog(USER1, 7n, 2n)]),
+      );
+      const onLocked = vi.fn();
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.lock(BOUNTY, SHA, onLocked));
+
+      expect(result.current.lockState).toEqual({
+        status: "success",
+        hash: LOCK_HASH,
+        result: { bountyId: 7n, submissionId: 2n },
+      });
+      expect(onLocked).toHaveBeenCalledOnce();
+      expect(lockedCommit({ chainId: 31337, bountyManager: BOUNTY_MANAGER, bountyId: 7n, account: USER1 })).toBe(SHA);
+    });
+
+    it("fails the lock when the receipt lacks this wallet's pre-registration to this bounty", async () => {
+      mocks.waitForReceipt.mockImplementation(async ({ hash }: { hash: Hash }) =>
+        hash === APPROVE_HASH ? mined(APPROVE_HASH) : mined(LOCK_HASH, [lockedLog(USER2, 7n, 1n), lockedLog(USER1, 8n, 1n)]),
+      );
+      const onLocked = vi.fn();
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.lock(BOUNTY, SHA, onLocked));
+
+      expect(result.current.lockState).toEqual({
+        status: "error",
+        message: "The transaction was replaced or cancelled. Nothing was locked.",
+        hash: LOCK_HASH,
+      });
+      expect(onLocked).not.toHaveBeenCalled();
+      expect(lockedCommit({ chainId: 31337, bountyManager: BOUNTY_MANAGER, bountyId: 7n, account: USER1 })).toBeUndefined();
+    });
   });
 
-  it("resets both steps", async () => {
+  describe("send", () => {
+    it("sends the pull request and its commit once, without approving anything", async () => {
+      const onSent = vi.fn();
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.send(BOUNTY, 2n, FIX, onSent));
+
+      expect(sent()).toEqual(["submit"]);
+      expect(mocks.readContract).not.toHaveBeenCalled();
+      expect(mocks.writeContractAsync).toHaveBeenCalledWith({
+        address: BOUNTY_MANAGER,
+        abi: expect.arrayContaining([...bountyManagerAbi]),
+        functionName: "submit",
+        args: [7n, 2n, SHA, PR_URL],
+        chainId: 31337,
+      });
+      expect(result.current.sendState).toEqual({
+        status: "success",
+        hash: SEND_HASH,
+        result: { bountyId: 7n, submissionId: 2n },
+      });
+      expect(onSent).toHaveBeenCalledOnce();
+    });
+
+    it("fails the send when the receipt lacks this submission's SubmissionOpened", async () => {
+      mocks.waitForReceipt.mockResolvedValue(mined(SEND_HASH, [openedLog(USER1, 7n, 3n), openedLog(USER1, 8n, 2n)]));
+      const onSent = vi.fn();
+      const { result } = renderHook(() => useSubmitFix(read));
+
+      await act(() => result.current.send(BOUNTY, 2n, FIX, onSent));
+
+      expect(result.current.sendState).toEqual({
+        status: "error",
+        message: "The transaction was replaced or cancelled. Nothing was sent.",
+        hash: SEND_HASH,
+      });
+      expect(onSent).not.toHaveBeenCalled();
+    });
+  });
+
+  it("resets every step", async () => {
     const { result } = renderHook(() => useSubmitFix(read));
-    await act(() => result.current.submit(BOUNTY, FIX));
+    await act(() => result.current.lock(BOUNTY, SHA));
+    await act(() => result.current.send(BOUNTY, 2n, FIX));
 
     act(() => result.current.reset());
 
     expect(result.current.approval).toEqual({ status: "idle" });
-    expect(result.current.state).toEqual({ status: "idle" });
+    expect(result.current.lockState).toEqual({ status: "idle" });
+    expect(result.current.sendState).toEqual({ status: "idle" });
   });
 });

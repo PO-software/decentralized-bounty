@@ -88,9 +88,9 @@ describe("joinBounties", () => {
     reviewersFees: 5n * 10n ** 18n,
     reviewersStake: 20n * 10n ** 18n,
     huntersStake: 5n * 10n ** 18n,
-    reviewersRegistrationDeadline: 1_796_000_000,
-    openBountyDeadline: 1_800_000_000,
-    reviewDeadline: 1_800_300_000,
+    reviewersRegistrationDeadline: 1_796_000_000n,
+    openBountyDeadline: 1_800_000_000n,
+    reviewDeadline: 1_800_300_000n,
   };
   const second: OnchainBounty = {
     state: 3,
@@ -101,9 +101,9 @@ describe("joinBounties", () => {
     reviewersFees: 7n * 10n ** 18n,
     reviewersStake: 30n * 10n ** 18n,
     huntersStake: 6n * 10n ** 18n,
-    reviewersRegistrationDeadline: 1_796_500_000,
-    openBountyDeadline: 1_800_500_000,
-    reviewDeadline: 1_800_800_000,
+    reviewersRegistrationDeadline: 1_796_500_000n,
+    openBountyDeadline: 1_800_500_000n,
+    reviewDeadline: 1_800_800_000n,
   };
   const creationOf = (id: bigint, owner: Address, issueUrl: string): [bigint, BountyCreation] => [
     id,

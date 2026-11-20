@@ -3,57 +3,94 @@ import { useWriteContract } from "wagmi";
 
 import { bountyManagerAbi, bountyManagerCallAbi } from "../contracts";
 import { UnexpectedReceiptError } from "../lib/errors";
+import { rememberLockedCommit } from "../lib/lockedCommit";
+import { commitment } from "../lib/submissions";
 import { useLintApproval } from "./useLintApproval";
 import type { ReadChain } from "./useReadChain";
 import { useTx } from "./useTx";
 
-/** What a hunter sends: their pull request and the commit reviewers will judge. */
+/** What a hunter sends in step 2: their pull request and the commit reviewers will judge. */
 export type Fix = { prUrl: string; commitSha: Hex };
 
+type Submitted = { bountyId: bigint; submissionId: bigint };
+
 /**
- * Submitting a fix locks the bounty's hunter stake in the bounty manager, so it takes up to
- * two transactions: approve the stake (skipped when the allowance already covers it), then
- * submit, whose receipt must show this account's submission to this bounty.
+ * A fix goes on-chain in two steps, so nobody can take it:
+ * 1. `lock`: approve the hunter stake (skipped when the allowance covers it), then pre-register
+ *    a hash of the commit and the wallet, before any code is public. The receipt names the id.
+ * 2. `send`: once the pull request is open, reveal the commit and the pull request (one
+ *    transaction, no stake). The contract checks the commit against the locked hash.
  */
 export function useSubmitFix(read: ReadChain) {
   const { writeContractAsync } = useWriteContract();
   const approval = useLintApproval(read);
-  const submission = useTx<{ bountyId: bigint }>(read);
+  const locking = useTx<Submitted>(read);
+  const sending = useTx<Submitted>(read);
 
-  async function submit(bounty: { id: bigint; hunterStake: bigint }, fix: Fix, onSubmitted?: () => void): Promise<void> {
+  async function lock(bounty: { id: bigint; hunterStake: bigint }, commitSha: Hex, onLocked?: () => void): Promise<void> {
     const { deployment, account, chainId } = read;
     if (!deployment || !account) return;
     if (!(await approval.ensure(bounty.hunterStake))) return;
 
-    await submission.run(
+    await locking.run(
+      () =>
+        writeContractAsync({
+          address: deployment.bountyManager,
+          abi: bountyManagerCallAbi,
+          functionName: "preRegisterSubmission",
+          args: [bounty.id, commitment(commitSha, account)],
+          chainId,
+        }),
+      (receipt) => {
+        const mine = parseEventLogs({ abi: bountyManagerAbi, logs: receipt.logs, eventName: "SubmissionPreRegistered" }).find(
+          (log) => log.args.bountyId === bounty.id && isAddressEqual(log.args.hunter, account),
+        );
+        if (!mine) throw new UnexpectedReceiptError("The transaction was replaced or cancelled. Nothing was locked.");
+        rememberLockedCommit({ chainId, bountyManager: deployment.bountyManager, bountyId: bounty.id, account }, commitSha);
+        return { bountyId: bounty.id, submissionId: mine.args.submissionId };
+      },
+      onLocked,
+    );
+  }
+
+  async function send(bounty: { id: bigint }, submissionId: bigint, fix: Fix, onSent?: () => void): Promise<void> {
+    const { deployment, account, chainId } = read;
+    if (!deployment || !account) return;
+
+    await sending.run(
       () =>
         writeContractAsync({
           address: deployment.bountyManager,
           abi: bountyManagerCallAbi,
           functionName: "submit",
-          args: [bounty.id, fix.prUrl, fix.commitSha],
+          args: [bounty.id, submissionId, fix.commitSha, fix.prUrl],
           chainId,
         }),
       (receipt) => {
-        const submitted = parseEventLogs({ abi: bountyManagerAbi, logs: receipt.logs, eventName: "SubmissionCreated" }).some(
-          (log) => log.args.bountyId === bounty.id && isAddressEqual(log.args.hunter, account),
+        const opened = parseEventLogs({ abi: bountyManagerAbi, logs: receipt.logs, eventName: "SubmissionOpened" }).some(
+          (log) =>
+            log.args.bountyId === bounty.id && log.args.submissionId === submissionId && isAddressEqual(log.args.hunter, account),
         );
-        if (!submitted) throw new UnexpectedReceiptError("The transaction was replaced or cancelled. Nothing was submitted.");
-        return { bountyId: bounty.id };
+        if (!opened) throw new UnexpectedReceiptError("The transaction was replaced or cancelled. Nothing was sent.");
+        return { bountyId: bounty.id, submissionId };
       },
-      onSubmitted,
+      onSent,
     );
   }
 
   return {
     /** The approval transaction (step 1, when needed). */
     approval: approval.state,
-    /** The submit transaction (step 2). */
-    state: submission.state,
-    submit,
+    /** The pre-registration (step 1). */
+    lockState: locking.state,
+    /** The pull request (step 2). */
+    sendState: sending.state,
+    lock,
+    send,
     reset: () => {
       approval.reset();
-      submission.reset();
+      locking.reset();
+      sending.reset();
     },
   };
 }

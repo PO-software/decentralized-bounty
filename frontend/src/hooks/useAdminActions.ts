@@ -51,7 +51,7 @@ export function useAdminActions(
     );
   }
 
-  /** Sends the rule's setter; seats and delays are uint8 / uint32 (numbers for viem), amounts uint256. */
+  /** Sends the rule's setter; seats are uint8 (a number for viem), delays and amounts uint256 (bigint). */
   async function setRule(key: RuleKey, value: bigint): Promise<void> {
     if (!deployment) return;
     const call = { address: deployment.bountyManager, abi: bountyManagerAbi, chainId } as const;
@@ -60,11 +60,11 @@ export function useAdminActions(
         case "maxReviewers":
           return writeContractAsync({ ...call, functionName: "setMaxReviewersCount", args: [Number(value)] });
         case "registrationDelay":
-          return writeContractAsync({ ...call, functionName: "setMinDelayForReviewersRegistration", args: [Number(value)] });
+          return writeContractAsync({ ...call, functionName: "setMinDelayForReviewersRegistration", args: [value] });
         case "openDelay":
-          return writeContractAsync({ ...call, functionName: "setMinDelayForOpenBounty", args: [Number(value)] });
+          return writeContractAsync({ ...call, functionName: "setMinDelayForOpenBounty", args: [value] });
         case "reviewDelay":
-          return writeContractAsync({ ...call, functionName: "setMinDelayForBountyReview", args: [Number(value)] });
+          return writeContractAsync({ ...call, functionName: "setMinDelayForBountyReview", args: [value] });
         case "minFee":
           return writeContractAsync({ ...call, functionName: "setMinReviewersFees", args: [value] });
         case "reviewerStake":

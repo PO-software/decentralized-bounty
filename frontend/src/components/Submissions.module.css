@@ -134,3 +134,14 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.id {
+  color: var(--muted);
+}
+
+.step {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
