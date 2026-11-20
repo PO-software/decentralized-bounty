@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { network } from "hardhat";
-import { getAddress, type Hash, parseEther, zeroAddress } from "viem";
+import { encodePacked, getAddress, type Hash, keccak256, maxUint256, parseEther, zeroAddress } from "viem";
 
-const WEEK = 7 * 24 * 60 * 60;
+const WEEK = 7n * 24n * 60n * 60n; // delays and deadlines are uint256: bigint
 const LINT = 10n ** 18n;
 
 // Deployment parameters used by the fixture.
 const MAX_REVIEWERS = 5;
-const REGISTRATION_DELAY = 4 * WEEK;
-const OPEN_DELAY = 4 * WEEK;
-const REVIEW_DELAY = 1 * WEEK;
+const REGISTRATION_DELAY = 4n * WEEK;
+const OPEN_DELAY = 4n * WEEK;
+const REVIEW_DELAY = 1n * WEEK;
 const MIN_FEE = 5n * LINT;
 const REVIEWERS_STAKE = 20n * LINT;
 const HUNTERS_STAKE = 5n * LINT;
@@ -26,13 +26,19 @@ const LOCKED = LADDER[3] + FEE * BigInt(REVIEWERS); // 415 LINT
 
 const REVIEWERS_REGISTRATION = 0; // BountyState.ReviewersRegistration
 const OPEN = 1; // BountyState.Open
-const SUBMISSION_IN_REVIEW = 1; // SubmissionState.ReviewInProgress
-const SUBMISSION_REVIEWED = 2; // SubmissionState.ReviewDone
+const SUBMISSION_IN_REVIEW = 2; // SubmissionState.ReviewInProgress
+const SUBMISSION_REVIEWED = 3; // SubmissionState.ReviewDone
 
 const PR = "https://github.com/PO-software/decentralized-bounty/pull/34";
+const PR2 = "https://github.com/PO-software/decentralized-bounty/pull/35";
 const SHA1 = `0x${"a1".repeat(20)}` as const;
 const SHA2 = `0x${"b2".repeat(20)}` as const;
 const NO_SHA = `0x${"00".repeat(20)}` as const;
+const NO_HASH = `0x${"00".repeat(32)}` as const;
+
+/** What a hunter pre-registers: the hash of their commit and their wallet, so a copy is useless to anyone else. */
+const commitment = (sha: `0x${string}`, hunter: `0x${string}`) =>
+  keccak256(encodePacked(["bytes20", "address"], [sha, hunter]));
 
 /** LADDER with one tier replaced. */
 const withTier = (index: number, value: bigint) => LADDER.map((v, i) => (i === index ? value : v)) as unknown as Ladder;
@@ -96,8 +102,8 @@ describe("BountyManager", async () => {
       [
         p.reviewers ?? REVIEWERS,
         p.issue ?? ISSUE,
-        p.openDelay ?? BigInt(OPEN_DELAY),
-        p.reviewDelay ?? BigInt(REVIEW_DELAY),
+        p.openDelay ?? OPEN_DELAY,
+        p.reviewDelay ?? REVIEW_DELAY,
         p.fee ?? FEE,
         p.ladder ?? LADDER,
       ],
@@ -130,10 +136,17 @@ describe("BountyManager", async () => {
     return contracts;
   }
 
-  /** The open bounty with user2's submission of SHA1. */
-  async function deployWithSubmission() {
+  /** The open bounty with user2's commit SHA1 pre-registered as submission 1, its pull request not sent yet. */
+  async function deployWithPreRegistration() {
     const contracts = await deployOpenBounty();
-    await contracts.bountyManager.write.submit([1n, PR, SHA1], { account: user2.account });
+    await contracts.bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account });
+    return contracts;
+  }
+
+  /** The same submission with its pull request sent, so the seated reviewers can score it. */
+  async function deployWithSubmission() {
+    const contracts = await deployWithPreRegistration();
+    await contracts.bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account });
     return contracts;
   }
 
@@ -287,22 +300,22 @@ describe("BountyManager", async () => {
       },
       {
         name: "setMinDelayForReviewersRegistration",
-        value: 2 * WEEK,
-        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForReviewersRegistration([2 * WEEK], { account }),
+        value: 2n * WEEK,
+        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForReviewersRegistration([2n * WEEK], { account }),
         get: (bm: BountyManager) => bm.read.minDelayForReviewersRegistration(),
         event: "MinDelayForReviewersRegistrationChanged",
       },
       {
         name: "setMinDelayForOpenBounty",
-        value: 3 * WEEK,
-        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForOpenBounty([3 * WEEK], { account }),
+        value: 3n * WEEK,
+        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForOpenBounty([3n * WEEK], { account }),
         get: (bm: BountyManager) => bm.read.minDelayForOpenBounty(),
         event: "MinDelayForOpenBountyChanged",
       },
       {
         name: "setMinDelayForBountyReview",
-        value: 2 * WEEK,
-        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForBountyReview([2 * WEEK], { account }),
+        value: 2n * WEEK,
+        set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForBountyReview([2n * WEEK], { account }),
         get: (bm: BountyManager) => bm.read.minDelayForBountyReview(),
         event: "MinDelayForBountyReviewChanged",
       },
@@ -400,7 +413,7 @@ describe("BountyManager", async () => {
     it("a shorter minimum open delay accepts a shorter submission period for new bounties", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
       await viem.assertions.revertWithCustomError(
-        createBounty(bountyManager, user1.account, { openDelay: BigInt(WEEK) }),
+        createBounty(bountyManager, user1.account, { openDelay: WEEK }),
         bountyManager,
         "InvalidOpenDelay",
       );
@@ -408,7 +421,7 @@ describe("BountyManager", async () => {
       await bountyManager.write.setMinDelayForOpenBounty([WEEK], { account: admin.account });
 
       await viem.assertions.emit(
-        createBounty(bountyManager, user1.account, { openDelay: BigInt(WEEK) }),
+        createBounty(bountyManager, user1.account, { openDelay: WEEK }),
         bountyManager,
         "BountyCreated",
       );
@@ -417,10 +430,10 @@ describe("BountyManager", async () => {
     it("a raised minimum review delay refuses a shorter review period for new bounties", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
-      await bountyManager.write.setMinDelayForBountyReview([2 * WEEK], { account: admin.account });
+      await bountyManager.write.setMinDelayForBountyReview([2n * WEEK], { account: admin.account });
 
       await viem.assertions.revertWithCustomError(
-        createBounty(bountyManager, user1.account, { reviewDelay: BigInt(REVIEW_DELAY) }),
+        createBounty(bountyManager, user1.account, { reviewDelay: REVIEW_DELAY }),
         bountyManager,
         "InvalidBountyReviewDelay",
       );
@@ -431,7 +444,7 @@ describe("BountyManager", async () => {
 
       await bountyManager.write.setMinDelayForReviewersRegistration([WEEK], { account: admin.account });
       await createBounty(bountyManager, user1.account);
-      const createdAt = await networkHelpers.time.latest();
+      const createdAt = BigInt(await networkHelpers.time.latest());
 
       const bounty = await bountyManager.read.getBounty([1n]);
       assert.equal(bounty.reviewersRegistrationDeadline, createdAt + WEEK);
@@ -459,7 +472,7 @@ describe("BountyManager", async () => {
       await bountyManager.write.setHuntersStake([HUNTERS_STAKE * 2n], { account: admin.account });
       await bountyManager.write.setMinDelayForReviewersRegistration([WEEK], { account: admin.account });
       await bountyManager.write.setMinDelayForOpenBounty([WEEK], { account: admin.account });
-      await bountyManager.write.setMinDelayForBountyReview([2 * WEEK], { account: admin.account });
+      await bountyManager.write.setMinDelayForBountyReview([2n * WEEK], { account: admin.account });
       await bountyManager.write.setMinReviewersFees([FEE * 2n], { account: admin.account });
       await bountyManager.write.setMaxReviewersCount([3], { account: admin.account });
 
@@ -495,10 +508,10 @@ describe("BountyManager", async () => {
     it("returns a new bounty with everything it was created with, in reviewer registration, with no winner yet", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
       await createBounty(bountyManager, user1.account, {
-        openDelay: BigInt(OPEN_DELAY + 3600),
-        reviewDelay: BigInt(REVIEW_DELAY + 60),
+        openDelay: OPEN_DELAY + 3600n,
+        reviewDelay: REVIEW_DELAY + 60n,
       });
-      const createdAt = await networkHelpers.time.latest();
+      const createdAt = BigInt(await networkHelpers.time.latest());
       const registrationEnd = createdAt + REGISTRATION_DELAY;
 
       assert.deepEqual(await bountyManager.read.getBounty([1n]), {
@@ -509,12 +522,13 @@ describe("BountyManager", async () => {
         currentWinner: zeroAddress,
         // The submission period starts at the registration end, the review period at the submission deadline.
         reviewersRegistrationDeadline: registrationEnd,
-        openBountyDeadline: registrationEnd + OPEN_DELAY + 3600,
+        openBountyDeadline: registrationEnd + OPEN_DELAY + 3600n,
         owner: USER1,
-        reviewDeadline: registrationEnd + OPEN_DELAY + 3600 + REVIEW_DELAY + 60,
+        reviewDeadline: registrationEnd + OPEN_DELAY + 3600n + REVIEW_DELAY + 60n,
         reviewersFees: FEE,
         reviewersStake: REVIEWERS_STAKE,
         huntersStake: HUNTERS_STAKE,
+        submissionCount: 0n,
         rewardLadder: LADDER,
       });
     });
@@ -662,7 +676,7 @@ describe("BountyManager", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
         await viem.assertions.revertWithCustomError(
-          createBounty(bountyManager, user1.account, { openDelay: BigInt(OPEN_DELAY - 1) }),
+          createBounty(bountyManager, user1.account, { openDelay: OPEN_DELAY - 1n }),
           bountyManager,
           "InvalidOpenDelay",
         );
@@ -682,31 +696,33 @@ describe("BountyManager", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
         await viem.assertions.revertWithCustomError(
-          createBounty(bountyManager, user1.account, { reviewDelay: BigInt(REVIEW_DELAY - 1) }),
+          createBounty(bountyManager, user1.account, { reviewDelay: REVIEW_DELAY - 1n }),
           bountyManager,
           "InvalidBountyReviewDelay",
         );
       });
 
-      it("reverts with SafeCastOverflowedUintDowncast for a deadline beyond uint40, instead of wrapping around", async () => {
+      it("stores a deadline beyond uint40 as it is: the deadlines are uint256", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
-        // 2^40 would wrap to "now" with a plain cast.
-        await viem.assertions.revertWithCustomError(
-          createBounty(bountyManager, user1.account, { openDelay: 2n ** 40n }),
-          bountyManager,
-          "SafeCastOverflowedUintDowncast",
-        );
+        await createBounty(bountyManager, user1.account, { openDelay: 2n ** 40n });
+        const registrationEnd = BigInt(await networkHelpers.time.latest()) + REGISTRATION_DELAY;
+
+        const bounty = await bountyManager.read.getBounty([1n]);
+        assert.equal(bounty.openBountyDeadline, registrationEnd + 2n ** 40n);
       });
 
-      it("reverts with SafeCastOverflowedUintDowncast for a review deadline beyond uint40", async () => {
+      it("reverts with an arithmetic overflow for an open delay past uint256, instead of wrapping around", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
-        await viem.assertions.revertWithCustomError(
-          createBounty(bountyManager, user1.account, { reviewDelay: 2n ** 40n }),
-          bountyManager,
-          "SafeCastOverflowedUintDowncast",
-        );
+        // Panic 0x11: a wrapped deadline would land in the past.
+        await viem.assertions.revertWith(createBounty(bountyManager, user1.account, { openDelay: maxUint256 }), "0x11");
+      });
+
+      it("reverts with an arithmetic overflow for a review delay past uint256", async () => {
+        const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+
+        await viem.assertions.revertWith(createBounty(bountyManager, user1.account, { reviewDelay: maxUint256 }), "0x11");
       });
     });
 
@@ -928,31 +944,48 @@ describe("BountyManager", async () => {
     });
   });
 
-  describe("submit", () => {
-    it("takes the hunter's stake and emits SubmissionCreated with the pull request and commit", async () => {
+  describe("preRegisterSubmission", () => {
+    it("takes the hunter's stake and emits SubmissionPreRegistered with the hunter, bounty and submission id", async () => {
       const { token, bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
       const managerBefore = await token.read.balanceOf([bountyManager.address]);
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account }),
         bountyManager,
-        "SubmissionCreated",
-        [USER2, 1n, PR, SHA1],
+        "SubmissionPreRegistered",
+        [USER2, 1n, 1n],
       );
 
       assert.equal(await token.read.balanceOf([bountyManager.address]), managerBefore + HUNTERS_STAKE);
     });
 
-    it("accepts a submission at the exact submission deadline", async () => {
+    it("returns the new submission's id, the next one after the bounty's last submission", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      const { result } = await bountyManager.simulate.preRegisterSubmission([1n, commitment(SHA2, USER6)], {
+        account: USER6,
+      });
+
+      assert.equal(result, 2n);
+    });
+
+    it("counts the pre-registrations in the bounty's submissionCount", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA2, USER6)], { account: user6.account });
+
+      assert.equal((await bountyManager.read.getBounty([1n])).submissionCount, 2n);
+    });
+
+    it("accepts a pre-registration at the exact submission deadline", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
       const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
 
       await networkHelpers.time.setNextBlockTimestamp(openBountyDeadline);
 
       await viem.assertions.emit(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account }),
         bountyManager,
-        "SubmissionCreated",
+        "SubmissionPreRegistered",
       );
     });
 
@@ -963,7 +996,7 @@ describe("BountyManager", async () => {
       await networkHelpers.time.increaseTo(openBountyDeadline);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account }),
         bountyManager,
         "SubmissionNotOpened",
       );
@@ -974,7 +1007,7 @@ describe("BountyManager", async () => {
       await bountyManager.write.reviewerJoinBounty([1n], { account: user3.account });
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account }),
         bountyManager,
         "SubmissionNotOpened",
       );
@@ -984,7 +1017,7 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user1.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER1)], { account: user1.account }),
         bountyManager,
         "OwnerCannotSubmit",
       );
@@ -994,50 +1027,42 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user3.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER3)], { account: user3.account }),
         bountyManager,
         "ReviewerCannotSubmit",
       );
     });
 
-    it("reverts with CommitShaRequired for an all-zero commit", async () => {
+    it("reverts with CommitShaAddressHashRequired for an all-zero hash", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, NO_SHA], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, NO_HASH], { account: user2.account }),
         bountyManager,
-        "CommitShaRequired",
+        "CommitShaAddressHashRequired",
       );
     });
 
-    it("reverts with AlreadySubmitted for a hunter's second submission, even with another commit", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+    it("reverts with AlreadySubmitted for a hunter's second pre-registration, even with another commit", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA2], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA2, USER2)], { account: user2.account }),
         bountyManager,
         "AlreadySubmitted",
       );
     });
 
-    it("reverts with AlreadySubmitted when another hunter submits a commit already submitted", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
-
-      await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([1n, PR, SHA1], { account: user6.account }),
-        bountyManager,
-        "AlreadySubmitted",
-      );
-    });
-
-    it("accepts another hunter with another commit", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+    it("doesn't block the hunter when someone copies their pending hash and pre-registers it first", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      // user6 front-runs user2's transaction with the same hash.
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user6.account });
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.submit([1n, PR, SHA2], { account: user6.account }),
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account }),
         bountyManager,
-        "SubmissionCreated",
-        [USER6, 1n, PR, SHA2],
+        "SubmissionPreRegistered",
+        [USER2, 1n, 2n],
       );
     });
 
@@ -1045,7 +1070,149 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.submit([2n, PR, SHA1], { account: user2.account }),
+        bountyManager.write.preRegisterSubmission([2n, commitment(SHA1, USER2)], { account: user2.account }),
+        bountyManager,
+        "BountyNotFound",
+      );
+    });
+  });
+
+  describe("submit", () => {
+    it("emits SubmissionOpened with the hunter, bounty, submission id, commit and pull request, and takes nothing more", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      const managerBefore = await token.read.balanceOf([bountyManager.address]);
+
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account }),
+        bountyManager,
+        "SubmissionOpened",
+        [USER2, 1n, 1n, SHA1, PR],
+      );
+
+      // The stake was taken at pre-registration.
+      assert.equal(await token.read.balanceOf([bountyManager.address]), managerBefore);
+    });
+
+    it("accepts the pull request at the exact submission deadline", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+
+      await networkHelpers.time.setNextBlockTimestamp(openBountyDeadline);
+
+      await viem.assertions.emit(
+        bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account }),
+        bountyManager,
+        "SubmissionOpened",
+      );
+    });
+
+    it("reverts with SubmissionNotOpened after the submission deadline, even for a commit pre-registered in time", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+
+      await networkHelpers.time.increaseTo(openBountyDeadline);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account }),
+        bountyManager,
+        "SubmissionNotOpened",
+      );
+    });
+
+    it("reverts with AlreadySubmitted once the pull request was sent, even with another pull request", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, SHA1, PR2], { account: user2.account }),
+        bountyManager,
+        "AlreadySubmitted",
+      );
+    });
+
+    it("reverts with NotSubmissionOwner for another account, even with the right commit", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user6.account }),
+        bountyManager,
+        "NotSubmissionOwner",
+      );
+    });
+
+    it("reverts with CommitShaMismatch for the owner with another commit than the one pre-registered", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, SHA2, PR], { account: user2.account }),
+        bountyManager,
+        "CommitShaMismatch",
+      );
+    });
+
+    it("reverts with CommitShaMismatch for someone who pre-registered a copy of the hunter's hash: it holds the hunter's wallet", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user6.account });
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 2n, SHA1, PR], { account: user6.account }),
+        bountyManager,
+        "CommitShaMismatch",
+      );
+    });
+
+    it("accepts the same commit from a later hunter, under a later id, without blocking the first", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      // user6 saw SHA1 in user2's pull request and pre-registers it with their own wallet.
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER6)], { account: user6.account });
+
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.submit([1n, 2n, SHA1, PR2], { account: user6.account }),
+        bountyManager,
+        "SubmissionOpened",
+        [USER6, 1n, 2n, SHA1, PR2],
+      );
+    });
+
+    it("reverts with CommitShaRequired for an all-zero commit", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, NO_SHA, PR], { account: user2.account }),
+        bountyManager,
+        "CommitShaRequired",
+      );
+    });
+
+    it("reverts with PrUrlRequired for an empty pull request link", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([1n, 1n, SHA1, ""], { account: user2.account }),
+        bountyManager,
+        "PrUrlRequired",
+      );
+    });
+
+    for (const [which, submissionId] of [
+      ["submission id 0", 0n],
+      ["an id after the last submission", 2n],
+    ] as const) {
+      it(`reverts with SubmissionNotFound for ${which}`, async () => {
+        const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+        await viem.assertions.revertWithCustomError(
+          bountyManager.write.submit([1n, submissionId, SHA1, PR], { account: user2.account }),
+          bountyManager,
+          "SubmissionNotFound",
+        );
+      });
+    }
+
+    it("reverts with BountyNotFound for an id after the last bounty", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submit([2n, 1n, SHA1, PR], { account: user2.account }),
         bountyManager,
         "BountyNotFound",
       );
@@ -1053,14 +1220,14 @@ describe("BountyManager", async () => {
   });
 
   describe("review", () => {
-    it("emits SubmissionReviewed with the reviewer, bounty, hunter, commit and score", async () => {
+    it("emits SubmissionReviewed with the reviewer, bounty, submission id and score", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.review([1n, USER2, SHA1, 3], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 3], { account: user3.account }),
         bountyManager,
         "SubmissionReviewed",
-        [USER3, 1n, USER2, SHA1, 3],
+        [USER3, 1n, 1n, 3],
       );
     });
 
@@ -1068,23 +1235,37 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.review([1n, USER2, SHA1, 3], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 3], { account: user3.account }),
         bountyManager,
         "SubmissionStatusUpdate",
-        [1n, USER2, SHA1, SUBMISSION_IN_REVIEW],
+        [1n, 1n, SUBMISSION_IN_REVIEW],
       );
     });
 
     it("marks the submission reviewed when every seat has scored it", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
-      await bountyManager.write.review([1n, USER2, SHA1, 3], { account: user3.account });
-      await bountyManager.write.review([1n, USER2, SHA1, 4], { account: user4.account });
+      await bountyManager.write.review([1n, 1n, 3], { account: user3.account });
+      await bountyManager.write.review([1n, 1n, 4], { account: user4.account });
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.review([1n, USER2, SHA1, 4], { account: user5.account }),
+        bountyManager.write.review([1n, 1n, 4], { account: user5.account }),
         bountyManager,
         "SubmissionStatusUpdate",
-        [1n, USER2, SHA1, SUBMISSION_REVIEWED],
+        [1n, 1n, SUBMISSION_REVIEWED],
+      );
+    });
+
+    it("lets a reviewer score each submission once", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA2, USER6)], { account: user6.account });
+      await bountyManager.write.submit([1n, 2n, SHA2, PR2], { account: user6.account });
+      await bountyManager.write.review([1n, 1n, 3], { account: user3.account });
+
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.review([1n, 2n, 1], { account: user3.account }),
+        bountyManager,
+        "SubmissionReviewed",
+        [USER3, 1n, 2n, 1],
       );
     });
 
@@ -1093,7 +1274,7 @@ describe("BountyManager", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
         await viem.assertions.emit(
-          bountyManager.write.review([1n, USER2, SHA1, score], { account: user3.account }),
+          bountyManager.write.review([1n, 1n, score], { account: user3.account }),
           bountyManager,
           "SubmissionReviewed",
         );
@@ -1105,7 +1286,7 @@ describe("BountyManager", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
         await viem.assertions.revertWithCustomError(
-          bountyManager.write.review([1n, USER2, SHA1, score], { account: user3.account }),
+          bountyManager.write.review([1n, 1n, score], { account: user3.account }),
           bountyManager,
           "NotAValidScore",
         );
@@ -1119,7 +1300,7 @@ describe("BountyManager", async () => {
       await networkHelpers.time.increaseTo(openBountyDeadline);
 
       await viem.assertions.emit(
-        bountyManager.write.review([1n, USER2, SHA1, 2], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 2], { account: user3.account }),
         bountyManager,
         "SubmissionReviewed",
       );
@@ -1132,7 +1313,7 @@ describe("BountyManager", async () => {
       await networkHelpers.time.setNextBlockTimestamp(reviewDeadline);
 
       await viem.assertions.emit(
-        bountyManager.write.review([1n, USER2, SHA1, 2], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 2], { account: user3.account }),
         bountyManager,
         "SubmissionReviewed",
       );
@@ -1145,29 +1326,41 @@ describe("BountyManager", async () => {
       await networkHelpers.time.increaseTo(reviewDeadline);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER2, SHA1, 2], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 2], { account: user3.account }),
         bountyManager,
         "ReviewNotOpened",
       );
     });
 
-    it("reverts with ReviewNotOpened while reviewers are still joining", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithBountyAndReviewers);
-      await bountyManager.write.reviewerJoinBounty([1n], { account: user3.account });
+    it("reverts with SubmissionNotOpenedForReview for a pre-registered submission whose pull request wasn't sent", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER2, SHA1, 2], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 2], { account: user3.account }),
         bountyManager,
-        "ReviewNotOpened",
+        "SubmissionNotOpenedForReview",
+      );
+    });
+
+    it("reverts with SubmissionNotOpenedForReview once every seat has scored the submission", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      for (const reviewer of [user3, user4, user5]) {
+        await bountyManager.write.review([1n, 1n, 2], { account: reviewer.account });
+      }
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.review([1n, 1n, 4], { account: user3.account }),
+        bountyManager,
+        "SubmissionNotOpenedForReview",
       );
     });
 
     it("reverts with AlreadyReviewed for a reviewer's second score on the same submission", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
-      await bountyManager.write.review([1n, USER2, SHA1, 2], { account: user3.account });
+      await bountyManager.write.review([1n, 1n, 2], { account: user3.account });
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER2, SHA1, 3], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 3], { account: user3.account }),
         bountyManager,
         "AlreadyReviewed",
       );
@@ -1182,40 +1375,36 @@ describe("BountyManager", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
         await viem.assertions.revertWithCustomError(
-          bountyManager.write.review([1n, USER2, SHA1, 2], { account }),
+          bountyManager.write.review([1n, 1n, 2], { account }),
           bountyManager,
           "NotReviewerOfThisBounty",
         );
       });
     }
 
-    it("reverts with SubmissionNotFound for a commit the hunter didn't submit", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+    for (const [which, submissionId] of [
+      ["submission id 0", 0n],
+      ["an id after the last submission", 2n],
+    ] as const) {
+      it(`reverts with SubmissionNotFound for ${which}`, async () => {
+        const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+
+        await viem.assertions.revertWithCustomError(
+          bountyManager.write.review([1n, submissionId, 2], { account: user3.account }),
+          bountyManager,
+          "SubmissionNotFound",
+        );
+      });
+    }
+
+    it("reverts with SubmissionNotFound while reviewers are still joining: no submission exists yet", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithBountyAndReviewers);
+      await bountyManager.write.reviewerJoinBounty([1n], { account: user3.account });
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER2, SHA2, 2], { account: user3.account }),
+        bountyManager.write.review([1n, 1n, 2], { account: user3.account }),
         bountyManager,
         "SubmissionNotFound",
-      );
-    });
-
-    it("reverts with SubmissionNotFound for an account that never submitted", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
-
-      await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER6, SHA1, 2], { account: user3.account }),
-        bountyManager,
-        "SubmissionNotFound",
-      );
-    });
-
-    it("reverts with CommitShaRequired for an all-zero commit, so no one scores a submission that doesn't exist", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
-
-      await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([1n, USER6, NO_SHA, 4], { account: user3.account }),
-        bountyManager,
-        "CommitShaRequired",
       );
     });
 
@@ -1223,7 +1412,7 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
 
       await viem.assertions.revertWithCustomError(
-        bountyManager.write.review([2n, USER2, SHA1, 2], { account: user3.account }),
+        bountyManager.write.review([2n, 1n, 2], { account: user3.account }),
         bountyManager,
         "BountyNotFound",
       );

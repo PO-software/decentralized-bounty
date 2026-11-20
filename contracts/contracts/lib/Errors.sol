@@ -6,7 +6,6 @@ library Errors {
     error NoBalanceToWithdraw();
     error WithdrawFailed();
     error NotAuthorizedReviewer();
-    error DeadlineTooShort();
     error IssueUrlRequired();
     error MalformedRewardLadder();
     error BountyNotFound();
@@ -20,12 +19,16 @@ library Errors {
     error OwnerCannotSubmit();
     error ReviewerCannotSubmit();
     error AlreadySubmitted();
+    error CommitShaAddressHashRequired();
     error CommitShaRequired();
+    error CommitShaMismatch();
     error SubmissionNotOpened();
     error ReviewNotOpened();
     error NotReviewerOfThisBounty();
     error SubmissionNotFound();
+    error PrUrlRequired();
+    error NotSubmissionOwner();
     error AlreadyReviewed();
     error NotAValidScore();
-
+    error SubmissionNotOpenedForReview();
 }

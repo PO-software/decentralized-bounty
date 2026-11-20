@@ -6,7 +6,7 @@ import { getAddress } from "viem";
 
 import BountyManagerModule from "../ignition/modules/BountyManager.js";
 
-const WEEK = 7 * 24 * 60 * 60;
+const WEEK = 7n * 24n * 60n * 60n; // the delays are uint256: bigint
 const LINT = 10n ** 18n;
 
 describe("Ignition deployment (BountyManagerModule)", async () => {
@@ -37,9 +37,9 @@ describe("Ignition deployment (BountyManagerModule)", async () => {
     const { bountyManager } = await networkHelpers.loadFixture(deployModule);
 
     assert.equal(await bountyManager.read.maxReviewersCount(), 5);
-    assert.equal(await bountyManager.read.minDelayForReviewersRegistration(), 4 * WEEK);
-    assert.equal(await bountyManager.read.minDelayForOpenBounty(), 4 * WEEK);
-    assert.equal(await bountyManager.read.minDelayForBountyReview(), 4 * WEEK);
+    assert.equal(await bountyManager.read.minDelayForReviewersRegistration(), 4n * WEEK);
+    assert.equal(await bountyManager.read.minDelayForOpenBounty(), 4n * WEEK);
+    assert.equal(await bountyManager.read.minDelayForBountyReview(), 4n * WEEK);
     assert.equal(await bountyManager.read.minReviewersFees(), 100n * LINT);
     assert.equal(await bountyManager.read.reviewersStake(), 50n * LINT);
     assert.equal(await bountyManager.read.huntersStake(), 50n * LINT);

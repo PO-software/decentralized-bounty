@@ -7,14 +7,15 @@ struct Bounty {
     uint8 reviewersMaxCount;
     uint8 bestScore;
     address currentWinner;
-    uint40 reviewersRegistrationDeadline;
-    uint40 openBountyDeadline;
     address owner;
-    uint40 reviewDeadline;
-    uint256 reviewersFees;
-    uint256 reviewersStake;
-    uint256 huntersStake;
-    uint256[4] rewardLadder;
+    uint reviewersRegistrationDeadline;
+    uint openBountyDeadline;
+    uint reviewDeadline;
+    uint reviewersFees;
+    uint reviewersStake;
+    uint huntersStake;
+    uint submissionCount;
+    uint[4] rewardLadder;
 }
 
 enum BountyState {
