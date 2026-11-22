@@ -83,10 +83,9 @@ an earlier approval still covers it).
 ### Joining a bounty locally
 
 A wallet can take a reviewer seat once the admin (account #1) has added it on the admin page,
-while the bounty is in *reviewers join*: the contract refuses reviewers after the registration end. Joining locks the bounty's reviewer stake (50 LINT by
-default), so buy LINT in the shop first. The wallet asks for two confirmations, like creating a
-bounty: approve the stake, then join. The bounty's owner can't take a seat. When the last seat
-is taken, the bounty opens right away.
+while the bounty is in *reviewers join*: the contract refuses reviewers after the registration
+end. Joining locks no LINT, so it is a single confirmation in the wallet. The bounty's owner
+can't take a seat. When the last seat is taken, the bounty opens right away.
 
 ### Submitting a fix locally
 

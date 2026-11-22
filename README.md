@@ -20,7 +20,6 @@ flowchart LR
     A["1 · Owner opens a GitHub issue<br/>and locks a LINT reward ladder"] --> B["2 · Reviewers from the pool<br/>take seats by staking LINT"]
     B --> C["3 · Hunters stake a little LINT<br/>and submit their PR"]
     C --> D["4 · Reviewers score each PR<br/>final score = median"]
-    D -->|"top tier reached"| E["💰 Hunter paid immediately"]
     D -->|"deadline + review period"| F["⏱️ Automatic closing:<br/>best PR paid its tier,<br/>rest refunded to owner"]
 ```
 
@@ -48,10 +47,10 @@ submit until the deadline, then reviewers finish scoring.
 |---|---|
 | **Admin** | Manages the global reviewer pool and the LINT shop |
 | **Bounty owner** | Buys LINT, creates bounties linked to GitHub issues |
-| **Reviewer** | Stakes LINT to take a seat on a bounty, scores PRs, earns a fee (loses the stake if they don't do the job) |
+| **Reviewer** | Vetted by the admin; takes a seat on a bounty (no LINT locked), scores PRs, earns a fee |
 | **Hunter** | Stakes a little LINT and submits a PR; earns the reward of the tier reached. The stake is refunded at closing, unless the PR scores 0 (then it is burned) |
 
-Reviewer reputation (no-shows, distance from the median) is computed from on-chain
+Reviewer reputation (submissions missed, distance from the median) is computed from on-chain
 events and shown in the app.
 
 ## Architecture at a glance
@@ -91,13 +90,14 @@ automation/  (planned) KeeperHub workflow export + backup keeper that close expi
 things stand).
 
 - **Contracts:** LINT and its shop; the reviewer pool and the bounty rules (admin); creating a
-  bounty, taking a reviewer seat, submitting a pull request, scoring it, with the median.
-  165 tests. See [contracts/README.md](contracts/README.md).
+  bounty, taking a reviewer seat, submitting a fix in two steps (lock the commit, then send the
+  pull request), scoring it with the median, and the closing states (`openReview`,
+  `finalize`, with the winner), a cap of submissions per bounty. 219 tests. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
   on GitHub), bounty creation with an interactive schedule, the LINT shop, the profile's
   purchases and the admin page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Next:** closing and payouts (early close, `finalize`, claims), the scoring page, reputation,
-  automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
+- **Next:** the result and payouts at closing (`finalize`, claims), the scoring page,
+  reputation, automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
 
 ## License
 

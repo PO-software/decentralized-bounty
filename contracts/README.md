@@ -24,9 +24,13 @@ ignition/
 
 `BountyManager` today: the admin manages the reviewer pool and the bounty rules; an owner
 creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
-submit a pull request and its commit (`submit`), reviewers score it (`review`, with the median
-once every seat has scored). **Planned:** early close at the top tier, `finalize`, the claims,
-leaving and cancelling, `nextFinalizable()`.
+lock a commit then send its pull request (`preRegisterSubmission`, `submit`), reviewers score it
+(`review`, with the median), and anyone moves a bounty to review after its deadline
+(`openReview`) and closes it after its review end (`finalize`, which cancels a bounty whose
+seats never filled); the keeper finds them with `nextReviewable()` and `nextFinalizable()`.
+`finalize` records the winner (the highest final score, a tie to the earliest submission).
+**Planned:** the payouts and claims at closing, leaving and cancelling. There is no early
+close: a bounty always waits for its review end.
 
 ## Commands
 
@@ -50,11 +54,11 @@ LINT base units as strings ending in `n`, e.g. `"100000000000000000000n"` for 10
 | Parameter | Default |
 |---|---|
 | `maxReviewersCount` | 5 |
+| `maxSubmissionsCount` | 2000 per bounty (the admin can set 1 to 4,000) |
 | `minDelayForReviewersRegistration` | 4 weeks |
 | `minDelayForOpenBounty` | 4 weeks |
 | `minDelayForBountyReview` | 4 weeks |
 | `minReviewersFees` | 100 LINT per reviewer |
-| `reviewersStake` | 50 LINT |
 | `huntersStake` | 50 LINT |
 
 **Local chain** (the frontend README has the full walkthrough):
