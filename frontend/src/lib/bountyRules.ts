@@ -28,18 +28,21 @@ export function validateFee(input: string, min: bigint): FeeResult {
   return min === 0n ? { ok: true, units: 0n } : { ok: false, error: `At least ${formatToken(min)} LINT per reviewer` };
 }
 
-/** What a bounty rule's admin field holds: a seat count, a duration in days, or a LINT amount. */
-export type RuleKind = "seats" | "days" | "lint";
+/** What a bounty rule's admin field holds: a seat count, a submission cap, a duration in days, or a LINT amount. */
+export type RuleKind = "seats" | "submissions" | "days" | "lint";
 
 export type RuleInput = { ok: true; value: bigint } | { ok: false; error?: string };
 
 const MAX_UINT8 = 255;
+/** setMaxSubmissionsCount's upper bound: it keeps finalize, which loops over every submission, within a transaction's gas. */
+export const MAX_SUBMISSIONS_LIMIT = 4000;
 const MAX_UINT32 = 2n ** 32n - 1n;
 const SECONDS_PER_DAY = 86400;
 
 /**
  * An admin's new value for a bounty rule, checked like the contract does (odd max seats,
- * from `minSeats`), plus the type's range (uint8 seats, uint32 seconds). Durations are typed
+ * from `minSeats`; a submission cap from 1 to 4,000), plus the type's range (uint8 seats,
+ * uint32 seconds). Durations are typed
  * in days and stored in whole seconds; 0 days is refused, since a bounty would then skip
  * the phase. Empty: invalid without a message.
  */
@@ -51,6 +54,12 @@ export function parseRuleInput(kind: RuleKind, input: string, minSeats: number):
     const n = /^\d+$/.test(text) ? Number(text) : NaN;
     if (n >= minSeats && n <= MAX_UINT8 && n % 2 === 1) return { ok: true, value: BigInt(n) };
     return { ok: false, error: `An odd number from ${minSeats} to ${MAX_UINT8}` };
+  }
+
+  if (kind === "submissions") {
+    const n = /^\d+$/.test(text) ? Number(text) : NaN;
+    if (n >= 1 && n <= MAX_SUBMISSIONS_LIMIT) return { ok: true, value: BigInt(n) };
+    return { ok: false, error: `A whole number from 1 to ${MAX_SUBMISSIONS_LIMIT.toLocaleString("en-US")}` };
   }
 
   if (kind === "days") {

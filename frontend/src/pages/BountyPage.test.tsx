@@ -53,7 +53,6 @@ const OPEN: BountyView = {
   reviewerSeats: 3,
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
-  reviewerStake: 20n * LINT,
   hunterStake: 5n * LINT,
   issueUrl: ISSUE,
   createdAt: NOW - 5n * WEEK,
@@ -135,7 +134,6 @@ function setup(
   });
   vi.mocked(useTokenBalance).mockReturnValue(wallet.balance ?? 100n * LINT);
   vi.mocked(useJoinBounty).mockReturnValue({
-    approval: { status: "idle" },
     state: { status: "idle" },
     join,
     reset: () => {},
@@ -172,9 +170,9 @@ describe("BountyPage", () => {
     expect(rewards).toEqual(["100 LINT", "200 LINT", "300 LINT", "400 LINT"]);
 
     const reviewerHeaders = within(reviewersTable).getAllByRole("columnheader").map((cell) => cell.textContent);
-    expect(reviewerHeaders).toEqual(["joined", "fee per reviewer", "fees in total", "stake per reviewer"]);
+    expect(reviewerHeaders).toEqual(["joined", "fee per reviewer", "fees in total"]);
     const reviewers = within(reviewersTable).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(reviewers).toEqual(["3 / 3", "5 LINT", "15 LINT", "20 LINT"]);
+    expect(reviewers).toEqual(["3 / 3", "5 LINT", "15 LINT"]);
     expect(within(screen.getByRole("list", { name: "reviewers who joined" })).getByText(USER2)).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { level: 2, name: "Submissions" })).toBeInTheDocument();
@@ -227,17 +225,17 @@ describe("BountyPage", () => {
     expect(screen.getByRole("list", { name: "reviewers who joined" })).toHaveTextContent(`${USER2} (you)`);
   });
 
-  it("offers a pool reviewer a free seat while reviewers join, for the bounty's own stake", async () => {
+  it("offers a pool reviewer a free seat while reviewers join, with no LINT to lock", async () => {
     setup("4", { bounties: [JOINING] }, { read: reviewer3 });
 
-    expect(screen.getByText("Lock 20 LINT as your stake to take one of the 2 free seats.", { exact: false })).toBeInTheDocument();
-    expect(screen.getByText("you have 100 LINT")).toBeInTheDocument();
+    expect(
+      screen.getByText("Take one of the 2 free seats: joining locks no LINT. You earn the 5 LINT fee for scoring the submissions."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/stake/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approve/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "join as reviewer" }));
 
-    expect(join).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: 4n, reviewerStake: 20n * LINT }),
-      expect.any(Function),
-    );
+    expect(join).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 4n }), expect.any(Function));
   });
 
   it.each([
@@ -252,12 +250,11 @@ describe("BountyPage", () => {
     expect(screen.queryByRole("button", { name: "join as reviewer" })).not.toBeInTheDocument();
   });
 
-  it("asks for LINT first when the wallet holds less than the stake", () => {
-    setup("4", { bounties: [JOINING] }, { read: reviewer3, balance: 5n * LINT });
+  it("lets a reviewer who holds no LINT join", () => {
+    setup("4", { bounties: [JOINING] }, { read: reviewer3, balance: 0n });
 
-    expect(screen.getByRole("button", { name: "join as reviewer" })).toBeDisabled();
-    expect(screen.getByText("You have only 5 LINT.", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buy LINT in the shop" })).toHaveAttribute("href", "/shop");
+    expect(screen.getByRole("button", { name: "join as reviewer" })).toBeEnabled();
+    expect(screen.queryByRole("link", { name: "Buy LINT in the shop" })).not.toBeInTheDocument();
   });
 
   it("offers to switch networks instead of joining from the wrong one", () => {

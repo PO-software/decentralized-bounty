@@ -8,11 +8,11 @@ import { useTx } from "./useTx";
 /** The bounty rules the admin can change, named like their BountyRules field. */
 export type RuleKey =
   | "maxReviewers"
+  | "maxSubmissions"
   | "registrationDelay"
   | "openDelay"
   | "reviewDelay"
   | "minFee"
-  | "reviewerStake"
   | "hunterStake";
 
 /** Admin writes: the reviewer whitelist and bounty rules (bounty manager), and the shop's ETH. */
@@ -59,6 +59,8 @@ export function useAdminActions(
       switch (key) {
         case "maxReviewers":
           return writeContractAsync({ ...call, functionName: "setMaxReviewersCount", args: [Number(value)] });
+        case "maxSubmissions":
+          return writeContractAsync({ ...call, functionName: "setMaxSubmissionsCount", args: [Number(value)] });
         case "registrationDelay":
           return writeContractAsync({ ...call, functionName: "setMinDelayForReviewersRegistration", args: [value] });
         case "openDelay":
@@ -67,8 +69,6 @@ export function useAdminActions(
           return writeContractAsync({ ...call, functionName: "setMinDelayForBountyReview", args: [value] });
         case "minFee":
           return writeContractAsync({ ...call, functionName: "setMinReviewersFees", args: [value] });
-        case "reviewerStake":
-          return writeContractAsync({ ...call, functionName: "setReviewersStake", args: [value] });
         case "hunterStake":
           return writeContractAsync({ ...call, functionName: "setHuntersStake", args: [value] });
       }

@@ -43,16 +43,6 @@
   margin: 0;
 }
 
-.hint {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-.errorText {
-  color: var(--error-text);
-}
-
 .button {
   margin-top: 12px;
   padding: 10px 20px;

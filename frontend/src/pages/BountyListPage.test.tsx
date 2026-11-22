@@ -40,7 +40,6 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint, p: Partial<Boun
   reviewerSeats: id === 2n ? 5 : 3,
   reviewersJoined: 0,
   reviewerFee: 5n * 10n ** 18n,
-  reviewerStake: 20n * 10n ** 18n,
   hunterStake: 5n * 10n ** 18n,
   issueUrl: issue(Number(id)),
   createdAt,

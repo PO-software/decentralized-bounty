@@ -35,6 +35,8 @@ const contractErrors: Partial<Record<string, string>> = {
   NotSubmissionOwner: "This submission belongs to another wallet.",
   PrUrlRequired: "Enter your pull request's address.",
   SubmissionNotFound: "This submission doesn't exist.",
+  SubmissionsLimitReached: "This bounty is full: it already has the most submissions allowed.",
+  InvalidMaxSubmissionsCount: "The submission cap must be a whole number from 1 to 4,000.",
   SubmissionNotOpenedForReview: "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",
   // Raised by the token, inside createBounty, reviewerJoinBounty and preRegisterSubmission.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",

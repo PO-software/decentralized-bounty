@@ -91,7 +91,6 @@ const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   rewardLadder: [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT],
   reviewerSeats: 3,
   reviewersJoined: 0,
-  reviewerStake: 20n * LINT,
   hunterStake: 5n * LINT,
   reviewerFee: 5n * LINT,
   issueUrl: "https://github.com/ACME/Vault/issues/12",

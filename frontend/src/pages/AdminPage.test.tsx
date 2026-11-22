@@ -102,8 +102,8 @@ function setup(overrides: Overrides = {}) {
     reviewDelay: 3n * 86400n,
     minReviewers: 3,
     maxReviewers: 5,
+    maxSubmissions: 2000,
     minFee: 5n * LINT,
-    reviewerStake: 20n * LINT,
     hunterStake: 5n * LINT,
     refetch: mocks.refetchRules,
   });
@@ -308,16 +308,23 @@ describe("AdminPage", () => {
   describe("bounty rules", () => {
     it.each([
       ["max seats", "5"],
+      ["max submissions", "2,000"],
       ["reviewers registration", "28 days"],
       ["minimum open time", "28 days"],
       ["minimum review time", "3 days"],
       ["min fee per reviewer", "5 LINT"],
-      ["reviewer stake", "20 LINT"],
       ["hunter stake", "5 LINT"],
     ])("shows the current %s: %s", (rule, current) => {
       setup();
 
       expect(within(ruleRow(rule)).getByText(current, { exact: true })).toBeInTheDocument();
+    });
+
+    it("has no reviewer stake any more: a seat is free", () => {
+      setup();
+
+      expect(within(rulesCard()).queryByText("reviewer stake")).not.toBeInTheDocument();
+      expect(within(rulesCard()).queryByRole("textbox", { name: "new reviewer stake" })).not.toBeInTheDocument();
     });
 
     it("says the minimum seat count is fixed and that only new bounties follow a change", () => {
@@ -327,13 +334,30 @@ describe("AdminPage", () => {
       expect(within(rulesCard()).getByText(/Only bounties created after a change follow it/)).toBeInTheDocument();
     });
 
+    it("says the submission cap applies to every bounty at once, open ones included", () => {
+      setup();
+
+      expect(
+        within(rulesCard()).getByText(/The submission cap is the exception: it applies at once to every bounty, open ones included\./),
+      ).toBeInTheDocument();
+    });
+
+    it("explains a submission cap out of range and doesn't send it", async () => {
+      const { user } = setup();
+
+      await user.type(within(ruleRow("max submissions")).getByRole("textbox", { name: "new max submissions" }), "5000");
+
+      expect(within(ruleRow("max submissions")).getByText("A whole number from 1 to 4,000")).toBeInTheDocument();
+      expect(within(ruleRow("max submissions")).getByRole("button", { name: "save" })).toBeDisabled();
+    });
+
     it.each([
       ["max seats", "7", "maxReviewers", 7n],
+      ["max submissions", "3000", "maxSubmissions", 3000n],
       ["reviewers registration", "0.5", "registrationDelay", 43200n],
       ["minimum open time", "14", "openDelay", 14n * 86400n],
       ["minimum review time", "7", "reviewDelay", 7n * 86400n],
       ["min fee per reviewer", "2.5", "minFee", 25n * 10n ** 17n],
-      ["reviewer stake", "25", "reviewerStake", 25n * LINT],
       ["hunter stake", "0", "hunterStake", 0n],
     ] as const)("saves a new %s (%s) with its setter", async (rule, typed, key, value) => {
       const { user } = setup();
@@ -355,19 +379,19 @@ describe("AdminPage", () => {
 
     it("clears the saved field and reads the rules again once the change is confirmed", async () => {
       const { user } = setup();
-      const field = within(ruleRow("reviewer stake")).getByRole("textbox", { name: "new reviewer stake" });
+      const field = within(ruleRow("hunter stake")).getByRole("textbox", { name: "new hunter stake" });
       await user.type(field, "25");
 
-      act(() => callbacksPassedToActions().onRuleChanged("reviewerStake"));
+      act(() => callbacksPassedToActions().onRuleChanged("hunterStake"));
 
       expect(field).toHaveValue("");
       expect(mocks.refetchRules).toHaveBeenCalledOnce();
     });
 
     it("says what the rule is now once the change is confirmed", () => {
-      setup({ ruleTx: { status: "success", hash: HASH, result: { rule: "reviewerStake", value: 25n * LINT } } });
+      setup({ ruleTx: { status: "success", hash: HASH, result: { rule: "hunterStake", value: 25n * LINT } } });
 
-      expect(within(rulesCard()).getByText(/Reviewer stake is now 25 LINT\./)).toBeInTheDocument();
+      expect(within(rulesCard()).getByText(/Hunter stake is now 25 LINT\./)).toBeInTheDocument();
     });
 
     it("blocks every save while a rule change is pending", () => {

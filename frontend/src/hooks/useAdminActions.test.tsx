@@ -107,11 +107,11 @@ describe("useAdminActions", () => {
 
   it.each([
     ["maxReviewers", 7n, "setMaxReviewersCount", 7],
+    ["maxSubmissions", 3000n, "setMaxSubmissionsCount", 3000],
     ["registrationDelay", 86400n, "setMinDelayForReviewersRegistration", 86400n],
     ["openDelay", 43200n, "setMinDelayForOpenBounty", 43200n],
     ["reviewDelay", 259200n, "setMinDelayForBountyReview", 259200n],
     ["minFee", 10n ** 18n, "setMinReviewersFees", 10n ** 18n],
-    ["reviewerStake", 25n * 10n ** 18n, "setReviewersStake", 25n * 10n ** 18n],
     ["hunterStake", 0n, "setHuntersStake", 0n],
   ] as const)("changes the %s rule with %s, then refreshes the rules", async (rule, value, functionName, arg) => {
     const { result, onRuleChanged } = setup();

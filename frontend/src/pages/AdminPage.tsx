@@ -18,21 +18,21 @@ const busy = (state: TxState<unknown>) => state.status === "wallet" || state.sta
 /** The bounty manager's adjustable rules, in the order of the card. */
 const RULES: readonly { key: RuleKey; label: string; about: string; kind: RuleKind }[] = [
   { key: "maxReviewers", label: "max seats", about: "most reviewers a bounty can ask for", kind: "seats" },
+  { key: "maxSubmissions", label: "max submissions", about: "most submissions a bounty takes", kind: "submissions" },
   { key: "registrationDelay", label: "reviewers registration", about: "how long reviewers can join a new bounty", kind: "days" },
   { key: "openDelay", label: "minimum open time", about: "shortest time a bounty then stays open to submissions", kind: "days" },
   { key: "reviewDelay", label: "minimum review time", about: "shortest time reviewers then have to score", kind: "days" },
   { key: "minFee", label: "min fee per reviewer", about: "lowest fee an owner can offer each reviewer", kind: "lint" },
-  { key: "reviewerStake", label: "reviewer stake", about: "what a reviewer locks to take a seat", kind: "lint" },
   { key: "hunterStake", label: "hunter stake", about: "what a hunter locks to submit", kind: "lint" },
 ];
 
-const UNITS: Record<RuleKind, string> = { seats: "", days: "days", lint: "LINT" };
+const UNITS: Record<RuleKind, string> = { seats: "", submissions: "", days: "days", lint: "LINT" };
 
 /** A rule's value for display, in its field's unit. */
 function showRule(kind: RuleKind, value: bigint | number): string {
   if (kind === "days") return formatDays(BigInt(value));
   if (kind === "lint") return `${formatToken(BigInt(value))} LINT`;
-  return value.toString();
+  return Number(value).toLocaleString("en-US");
 }
 
 const ruleOf = (key: RuleKey) => RULES.find((rule) => rule.key === key)!;
@@ -225,8 +225,9 @@ export function AdminPage() {
             Bounty rules
           </h2>
           <p className={styles.muted}>
-            Only bounties created after a change follow it: each bounty keeps the fee, stakes and dates it was created
-            with. Seats start at {minSeats ?? "—"}, fixed in the contract.
+            Only bounties created after a change follow it: each bounty keeps the fee, hunter stake and dates it was
+            created with. The submission cap is the exception: it applies at once to every bounty, open ones included.
+            Seats start at {minSeats ?? "—"}, fixed in the contract.
           </p>
 
           {minSeats === undefined ? (
@@ -266,7 +267,7 @@ export function AdminPage() {
                         }}
                         disabled={ruleBusy}
                         autoComplete="off"
-                        inputMode={kind === "seats" ? "numeric" : "decimal"}
+                        inputMode={kind === "seats" || kind === "submissions" ? "numeric" : "decimal"}
                         placeholder="new value"
                         aria-invalid={error !== undefined}
                         aria-describedby={`rule-${key}-hint`}

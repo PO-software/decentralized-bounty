@@ -19,7 +19,6 @@ export type OnchainBounty = {
   /** Seats: the number of reviewers the bounty needs. */
   reviewersMaxCount: number;
   reviewersFees: bigint;
-  reviewersStake: bigint;
   huntersStake: bigint;
   reviewersRegistrationDeadline: bigint;
   openBountyDeadline: bigint;
@@ -38,8 +37,6 @@ export type BountyView = {
   reviewersJoined: number;
   /** Fee each reviewer earns, in LINT base units. */
   reviewerFee: bigint;
-  /** LINT each reviewer locks to take a seat, copied into the bounty when it was created. */
-  reviewerStake: bigint;
   /** LINT each hunter locks to submit, copied into the bounty when it was created. */
   hunterStake: bigint;
   issueUrl: string;
@@ -109,7 +106,6 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       reviewerSeats: bounty.reviewersMaxCount,
       reviewersJoined: bounty.reviewersCount,
       reviewerFee: bounty.reviewersFees,
-      reviewerStake: bounty.reviewersStake,
       hunterStake: bounty.huntersStake,
       issueUrl: creation.issueUrl,
       createdAt: creation.createdAt,

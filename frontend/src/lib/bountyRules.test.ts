@@ -72,6 +72,15 @@ describe("parseRuleInput", () => {
     }
   });
 
+  it("reads a submission cap: a whole number from 1 to 4,000, as the contract checks", () => {
+    expect(parseRuleInput("submissions", "2000", 3)).toEqual({ ok: true, value: 2000n });
+    expect(parseRuleInput("submissions", " 1 ", 3)).toEqual({ ok: true, value: 1n });
+    expect(parseRuleInput("submissions", "4000", 3)).toEqual({ ok: true, value: 4000n });
+    for (const bad of ["0", "4001", "65536", "2.5", "-3", "2k"]) {
+      expect(parseRuleInput("submissions", bad, 3)).toEqual({ ok: false, error: "A whole number from 1 to 4,000" });
+    }
+  });
+
   it("reads a duration in days, decimals allowed (comma too), as whole seconds", () => {
     expect(parseRuleInput("days", "28", 3)).toEqual({ ok: true, value: 28n * DAY });
     expect(parseRuleInput("days", "0.5", 3)).toEqual({ ok: true, value: DAY / 2n });
@@ -91,7 +100,7 @@ describe("parseRuleInput", () => {
     expect(parseRuleInput("lint", `0.${"1".repeat(19)}`, 3)).toEqual({ ok: false, error: "LINT has at most 18 decimals" });
   });
 
-  it.each(["seats", "days", "lint"] as const)("leaves an empty %s field invalid without a message", (kind) => {
+  it.each(["seats", "submissions", "days", "lint"] as const)("leaves an empty %s field invalid without a message", (kind) => {
     expect(parseRuleInput(kind, "  ", 3)).toEqual({ ok: false });
   });
 });

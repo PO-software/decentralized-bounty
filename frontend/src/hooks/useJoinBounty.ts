@@ -3,24 +3,20 @@ import { useWriteContract } from "wagmi";
 
 import { bountyManagerAbi, bountyManagerCallAbi } from "../contracts";
 import { UnexpectedReceiptError } from "../lib/errors";
-import { useLintApproval } from "./useLintApproval";
 import type { ReadChain } from "./useReadChain";
 import { useTx } from "./useTx";
 
 /**
- * Taking a reviewer seat locks the bounty's stake in the bounty manager, so it takes up to
- * two transactions: approve the stake (skipped when the allowance already covers it), then
- * reviewerJoinBounty, whose receipt must show this account joining this bounty.
+ * Taking a reviewer seat locks no LINT (reviewers are vetted by the admin), so it is one
+ * transaction: reviewerJoinBounty, whose receipt must show this account joining this bounty.
  */
 export function useJoinBounty(read: ReadChain) {
   const { writeContractAsync } = useWriteContract();
-  const approval = useLintApproval(read);
   const joining = useTx<{ bountyId: bigint }>(read);
 
-  async function join(bounty: { id: bigint; reviewerStake: bigint }, onJoined?: () => void): Promise<void> {
+  async function join(bounty: { id: bigint }, onJoined?: () => void): Promise<void> {
     const { deployment, account, chainId } = read;
     if (!deployment || !account) return;
-    if (!(await approval.ensure(bounty.reviewerStake))) return;
 
     await joining.run(
       () =>
@@ -43,14 +39,9 @@ export function useJoinBounty(read: ReadChain) {
   }
 
   return {
-    /** The approval transaction (step 1, when needed). */
-    approval: approval.state,
-    /** The reviewerJoinBounty transaction (step 2). */
+    /** The reviewerJoinBounty transaction. */
     state: joining.state,
     join,
-    reset: () => {
-      approval.reset();
-      joining.reset();
-    },
+    reset: joining.reset,
   };
 }

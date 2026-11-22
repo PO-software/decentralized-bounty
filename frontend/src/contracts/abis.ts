@@ -654,6 +654,11 @@ export const bountyManagerAbi = [
         "type": "uint8"
       },
       {
+        "internalType": "uint16",
+        "name": "_maxSubmissionsCount",
+        "type": "uint16"
+      },
+      {
         "internalType": "uint256",
         "name": "_minDelayForReviewersRegistration",
         "type": "uint256"
@@ -671,11 +676,6 @@ export const bountyManagerAbi = [
       {
         "internalType": "uint256",
         "name": "_minReviewersFees",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "_reviewersStake",
         "type": "uint256"
       },
       {
@@ -704,6 +704,11 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "BountyNotFinalizable",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "BountyNotFound",
     "type": "error"
   },
@@ -725,6 +730,11 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "InvalidBountyReviewDelay",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidMaxSubmissionsCount",
     "type": "error"
   },
   {
@@ -845,6 +855,11 @@ export const bountyManagerAbi = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "SubmissionsLimitReached",
+    "type": "error"
+  },
+  {
     "anonymous": false,
     "inputs": [
       {
@@ -912,6 +927,19 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "MaxReviewersCountChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newCount",
+        "type": "uint256"
+      }
+    ],
+    "name": "MaxSubmissionsCountChanged",
     "type": "event"
   },
   {
@@ -1047,19 +1075,6 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "ReviewerRemoved",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "newAmount",
-        "type": "uint256"
-      }
-    ],
-    "name": "ReviewersStakeChanged",
     "type": "event"
   },
   {
@@ -1272,6 +1287,19 @@ export const bountyManagerAbi = [
         "type": "uint256"
       }
     ],
+    "name": "finalize",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
     "name": "getBounty",
     "outputs": [
       {
@@ -1295,11 +1323,6 @@ export const bountyManagerAbi = [
             "internalType": "uint8",
             "name": "bestScore",
             "type": "uint8"
-          },
-          {
-            "internalType": "address",
-            "name": "currentWinner",
-            "type": "address"
           },
           {
             "internalType": "address",
@@ -1328,17 +1351,17 @@ export const bountyManagerAbi = [
           },
           {
             "internalType": "uint256",
-            "name": "reviewersStake",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "huntersStake",
             "type": "uint256"
           },
           {
             "internalType": "uint256",
             "name": "submissionCount",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "winningSubmissionId",
             "type": "uint256"
           },
           {
@@ -1376,6 +1399,19 @@ export const bountyManagerAbi = [
         "internalType": "uint8",
         "name": "",
         "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "maxSubmissionsCount",
+    "outputs": [
+      {
+        "internalType": "uint16",
+        "name": "",
+        "type": "uint16"
       }
     ],
     "stateMutability": "view",
@@ -1431,6 +1467,45 @@ export const bountyManagerAbi = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "nextFinalizable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "nextReviewable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "openReview",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -1540,19 +1615,6 @@ export const bountyManagerAbi = [
     "type": "function"
   },
   {
-    "inputs": [],
-    "name": "reviewersStake",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
     "inputs": [
       {
         "internalType": "uint256",
@@ -1574,6 +1636,19 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "setMaxReviewersCount",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint16",
+        "name": "_maxSubmissionsCount",
+        "type": "uint16"
+      }
+    ],
+    "name": "setMaxSubmissionsCount",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1626,19 +1701,6 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "setMinReviewersFees",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "_reviewersStake",
-        "type": "uint256"
-      }
-    ],
-    "name": "setReviewersStake",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

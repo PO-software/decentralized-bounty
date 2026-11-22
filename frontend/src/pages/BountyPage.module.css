@@ -54,6 +54,11 @@
   table-layout: fixed;
 }
 
+/* Three columns as wide as the four-column rewards table's. */
+.threeColumns {
+  width: 75%;
+}
+
 .table th {
   font-size: var(--fs-sm);
   padding: 0 12px 6px 0;

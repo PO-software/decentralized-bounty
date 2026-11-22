@@ -108,14 +108,13 @@ export function BountyPage() {
 
       <h2 className={styles.section}>Reviewers</h2>
       <div className={styles.tableWrap}>
-        {/* Four columns, like the rewards table: they line up under its tiers. */}
-        <table className={styles.table}>
+        {/* Three of the rewards table's four column widths, so they line up under its tiers. */}
+        <table className={`${styles.table} ${styles.threeColumns}`}>
           <thead>
             <tr>
               <th scope="col">joined</th>
               <th scope="col">fee per reviewer</th>
               <th scope="col">fees in total</th>
-              <th scope="col">stake per reviewer</th>
             </tr>
           </thead>
           <tbody>
@@ -125,7 +124,6 @@ export function BountyPage() {
               </td>
               <td className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</td>
               <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewerSeats))} LINT</td>
-              <td>{formatToken(bounty.reviewerStake)} LINT</td>
             </tr>
           </tbody>
         </table>

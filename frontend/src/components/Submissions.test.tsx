@@ -47,7 +47,6 @@ const BOUNTY: BountyView = {
   reviewerSeats: 3,
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
-  reviewerStake: 20n * LINT,
   hunterStake: 5n * LINT,
   issueUrl: "https://github.com/acme/vault/issues/42",
   createdAt: 1_790_000_000n,

@@ -37,6 +37,8 @@ const contractErrorsAbi = [
   { type: "error", name: "PrUrlRequired", inputs: [] },
   { type: "error", name: "CommitShaAddressHashRequired", inputs: [] },
   { type: "error", name: "SubmissionNotFound", inputs: [] },
+  { type: "error", name: "SubmissionsLimitReached", inputs: [] },
+  { type: "error", name: "InvalidMaxSubmissionsCount", inputs: [] },
   { type: "error", name: "SubmissionNotOpenedForReview", inputs: [] },
   {
     type: "error",
@@ -140,6 +142,8 @@ describe("describeTxError", () => {
     ["PrUrlRequired", "Enter your pull request's address."],
     ["CommitShaAddressHashRequired", "The commit to lock is missing: paste its hash again."],
     ["SubmissionNotFound", "This submission doesn't exist."],
+    ["SubmissionsLimitReached", "This bounty is full: it already has the most submissions allowed."],
+    ["InvalidMaxSubmissionsCount", "The submission cap must be a whole number from 1 to 4,000."],
     [
       "SubmissionNotOpenedForReview",
       "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",

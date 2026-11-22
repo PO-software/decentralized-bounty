@@ -14,10 +14,10 @@ export type BountyRules = {
   minReviewers?: number;
   /** maxReviewersCount. */
   maxReviewers?: number;
+  /** maxSubmissionsCount: the most submissions any bounty takes, applied at once to open bounties too. */
+  maxSubmissions?: number;
   /** minReviewersFees: the lowest fee per reviewer, in LINT base units. */
   minFee?: bigint;
-  /** reviewersStake: what each reviewer of a new bounty locks to take a seat, in LINT base units. */
-  reviewerStake?: bigint;
   /** huntersStake: what each hunter of a new bounty locks to submit, in LINT base units. */
   hunterStake?: bigint;
   /** Reads them again, e.g. after the admin changed one. */
@@ -39,8 +39,8 @@ export function useBountyRules(read: ReadChain): BountyRules {
       { address, abi: bountyManagerAbi, functionName: "minDelayForBountyReview", chainId },
       { address, abi: bountyManagerAbi, functionName: "MIN_REVIEWERS_COUNT", chainId },
       { address, abi: bountyManagerAbi, functionName: "maxReviewersCount", chainId },
+      { address, abi: bountyManagerAbi, functionName: "maxSubmissionsCount", chainId },
       { address, abi: bountyManagerAbi, functionName: "minReviewersFees", chainId },
-      { address, abi: bountyManagerAbi, functionName: "reviewersStake", chainId },
       { address, abi: bountyManagerAbi, functionName: "huntersStake", chainId },
     ],
     query: { enabled: address !== undefined },
@@ -48,7 +48,7 @@ export function useBountyRules(read: ReadChain): BountyRules {
   const refetch = () => void query.refetch();
 
   if (!query.data) return { refetch };
-  const [registrationDelay, openDelay, reviewDelay, minReviewers, maxReviewers, minFee, reviewerStake, hunterStake] =
+  const [registrationDelay, openDelay, reviewDelay, minReviewers, maxReviewers, maxSubmissions, minFee, hunterStake] =
     query.data;
   return {
     registrationDelay,
@@ -56,8 +56,8 @@ export function useBountyRules(read: ReadChain): BountyRules {
     reviewDelay,
     minReviewers,
     maxReviewers,
+    maxSubmissions,
     minFee,
-    reviewerStake,
     hunterStake,
     refetch,
   };
