@@ -11,10 +11,9 @@ struct Bounty {
     uint openBountyDeadline;
     uint reviewDeadline;
     uint reviewersFees;
-    uint reviewersStake;
     uint huntersStake;
     uint submissionCount;
-    uint winningSubmisionId;
+    uint winningSubmissionId;
     uint[4] rewardLadder;
 }
 

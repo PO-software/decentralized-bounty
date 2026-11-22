@@ -13,11 +13,11 @@ export default buildModule("BountyManagerModule", (m) => {
   // to bounties created afterwards. Override any of them in the parameters file
   // (bigint amounts as strings ending in "n", e.g. "5000000000000000000n").
   const maxReviewersCount = m.getParameter("maxReviewersCount", 5);
+  const maxSubmissionsCount = m.getParameter("maxSubmissionsCount", 2000); // per bounty
   const minDelayForReviewersRegistration = m.getParameter("minDelayForReviewersRegistration", 4 * WEEK);
   const minDelayForOpenBounty = m.getParameter("minDelayForOpenBounty", 4 * WEEK);
   const minDelayForBountyReview = m.getParameter("minDelayForBountyReview", 4 * WEEK);
   const minReviewersFees = m.getParameter("minReviewersFees", 100n * LINT); // per reviewer
-  const reviewersStake = m.getParameter("reviewersStake", 50n * LINT);
   const huntersStake = m.getParameter("huntersStake", 50n * LINT);
 
   // The shop deploys LintToken in its constructor; read its address back so
@@ -28,11 +28,11 @@ export default buildModule("BountyManagerModule", (m) => {
   const bountyManager = m.contract("BountyManager", [
     admin,
     maxReviewersCount,
+    maxSubmissionsCount,
     minDelayForReviewersRegistration,
     minDelayForOpenBounty,
     minDelayForBountyReview,
     minReviewersFees,
-    reviewersStake,
     huntersStake,
     lintToken,
   ]);

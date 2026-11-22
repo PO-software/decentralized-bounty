@@ -10,6 +10,7 @@ library Errors {
     error MalformedRewardLadder();
     error BountyNotFound();
     error InvalidReviewersCount();
+    error InvalidMaxSubmissionsCount();
     error InvalidOpenDelay();
     error InvalidBountyReviewDelay();
     error ReviewersFeesTooLow();
@@ -19,6 +20,7 @@ library Errors {
     error OwnerCannotSubmit();
     error ReviewerCannotSubmit();
     error AlreadySubmitted();
+    error SubmissionsLimitReached();
     error CommitShaAddressHashRequired();
     error CommitShaRequired();
     error CommitShaMismatch();

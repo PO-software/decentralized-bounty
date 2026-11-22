@@ -10,11 +10,11 @@ library Events {
     event BountyCreated(address indexed owner, uint indexed id, string issueUrl);
     event BountyStatusUpdate(uint indexed id, BountyState state);
     event MaxReviewersCountChanged(uint8 newCount);
+    event MaxSubmissionsCountChanged(uint newCount);
     event MinDelayForReviewersRegistrationChanged(uint newDelay);
     event MinDelayForOpenBountyChanged(uint newDelay);
     event MinDelayForBountyReviewChanged(uint newDelay);
     event MinReviewersFeesChanged(uint newAmount);
-    event ReviewersStakeChanged(uint newAmount);
     event HuntersStakeChanged(uint newAmount);
     event ReviewerJoinedBounty(address indexed reviewer, uint indexed bountyId);
     event SubmissionPreRegistered(address indexed hunter, uint indexed bountyId, uint indexed submissionId);

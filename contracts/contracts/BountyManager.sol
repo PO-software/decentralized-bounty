@@ -13,12 +13,12 @@ contract BountyManager is Ownable2Step {
 
     uint8 public constant MIN_REVIEWERS_COUNT = 3;
     uint8 public maxReviewersCount;
+    uint16 public maxSubmissionsCount;
     uint public minDelayForReviewersRegistration;
     uint public minDelayForOpenBounty;
     uint public minDelayForBountyReview;
     uint public bountyCount;
     uint public minReviewersFees;
-    uint public reviewersStake;
     uint public huntersStake;
     LintToken public immutable token;
 
@@ -33,20 +33,20 @@ contract BountyManager is Ownable2Step {
     constructor(
         address owner,
         uint8 _maxReviewersCount,
+        uint16 _maxSubmissionsCount,
         uint _minDelayForReviewersRegistration,
         uint _minDelayForOpenBounty,
         uint _minDelayForBountyReview,
         uint _minReviewersFees,
-        uint _reviewersStake,
         uint _huntersStake,
         LintToken _token
     ) Ownable(owner) {
         _setMaxReviewersCount(_maxReviewersCount);
+        maxSubmissionsCount = _maxSubmissionsCount;
         minDelayForReviewersRegistration = _minDelayForReviewersRegistration;
         minDelayForOpenBounty = _minDelayForOpenBounty;
         minDelayForBountyReview = _minDelayForBountyReview;
         minReviewersFees = _minReviewersFees;
-        reviewersStake = _reviewersStake;
         huntersStake = _huntersStake;
         token = _token;
     }
@@ -80,6 +80,16 @@ contract BountyManager is Ownable2Step {
         return _bounties[bountyId];
     }
 
+    function nextReviewable() external view returns (uint) {
+        for (uint id = 1; id <= bountyCount; id++) {
+            if (_isReviewable(_bounties[id])) {
+                return id;
+            }
+        }
+
+        return 0;
+    }
+
     function nextFinalizable() external view returns (uint) {
         for (uint id = 1; id <= bountyCount; id++) {
             if (_isFinalizable(_bounties[id])) {
@@ -94,6 +104,13 @@ contract BountyManager is Ownable2Step {
 
     function setMaxReviewersCount(uint8 _maxReviewersCount) external onlyOwner {
         _setMaxReviewersCount(_maxReviewersCount);
+    }
+
+    function setMaxSubmissionsCount(uint16 _maxSubmissionsCount) external onlyOwner {
+        require(_maxSubmissionsCount > 0 && _maxSubmissionsCount <= 4000, Errors.InvalidMaxSubmissionsCount());
+        maxSubmissionsCount = _maxSubmissionsCount;
+
+        emit Events.MaxSubmissionsCountChanged(_maxSubmissionsCount);
     }
 
     function setMinDelayForReviewersRegistration(uint _minDelayForReviewersRegistration) external onlyOwner {
@@ -120,12 +137,6 @@ contract BountyManager is Ownable2Step {
         emit Events.MinReviewersFeesChanged(_minReviewersFees);
     }
 
-    function setReviewersStake(uint _reviewersStake) external onlyOwner {
-        reviewersStake = _reviewersStake;
-
-        emit Events.ReviewersStakeChanged(_reviewersStake);
-    }
-
     function setHuntersStake(uint _huntersStake) external onlyOwner {
         huntersStake = _huntersStake;
 
@@ -150,7 +161,10 @@ contract BountyManager is Ownable2Step {
         uint8 seen;
         for (uint8 tier = 0; tier < 5; tier++) {
             seen += tierScore[tier];
-            if (seen >= rank) return tier;
+
+            if (seen >= rank) {
+                return tier;
+            }
         }
 
         return 0;
@@ -168,28 +182,62 @@ contract BountyManager is Ownable2Step {
         return false;
     }
 
-    function _finalize(Bounty storage bounty) private {
+    function _isReviewable(Bounty storage bounty) private view returns (bool) {
+        if (bounty.state == BountyState.Open) {
+            return block.timestamp > bounty.openBountyDeadline;
+        }
+
+        return false;
+    }
+
+    function _openReview(uint bountyId) private {
+        Bounty storage bounty = _bounties[bountyId];
+        require(_isReviewable(bounty), Errors.BountyNotFinalizable());
+
+        bounty.state = BountyState.ReviewInProgress;
+
+        emit Events.BountyStatusUpdate(bountyId, BountyState.ReviewInProgress);
+    }
+
+    function _finalize(uint bountyId) private {
+        Bounty storage bounty = _bounties[bountyId];
         require(_isFinalizable(bounty), Errors.BountyNotFinalizable());
 
         if (bounty.state == BountyState.ReviewersRegistration) {
-            _cancel(bounty);
+            bounty.state = BountyState.Cancelled;
+
+            emit Events.BountyStatusUpdate(bountyId, BountyState.Cancelled);
         }
 
         if (bounty.state == BountyState.ReviewInProgress) {
-            _computeResult(bounty);
+            address winner;
+            (winner, bounty.winningSubmissionId, bounty.bestScore) = _computeWinner(bountyId, bounty);
+
+            bounty.state = BountyState.Closed;
+
+            emit Events.BountyStatusUpdate(bountyId, BountyState.Closed);
         }
     }
 
-    function _cancel(Bounty storage bounty) private {
-        bounty.state = BountyState.Cancelled;
-    }
-
-    function _computeResult(Bounty storage bounty) private {
+    function _computeWinner(uint bountyId, Bounty storage bounty) private view returns (address, uint, uint8) {
+        address winner;
+        uint winningSubmissionId;
+        uint8 winnerTier;
 
         for (uint id = 1; id <= bounty.submissionCount; id++) {
+            Submission storage submission = _submissions[bountyId][id];
+            if (submission.tier > winnerTier) {
+                winner = submission.owner;
+                winningSubmissionId = id;
+                winnerTier = submission.tier;
 
+                if (submission.tier == 4) {
+                    break;
+                }
+            }
         }
 
+        return (winner, winningSubmissionId, winnerTier);
     }
 
     /* EXTERNAL FUNCTIONS */
@@ -242,10 +290,9 @@ contract BountyManager is Ownable2Step {
             reviewersCount: 0,
             reviewersMaxCount: reviewersMaxCount,
             reviewersFees: reviewersFees,
-            reviewersStake: reviewersStake,
             huntersStake: huntersStake,
             submissionCount: 0,
-            winningSubmisionId: 0
+            winningSubmissionId: 0
         });
 
         token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
@@ -269,8 +316,6 @@ contract BountyManager is Ownable2Step {
             emit Events.BountyStatusUpdate(bountyId, BountyState.Open);
         }
 
-        token.transferFrom(msg.sender, address(this), bounty.reviewersStake);
-
         emit Events.ReviewerJoinedBounty(msg.sender, bountyId);
     }
 
@@ -284,6 +329,7 @@ contract BountyManager is Ownable2Step {
         require(msg.sender != bounty.owner, Errors.OwnerCannotSubmit());
         require(_bountyReviewers[bountyId][msg.sender] == false, Errors.ReviewerCannotSubmit());
         require(!_bountyHunters[bountyId][msg.sender], Errors.AlreadySubmitted());
+        require(bounty.submissionCount < maxSubmissionsCount, Errors.SubmissionsLimitReached());
 
         _bountyHunters[bountyId][msg.sender] = true;
 
@@ -352,17 +398,12 @@ contract BountyManager is Ownable2Step {
         submission.tierScore[score]++;
         submission.reviewersScored[msg.sender] = true;
 
+        submission.tier = _computeMedian(submission.tierScore, submission.scoreCount);
+
         if (bounty.reviewersMaxCount == submission.scoreCount) {
-            submission.tier = _computeMedian(submission.tierScore, submission.scoreCount);
             submission.state = SubmissionState.ReviewDone;
 
             emit Events.SubmissionStatusUpdate(bountyId, submissionId, SubmissionState.ReviewDone);
-
-            if (submission.tier == 4) {
-                bounty.bestScore = 4;
-                bounty.winningSubmisionId = submissionId;
-                _finalize(bounty);
-            }
         } else if (submission.state == SubmissionState.OpenForReview) {
             submission.state = SubmissionState.ReviewInProgress;
 
@@ -372,7 +413,11 @@ contract BountyManager is Ownable2Step {
         emit Events.SubmissionReviewed(msg.sender, bountyId, submissionId, score);
     }
 
+    function openReview(uint bountyId) external validBountyId(bountyId) {
+        _openReview(bountyId);
+    }
+
     function finalize(uint bountyId) external validBountyId(bountyId) {
-        _finalize(_bounties[bountyId]);
+        _finalize(bountyId);
     }
 }
