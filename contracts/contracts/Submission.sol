@@ -3,6 +3,7 @@ pragma solidity 0.8.34;
 
 struct Submission {
     SubmissionState state;
+    bool claimed;
     uint8 tier;
     uint8 scoreCount;
     address owner;

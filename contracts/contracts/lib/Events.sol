@@ -21,4 +21,9 @@ library Events {
     event SubmissionOpened(address indexed hunter, uint indexed bountyId, uint indexed submissionId, bytes20 commitSha, string prUrl);
     event SubmissionReviewed(address indexed reviewer, uint indexed bountyId, uint indexed submissionId, uint8 score);
     event SubmissionStatusUpdate(uint indexed bountyId, uint indexed submissionId, SubmissionState state);
+    event SubmissionClaimed(address indexed hunter, uint indexed bountyId, uint indexed submissionId, uint claimedAmount);
+    event ReviewerBountyClaimed(address indexed reviewer, uint indexed bountyId, uint claimedAmount);
+    event OwnerBountyClaimed(address indexed owner, uint indexed bountyId, uint claimedAmount);
+    event BountyWinner(uint indexed bountyId, address indexed winner, uint8 winnerTier);
+    event NoBountyWinner(uint indexed bountyId);
 }

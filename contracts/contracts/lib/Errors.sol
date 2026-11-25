@@ -26,7 +26,6 @@ library Errors {
     error CommitShaMismatch();
     error SubmissionNotOpened();
     error ReviewNotOpened();
-    error NotReviewerOfThisBounty();
     error SubmissionNotFound();
     error PrUrlRequired();
     error NotSubmissionOwner();
@@ -34,4 +33,10 @@ library Errors {
     error NotAValidScore();
     error SubmissionNotOpenedForReview();
     error BountyNotFinalizable();
+    error BountyNotClosed();
+    error SubmissionAlreadyClaimed();
+    error SubmissionStakeBurned();
+    error BountyAlreadyClaimed();
+    error NotBountyOwner();
+    error NotBountyReviewer();
 }

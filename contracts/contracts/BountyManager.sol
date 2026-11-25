@@ -2,6 +2,7 @@
 pragma solidity 0.8.34;
 
 import "@openzeppelin/contracts/access/Ownable2Step.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./Bounty.sol";
 import "./Submission.sol";
 import "./lib/Events.sol";
@@ -9,6 +10,8 @@ import "./lib/Errors.sol";
 import "./token/LintToken.sol";
 
 contract BountyManager is Ownable2Step {
+    using SafeERC20 for LintToken;
+
     /* STORAGE */
 
     uint8 public constant MIN_REVIEWERS_COUNT = 3;
@@ -27,6 +30,7 @@ contract BountyManager is Ownable2Step {
     mapping(uint => mapping(address => bool)) private _bountyReviewers;
     mapping(uint => mapping(uint => Submission)) private _submissions;
     mapping(uint => mapping(address => bool)) private _bountyHunters;
+    mapping(uint => mapping(address => bool)) private _claimed;
 
     /* CONSTRUCTOR */
 
@@ -74,6 +78,11 @@ contract BountyManager is Ownable2Step {
         _;
     }
 
+    modifier notClaimed(uint bountyId) {
+        require(!_claimed[bountyId][msg.sender], Errors.BountyAlreadyClaimed());
+        _;
+    }
+
     /* GETTERS */
 
     function getBounty(uint bountyId) external view validBountyId(bountyId) returns (Bounty memory) {
@@ -102,58 +111,58 @@ contract BountyManager is Ownable2Step {
 
     /* SETTERS */
 
-    function setMaxReviewersCount(uint8 _maxReviewersCount) external onlyOwner {
-        _setMaxReviewersCount(_maxReviewersCount);
+    function setMaxReviewersCount(uint8 maxReviewersCount_) external onlyOwner {
+        _setMaxReviewersCount(maxReviewersCount_);
     }
 
-    function setMaxSubmissionsCount(uint16 _maxSubmissionsCount) external onlyOwner {
-        require(_maxSubmissionsCount > 0 && _maxSubmissionsCount <= 4000, Errors.InvalidMaxSubmissionsCount());
-        maxSubmissionsCount = _maxSubmissionsCount;
+    function setMaxSubmissionsCount(uint16 maxSubmissionsCount_) external onlyOwner {
+        require(maxSubmissionsCount_ > 0 && maxSubmissionsCount_ <= 4000, Errors.InvalidMaxSubmissionsCount());
+        maxSubmissionsCount = maxSubmissionsCount_;
 
-        emit Events.MaxSubmissionsCountChanged(_maxSubmissionsCount);
+        emit Events.MaxSubmissionsCountChanged(maxSubmissionsCount_);
     }
 
-    function setMinDelayForReviewersRegistration(uint _minDelayForReviewersRegistration) external onlyOwner {
-        minDelayForReviewersRegistration = _minDelayForReviewersRegistration;
+    function setMinDelayForReviewersRegistration(uint minDelayForReviewersRegistration_) external onlyOwner {
+        minDelayForReviewersRegistration = minDelayForReviewersRegistration_;
 
-        emit Events.MinDelayForReviewersRegistrationChanged(_minDelayForReviewersRegistration);
+        emit Events.MinDelayForReviewersRegistrationChanged(minDelayForReviewersRegistration_);
     }
 
-    function setMinDelayForOpenBounty(uint _minDelayForOpenBounty) external onlyOwner {
-        minDelayForOpenBounty = _minDelayForOpenBounty;
+    function setMinDelayForOpenBounty(uint minDelayForOpenBounty_) external onlyOwner {
+        minDelayForOpenBounty = minDelayForOpenBounty_;
 
-        emit Events.MinDelayForOpenBountyChanged(_minDelayForOpenBounty);
+        emit Events.MinDelayForOpenBountyChanged(minDelayForOpenBounty_);
     }
 
-    function setMinDelayForBountyReview(uint _minDelayForBountyReview) external onlyOwner {
-        minDelayForBountyReview = _minDelayForBountyReview;
+    function setMinDelayForBountyReview(uint minDelayForBountyReview_) external onlyOwner {
+        minDelayForBountyReview = minDelayForBountyReview_;
 
-        emit Events.MinDelayForBountyReviewChanged(_minDelayForBountyReview);
+        emit Events.MinDelayForBountyReviewChanged(minDelayForBountyReview_);
     }
 
-    function setMinReviewersFees(uint _minReviewersFees) external onlyOwner {
-        minReviewersFees = _minReviewersFees;
+    function setMinReviewersFees(uint minReviewersFees_) external onlyOwner {
+        minReviewersFees = minReviewersFees_;
 
-        emit Events.MinReviewersFeesChanged(_minReviewersFees);
+        emit Events.MinReviewersFeesChanged(minReviewersFees_);
     }
 
-    function setHuntersStake(uint _huntersStake) external onlyOwner {
-        huntersStake = _huntersStake;
+    function setHuntersStake(uint huntersStake_) external onlyOwner {
+        huntersStake = huntersStake_;
 
-        emit Events.HuntersStakeChanged(_huntersStake);
+        emit Events.HuntersStakeChanged(huntersStake_);
     }
 
     /* PRIVATE FUNCTIONS */
 
-    function _setMaxReviewersCount(uint8 _maxReviewersCount) private {
+    function _setMaxReviewersCount(uint8 maxReviewersCount_) private {
         require(
-            _maxReviewersCount >= MIN_REVIEWERS_COUNT && _maxReviewersCount % 2 == 1,
+            maxReviewersCount_ >= MIN_REVIEWERS_COUNT && maxReviewersCount_ % 2 == 1,
             Errors.InvalidReviewersCount()
         );
 
-        maxReviewersCount = _maxReviewersCount;
+        maxReviewersCount = maxReviewersCount_;
 
-        emit Events.MaxReviewersCountChanged(_maxReviewersCount);
+        emit Events.MaxReviewersCountChanged(maxReviewersCount_);
     }
 
     function _computeMedian(uint8[5] memory tierScore, uint8 scoreCount) private pure returns (uint8) {
@@ -210,34 +219,51 @@ contract BountyManager is Ownable2Step {
         }
 
         if (bounty.state == BountyState.ReviewInProgress) {
+            uint burnAmount;
             address winner;
-            (winner, bounty.winningSubmissionId, bounty.bestScore) = _computeWinner(bountyId, bounty);
+            (winner, bounty.winningSubmissionId, bounty.bestScore, burnAmount) = _computeResult(bountyId, bounty);
+
+            if (winner != address(0)) {
+                emit Events.BountyWinner(bountyId, winner, bounty.bestScore);
+            } else {
+                emit Events.NoBountyWinner(bountyId);
+            }
 
             bounty.state = BountyState.Closed;
 
             emit Events.BountyStatusUpdate(bountyId, BountyState.Closed);
+
+            if (burnAmount > 0) {
+                token.burn(burnAmount);
+            }
         }
     }
 
-    function _computeWinner(uint bountyId, Bounty storage bounty) private view returns (address, uint, uint8) {
+    function _computeResult(uint bountyId, Bounty storage bounty) private view returns (address, uint, uint8, uint) {
+        uint8 winnerTier;
+        uint8 majority = bounty.reviewersMaxCount / 2;
         address winner;
         uint winningSubmissionId;
-        uint8 winnerTier;
+        uint burnAmount;
+        uint hunterStakeAmount = bounty.huntersStake;
 
         for (uint id = 1; id <= bounty.submissionCount; id++) {
             Submission storage submission = _submissions[bountyId][id];
-            if (submission.tier > winnerTier) {
+            if (submission.scoreCount > majority && submission.tier > winnerTier) {
                 winner = submission.owner;
                 winningSubmissionId = id;
                 winnerTier = submission.tier;
+            }
 
-                if (submission.tier == 4) {
-                    break;
-                }
+            if (
+                submission.state == SubmissionState.PreRegistered ||
+                (submission.tier == 0 && submission.scoreCount > majority)
+            ) {
+                burnAmount += hunterStakeAmount;
             }
         }
 
-        return (winner, winningSubmissionId, winnerTier);
+        return (winner, winningSubmissionId, winnerTier, burnAmount);
     }
 
     /* EXTERNAL FUNCTIONS */
@@ -279,23 +305,17 @@ contract BountyManager is Ownable2Step {
         require(reviewersFees >= minReviewersFees, Errors.ReviewersFeesTooLow());
 
         bountyCount++;
-        _bounties[bountyCount] = Bounty({
-            owner: msg.sender,
-            state: BountyState.ReviewersRegistration,
-            bestScore: 0,
-            reviewersRegistrationDeadline: block.timestamp + minDelayForReviewersRegistration,
-            openBountyDeadline: block.timestamp + minDelayForReviewersRegistration + openDelay,
-            reviewDeadline: block.timestamp + minDelayForReviewersRegistration + openDelay + reviewDelay,
-            rewardLadder: rewardLadder,
-            reviewersCount: 0,
-            reviewersMaxCount: reviewersMaxCount,
-            reviewersFees: reviewersFees,
-            huntersStake: huntersStake,
-            submissionCount: 0,
-            winningSubmissionId: 0
-        });
+        Bounty storage bounty = _bounties[bountyCount];
+        bounty.owner = msg.sender;
+        bounty.reviewersRegistrationDeadline = block.timestamp + minDelayForReviewersRegistration;
+        bounty.openBountyDeadline = block.timestamp + minDelayForReviewersRegistration + openDelay;
+        bounty.reviewDeadline = block.timestamp + minDelayForReviewersRegistration + openDelay + reviewDelay;
+        bounty.rewardLadder = rewardLadder;
+        bounty.reviewersMaxCount = reviewersMaxCount;
+        bounty.reviewersFees = reviewersFees;
+        bounty.huntersStake = huntersStake;
 
-        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
+        token.safeTransferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
 
         emit Events.BountyCreated(msg.sender, bountyCount, issueUrl);
     }
@@ -338,7 +358,7 @@ contract BountyManager is Ownable2Step {
         submission.commitShaAddressHash = commitShaAddressHash;
         submission.owner = msg.sender;
 
-        token.transferFrom(msg.sender, address(this), bounty.huntersStake);
+        token.safeTransferFrom(msg.sender, address(this), bounty.huntersStake);
 
         emit Events.SubmissionPreRegistered(msg.sender, bountyId, bounty.submissionCount);
 
@@ -377,7 +397,7 @@ contract BountyManager is Ownable2Step {
         uint submissionId,
         uint8 score
     ) external validBountyId(bountyId) validSubmissionId(bountyId, submissionId) {
-        require(_bountyReviewers[bountyId][msg.sender], Errors.NotReviewerOfThisBounty());
+        require(_bountyReviewers[bountyId][msg.sender], Errors.NotBountyReviewer());
 
         Bounty storage bounty = _bounties[bountyId];
         require(
@@ -419,5 +439,69 @@ contract BountyManager is Ownable2Step {
 
     function finalize(uint bountyId) external validBountyId(bountyId) {
         _finalize(bountyId);
+    }
+
+    function submissionClaim(
+        uint bountyId,
+        uint submissionId
+    ) external validBountyId(bountyId) validSubmissionId(bountyId, submissionId) {
+        Bounty storage bounty = _bounties[bountyId];
+        require(bounty.state == BountyState.Closed, Errors.BountyNotClosed());
+
+        Submission storage submission = _submissions[bountyId][submissionId];
+        require(!submission.claimed, Errors.SubmissionAlreadyClaimed());
+        require(submission.owner == msg.sender, Errors.NotSubmissionOwner());
+        require(submission.state != SubmissionState.PreRegistered, Errors.SubmissionStakeBurned());
+        require(
+            submission.tier > 0 || submission.scoreCount <= bounty.reviewersMaxCount / 2,
+            Errors.SubmissionStakeBurned()
+        );
+
+        submission.claimed = true;
+
+        uint claimedAmount = bounty.huntersStake;
+        if (bounty.winningSubmissionId == submissionId) {
+            claimedAmount += bounty.rewardLadder[submission.tier - 1];
+        }
+
+        token.safeTransfer(msg.sender, claimedAmount);
+
+        emit Events.SubmissionClaimed(msg.sender, bountyId, submissionId, claimedAmount);
+    }
+
+    function reviewerBountyClaim(uint bountyId) external validBountyId(bountyId) notClaimed(bountyId) {
+        Bounty storage bounty = _bounties[bountyId];
+        require(bounty.state == BountyState.Closed, Errors.BountyNotClosed());
+        require(_bountyReviewers[bountyId][msg.sender], Errors.NotBountyReviewer());
+
+        _claimed[bountyId][msg.sender] = true;
+
+        uint claimedAmount = bounty.reviewersFees;
+        token.safeTransfer(msg.sender, claimedAmount);
+
+        emit Events.ReviewerBountyClaimed(msg.sender, bountyId, claimedAmount);
+    }
+
+    function ownerBountyClaim(uint bountyId) external validBountyId(bountyId) notClaimed(bountyId) {
+        Bounty storage bounty = _bounties[bountyId];
+        require(bounty.state == BountyState.Closed || bounty.state == BountyState.Cancelled, Errors.BountyNotClosed());
+        require(bounty.owner == msg.sender, Errors.NotBountyOwner());
+
+        _claimed[bountyId][msg.sender] = true;
+
+        uint claimedAmount = bounty.rewardLadder[3];
+        if (bounty.bestScore > 0) {
+            claimedAmount -= bounty.rewardLadder[bounty.bestScore - 1];
+        }
+
+        if (bounty.state == BountyState.Cancelled) {
+            claimedAmount += bounty.reviewersFees * bounty.reviewersMaxCount;
+        }
+
+        if (claimedAmount > 0) {
+            token.safeTransfer(msg.sender, claimedAmount);
+        }
+
+        emit Events.OwnerBountyClaimed(msg.sender, bountyId, claimedAmount);
     }
 }
