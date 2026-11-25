@@ -2,7 +2,7 @@
 
 React single-page app for Code Enhancement Bounty: the bounty list (phase filter), a page per
 bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
-schedule), the LINT shop, the profile (balance and purchases) and the admin page (reviewers,
+schedule), the LINT shop, the profile (balance, what's left to claim, the LINT history; the balance also in the header) and the admin page (reviewers,
 bounty rules, shop withdrawal).
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
@@ -116,7 +116,7 @@ existing bounties keep their dates. With the default rules:
 | *reviewers join* | the last seat is taken, or the registration end (creation + 4 weeks) | a bounty still missing reviewers at the registration end shows as *ended*: it can't open any more |
 | *open* | the deadline (registration end + the submission period, ≥ 4 weeks) | hunters submit |
 | *in review* | the review end (deadline + the review period, ≥ 4 weeks) | reviewers finish scoring |
-| *ended* | it is closed | waiting for `finalize` (planned) |
+| *ended* | it is closed (or cancelled, for a bounty whose seats never filled) | anyone can close it from its page, or KeeperHub does |
 
 To jump ahead on the local chain, move its clock and mine a block; the open pages pick it up
 within a minute (or reload):
@@ -130,6 +130,20 @@ curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
 
 Run it once to pass the registration end, twice to pass a 4-week deadline, three times to pass a
 4-week review.
+
+### Closing a bounty and claiming locally
+
+Once a bounty is due, its page offers the next step to any connected wallet: **End
+submissions** after the deadline (`openReview`), then **Close this bounty** after the review end
+(`finalize`; for a bounty whose seats never filled, closing cancels it). KeeperHub does the same
+automatically once it is set up.
+
+A closed or cancelled bounty shows its result, and the connected wallet's share with a **Claim**
+button: the winner's reward and stake, another hunter's stake, a reviewer's fee, or what comes
+back to the owner. The app asks the contract first with a dry run, so it only offers a claim the
+contract would pay; a burned stake or a share already claimed says so instead. The profile's
+**To claim** list gathers every share left to claim across bounties. Reviewers score from a
+script for now (the scoring page isn't built yet).
 
 The app's "now" is the later of the browser clock and the latest block, so phases follow the
 fast-forwarded chain. Issue titles come from GitHub's public API (60 requests per hour per IP,
@@ -155,13 +169,15 @@ src/
   lib/         pure logic: amounts, reward ladders, bounty rules, the schedule (lengths, bar,
                date pickers), bounty phases, issue and pull request URLs, the GitHub checks
                (issue, pull request), formatting, errors, explorer links, event reads
-               (purchases, reviewers, bounties, submissions), the commitment hash, copies,
-               the remembered locked commit, the simulated submit
+               (purchases, reviewers, bounties, submissions, the wallet's history), the
+               commitment hash, copies, the remembered locked commit, the simulated submit,
+               the claims (amounts, dry runs) and the closing step
   hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
-               useTokenBalance, usePurchases, useTx, useAdmin, useAdminActions, useReviewers,
+               useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
-               useSubmitFix (lock, then send), useCommitCheck (simulated submit)
+               useSubmitFix (lock, then send), useCommitCheck (simulated submit), useShare,
+               useMyShares, useClaim, useCloseBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,

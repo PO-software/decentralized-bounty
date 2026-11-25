@@ -28,9 +28,13 @@ lock a commit then send its pull request (`preRegisterSubmission`, `submit`), re
 (`review`, with the median), and anyone moves a bounty to review after its deadline
 (`openReview`) and closes it after its review end (`finalize`, which cancels a bounty whose
 seats never filled); the keeper finds them with `nextReviewable()` and `nextFinalizable()`.
-`finalize` records the winner (the highest final score, a tie to the earliest submission).
-**Planned:** the payouts and claims at closing, leaving and cancelling. There is no early
-close: a bounty always waits for its review end.
+`finalize` records the winner (the highest final score from a majority of seats, a tie to the
+earliest submission) and burns the stakes lost: a 0 from a majority of seats, or a commit
+locked whose pull request was never sent. Then each one claims their share
+(`submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`): the winner their tier's reward,
+every hunter not burned their stake, every seat the full fee, the owner what wasn't paid out.
+**Planned:** leaving and cancelling. There is no early close: a bounty always waits for its
+review end.
 
 ## Commands
 

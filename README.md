@@ -17,10 +17,10 @@ token sold at a fixed price for Sepolia ETH.
 
 ```mermaid
 flowchart LR
-    A["1 · Owner opens a GitHub issue<br/>and locks a LINT reward ladder"] --> B["2 · Reviewers from the pool<br/>take seats by staking LINT"]
+    A["1 · Owner opens a GitHub issue<br/>and locks a LINT reward ladder"] --> B["2 · Reviewers from the pool<br/>take the free seats"]
     B --> C["3 · Hunters stake a little LINT<br/>and submit their PR"]
     C --> D["4 · Reviewers score each PR<br/>final score = median"]
-    D -->|"deadline + review period"| F["⏱️ Automatic closing:<br/>best PR paid its tier,<br/>rest refunded to owner"]
+    D -->|"deadline + review period"| F["⏱️ Automatic closing:<br/>best PR wins its tier,<br/>everyone claims their share"]
 ```
 
 **Example.** The main screen of an app loads in 10 s. The owner creates a bounty:
@@ -32,11 +32,11 @@ flowchart LR
 | 2 | 2 s ≤ loading < 3 s | 2,500 LINT |
 | 1 | 3 s ≤ loading < 5 s | 1,000 LINT |
 
-Three reviewers take a seat, each staking 50 LINT for a 100 LINT fee. A first hunter's PR gets
-a median score of 2: they are the current leader. A second hunter's PR reaches 4: they are paid
-10,000 LINT at once and the bounty closes. Had nobody reached tier 4, the leader would have
-received 2,500 LINT after the review period and the owner 7,500 LINT back. Had nobody reached
-tier 1, the owner would have been fully refunded.
+Three reviewers take a seat, each for a 100 LINT fee. A first hunter's PR gets a median score
+of 2, a second hunter's PR reaches 4. After the review period the bounty closes: the second
+hunter claims 10,000 LINT, both hunters their stake back, each reviewer their fee. Had nobody
+reached tier 4, the first hunter would have claimed 2,500 LINT and the owner 7,500 LINT back.
+Had nobody reached tier 1, the owner would have got the whole 10,000 LINT back.
 
 A bounty runs in three phases, each at least 4 weeks by default: reviewers join, hunters
 submit until the deadline, then reviewers finish scoring.
@@ -48,7 +48,7 @@ submit until the deadline, then reviewers finish scoring.
 | **Admin** | Manages the global reviewer pool and the LINT shop |
 | **Bounty owner** | Buys LINT, creates bounties linked to GitHub issues |
 | **Reviewer** | Vetted by the admin; takes a seat on a bounty (no LINT locked), scores PRs, earns a fee |
-| **Hunter** | Stakes a little LINT and submits a PR; earns the reward of the tier reached. The stake is refunded at closing, unless the PR scores 0 (then it is burned) |
+| **Hunter** | Stakes a little LINT and submits a PR; the best PR earns the reward of its tier. The stake comes back at closing, unless a majority of seats scores the PR 0 or the PR is never sent (then it is burned) |
 
 Reviewer reputation (submissions missed, distance from the median) is computed from on-chain
 events and shown in the app.
@@ -91,13 +91,15 @@ things stand).
 
 - **Contracts:** LINT and its shop; the reviewer pool and the bounty rules (admin); creating a
   bounty, taking a reviewer seat, submitting a fix in two steps (lock the commit, then send the
-  pull request), scoring it with the median, and the closing states (`openReview`,
-  `finalize`, with the winner), a cap of submissions per bounty. 219 tests. See [contracts/README.md](contracts/README.md).
+  pull request), scoring it with the median, the closing (`openReview`, `finalize`, with the
+  winner and the burned stakes), a cap of submissions per bounty, and the claims of the
+  hunters, reviewers and owner. 264 tests. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
-  on GitHub), bounty creation with an interactive schedule, the LINT shop, the profile's
-  purchases and the admin page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Next:** the result and payouts at closing (`finalize`, claims), the scoring page,
-  reputation, automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
+  on GitHub, close it once due, see the result and claim your share), bounty creation with an
+  interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
+  admin page. Run it locally with [frontend/README.md](frontend/README.md).
+- **Next:** the scoring page, leaving and cancelling, reputation,
+  automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
 
 ## License
 
