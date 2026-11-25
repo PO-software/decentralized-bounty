@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router";
 
+import { BountyOutcome } from "../components/BountyOutcome";
 import { BountyTimeline } from "../components/BountyTimeline";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
@@ -81,6 +82,9 @@ export function BountyPage() {
         {" · "}
         <span>created {formatDateTime(bounty.createdAt)}</span>
       </p>
+
+      {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
+      <BountyOutcome key={`outcome-${bounty.id}`} bounty={bounty} phase={phase} read={read} now={now} onChanged={refetch} />
 
       <h2 className={styles.section}>Rewards</h2>
       <div className={styles.tableWrap}>

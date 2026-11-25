@@ -40,6 +40,13 @@ const contractErrorsAbi = [
   { type: "error", name: "SubmissionsLimitReached", inputs: [] },
   { type: "error", name: "InvalidMaxSubmissionsCount", inputs: [] },
   { type: "error", name: "SubmissionNotOpenedForReview", inputs: [] },
+  { type: "error", name: "BountyNotClosed", inputs: [] },
+  { type: "error", name: "SubmissionAlreadyClaimed", inputs: [] },
+  { type: "error", name: "SubmissionStakeBurned", inputs: [] },
+  { type: "error", name: "BountyAlreadyClaimed", inputs: [] },
+  { type: "error", name: "NotBountyOwner", inputs: [] },
+  { type: "error", name: "NotBountyReviewer", inputs: [] },
+  { type: "error", name: "BountyNotFinalizable", inputs: [] },
   {
     type: "error",
     name: "ERC20InsufficientBalance",
@@ -148,6 +155,13 @@ describe("describeTxError", () => {
       "SubmissionNotOpenedForReview",
       "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",
     ],
+    ["BountyNotClosed", "This bounty isn't closed yet: shares can be claimed once it is."],
+    ["SubmissionAlreadyClaimed", "You already claimed this submission's share."],
+    ["SubmissionStakeBurned", "This stake was burned at closing: there is nothing to claim."],
+    ["BountyAlreadyClaimed", "You already claimed your share of this bounty."],
+    ["NotBountyOwner", "Only the bounty's owner can claim this."],
+    ["NotBountyReviewer", "Only a reviewer seated on this bounty can claim its fee."],
+    ["BountyNotFinalizable", "This bounty isn't due for that step, or someone already did it: reload the page."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);
   });

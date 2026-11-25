@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Hash, TransactionReceipt } from "viem";
 import { useConfig } from "wagmi";
@@ -21,10 +22,12 @@ const IDLE = { status: "idle" } as const;
  * UnexpectedReceiptError when it lacks the expected effect), kept for the success
  * message and handed to `onConfirmed`; `run` also resolves to it, or to undefined when
  * the transaction didn't succeed (so a next step can wait on it). The state
- * belongs to one account on one network: switching either clears it.
+ * belongs to one account on one network: switching either clears it. Once a transaction is
+ * confirmed, every balance (wagmi's readContract queries) and the history are read again.
  */
 export function useTx<T>(read: ReadChain) {
   const config = useConfig();
+  const queryClient = useQueryClient();
   const key = `${read.chainId}:${read.account ?? ""}:${read.isWrongNetwork ? "wrong-network" : ""}`;
 
   const [entry, setEntry] = useState<{ key: string; state: TxState<T> }>({ key, state: IDLE });
@@ -55,6 +58,8 @@ export function useTx<T>(read: ReadChain) {
       }
       const result = toResult(receipt);
       set({ status: "success", hash, result });
+      // Any confirmed transaction may move LINT: every balance and the history are read again.
+      for (const queryKey of [["readContract"], ["history"]]) void queryClient.invalidateQueries({ queryKey });
       onConfirmed?.(result);
       return result;
     } catch (error) {

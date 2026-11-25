@@ -53,6 +53,8 @@ const BOUNTY: BountyView = {
   registrationEnd: 1_792_000_000n,
   deadline: 1_800_000_000n,
   reviewEnd: 1_800_300_000n,
+  winningSubmissionId: 0n,
+  bestScore: 0,
 };
 
 const PR57 = "https://github.com/acme/vault/pull/57";

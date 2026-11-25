@@ -46,6 +46,8 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint, p: Partial<Boun
   registrationEnd: createdAt + 4n * WEEK,
   deadline,
   reviewEnd: deadline + 3n * DAY,
+  winningSubmissionId: 0n,
+  bestScore: 0,
   ...p,
 });
 

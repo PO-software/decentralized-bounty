@@ -60,6 +60,14 @@
   color: var(--accent);
 }
 
+.spent {
+  color: var(--muted);
+}
+
+.what {
+  white-space: normal;
+}
+
 
 .balanceLine {
   margin: 0 0 18px;
@@ -70,4 +78,26 @@
   font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.section {
+  margin: 28px 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.bounty {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A column header for screen readers only: the column holds the Claim buttons. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

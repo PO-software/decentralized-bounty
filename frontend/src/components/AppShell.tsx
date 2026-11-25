@@ -4,11 +4,18 @@ import { useAccount } from "wagmi";
 
 import { useAdmin } from "../hooks/useAdmin";
 import { useReadChain } from "../hooks/useReadChain";
+import { useTokenBalance } from "../hooks/useTokenBalance";
+import { formatToken } from "../lib/format";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {
   const { isConnected } = useAccount();
-  const { isAdmin } = useAdmin(useReadChain());
+  const read = useReadChain();
+  const { isAdmin } = useAdmin(read);
+  // The same query as the profile's balance: both always show the same number.
+  const balance = useTokenBalance(read, read.account);
+  const showBalance =
+    read.account !== undefined && !read.isWrongNetwork && read.deployment !== undefined && balance !== undefined;
 
   return (
     <>
@@ -30,6 +37,11 @@ export function AppShell() {
             )}
           </nav>
           <div className={styles.wallet}>
+            {showBalance && (
+              <Link to="/profile" className={styles.balance} title="Your LINT balance: open your profile">
+                {formatToken(balance)} LINT
+              </Link>
+            )}
             <ConnectButton label="connect wallet" showBalance={false} chainStatus="icon" accountStatus="address" />
           </div>
         </div>

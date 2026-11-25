@@ -38,6 +38,13 @@ const contractErrors: Partial<Record<string, string>> = {
   SubmissionsLimitReached: "This bounty is full: it already has the most submissions allowed.",
   InvalidMaxSubmissionsCount: "The submission cap must be a whole number from 1 to 4,000.",
   SubmissionNotOpenedForReview: "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",
+  BountyNotClosed: "This bounty isn't closed yet: shares can be claimed once it is.",
+  SubmissionAlreadyClaimed: "You already claimed this submission's share.",
+  SubmissionStakeBurned: "This stake was burned at closing: there is nothing to claim.",
+  BountyAlreadyClaimed: "You already claimed your share of this bounty.",
+  NotBountyOwner: "Only the bounty's owner can claim this.",
+  NotBountyReviewer: "Only a reviewer seated on this bounty can claim its fee.",
+  BountyNotFinalizable: "This bounty isn't due for that step, or someone already did it: reload the page.",
   // Raised by the token, inside createBounty, reviewerJoinBounty and preRegisterSubmission.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
   ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",

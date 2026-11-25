@@ -5,12 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "wagmi";
 
 import { useAdmin } from "../hooks/useAdmin";
+import { type ReadChain, useReadChain } from "../hooks/useReadChain";
+import { useTokenBalance } from "../hooks/useTokenBalance";
 import { routes } from "../router";
 
 const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 
 vi.mock("wagmi", () => ({ useAccount: vi.fn(), useSwitchChain: () => ({ switchChain: vi.fn() }) }));
 vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
+vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
+vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => <button type="button">wallet</button>,
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
@@ -23,9 +27,39 @@ vi.mock("../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list
 vi.mock("../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
 vi.mock("../pages/CreateBountyPage", () => ({ CreateBountyPage: () => <p>create bounty page</p> }));
 
-function setConnected(isConnected: boolean, { isAdmin = false } = {}) {
+const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const USER2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+const LINT = 10n ** 18n;
+
+const hardhat: ReadChain = {
+  chainId: 31337,
+  chainName: "Hardhat",
+  account: USER1,
+  isConnected: true,
+  isWrongNetwork: false,
+  deployment: {
+    shop: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    lintToken: "0xa16E02E87b7454126E5E10d957A927A7F5B5d2be",
+    bountyManager: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+    shopDeployBlock: 1n,
+    bountyManagerDeployBlock: 2n,
+  },
+  defaultChainName: "Hardhat",
+  switchToDefault: () => {},
+};
+
+function setConnected(isConnected: boolean, { isAdmin = false, read = {} as Partial<ReadChain> } = {}) {
   vi.mocked(useAccount).mockReturnValue({ isConnected } as ReturnType<typeof useAccount>);
   vi.mocked(useAdmin).mockReturnValue({ isLoading: false, isAdmin, ownsShop: isAdmin, ownsBountyManager: isAdmin });
+  vi.mocked(useReadChain).mockReturnValue({
+    ...hardhat,
+    ...(isConnected ? {} : { account: undefined, isConnected: false }),
+    ...read,
+  });
+  // USER1 holds 750 LINT, USER2 20.
+  vi.mocked(useTokenBalance).mockImplementation((_read, owner) =>
+    owner === USER1 ? 750n * LINT : owner === USER2 ? 20n * LINT : undefined,
+  );
 }
 
 function renderAt(path: string) {
@@ -76,6 +110,41 @@ describe("AppShell", () => {
     renderAt("/shop");
     expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Bounties" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("shows the wallet's LINT balance next to the wallet, linking to the profile", () => {
+    renderAt("/");
+
+    expect(screen.getByRole("link", { name: "750 LINT" })).toHaveAttribute("href", "/profile");
+    expect(useTokenBalance).toHaveBeenCalledWith(expect.anything(), USER1);
+  });
+
+  it("follows the wallet when it switches", () => {
+    setConnected(true, { read: { account: USER2 } });
+    renderAt("/");
+
+    expect(screen.getByRole("link", { name: "20 LINT" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "750 LINT" })).not.toBeInTheDocument();
+  });
+
+  it("shows no balance without a wallet, on the wrong network, or where the contracts aren't deployed", () => {
+    for (const setup of [
+      () => setConnected(false),
+      () => setConnected(true, { read: { isWrongNetwork: true } }),
+      () => setConnected(true, { read: { deployment: undefined } }),
+    ]) {
+      setup();
+      const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />);
+      expect(screen.queryByRole("link", { name: /LINT$/ })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("shows no balance while it is unknown", () => {
+    setConnected(true, { read: { account: "0x90F79bf6EB2c4f870365E785982E1f101E93b906" } });
+    renderAt("/");
+
+    expect(screen.queryByRole("link", { name: /LINT$/ })).not.toBeInTheDocument();
   });
 
   it("shows the wallet button", () => {

@@ -98,6 +98,8 @@ const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   registrationEnd: NOW - 1n * WEEK,
   deadline: NOW + 4n * WEEK,
   reviewEnd: NOW + 5n * WEEK,
+  winningSubmissionId: 0n,
+  bestScore: 0,
   ...p,
 });
 

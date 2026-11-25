@@ -23,6 +23,10 @@ export type OnchainBounty = {
   reviewersRegistrationDeadline: bigint;
   openBountyDeadline: bigint;
   reviewDeadline: bigint;
+  /** Set by finalize: the winning submission, 0 when nobody won. */
+  winningSubmissionId: bigint;
+  /** Set by finalize: the winner's tier (1–4), 0 when nobody won. */
+  bestScore: number;
 };
 
 /** A bounty as the pages show it, timestamps in unix seconds as bigint (like the chain's "now"). */
@@ -47,6 +51,10 @@ export type BountyView = {
   deadline: bigint;
   /** End of the review period (reviewDeadline): reviewers score until then. */
   reviewEnd: bigint;
+  /** Set when the bounty is closed: the winning submission, 0 when nobody won. */
+  winningSubmissionId: bigint;
+  /** Set when the bounty is closed: the winner's tier (1–4), 0 when nobody won. */
+  bestScore: number;
 };
 
 export type BountiesClient = Pick<PublicClient, "getBlockNumber" | "getContractEvents" | "getBlock">;
@@ -112,6 +120,8 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       registrationEnd: bounty.reviewersRegistrationDeadline,
       deadline: bounty.openBountyDeadline,
       reviewEnd: bounty.reviewDeadline,
+      winningSubmissionId: bounty.winningSubmissionId,
+      bestScore: bounty.bestScore,
     });
   });
   return bounties.reverse();

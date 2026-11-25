@@ -24,6 +24,14 @@ vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
 vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useJoinBounty", () => ({ useJoinBounty: vi.fn() }));
+// Tested on its own (BountyOutcome.test.tsx): here, only where the page puts it and what it gets.
+vi.mock("../components/BountyOutcome", () => ({
+  BountyOutcome: ({ bounty, phase, now }: { bounty: BountyView; phase: string; now: bigint }) => (
+    <p>
+      outcome of #{bounty.id.toString()} ({phase}, now {now.toString()})
+    </p>
+  ),
+}));
 // Tested on its own (Submissions.test.tsx): here, only where the page puts it.
 vi.mock("../components/Submissions", () => ({
   Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
@@ -60,6 +68,8 @@ const OPEN: BountyView = {
   registrationEnd: NOW - 1n * WEEK,
   deadline: NOW + 41n * DAY + 5n,
   reviewEnd: NOW + 44n * DAY + 5n,
+  winningSubmissionId: 0n,
+  bestScore: 0,
 };
 const ENDED: BountyView = {
   ...OPEN,
@@ -184,6 +194,16 @@ describe("BountyPage", () => {
     expect(screen.getByText("review until Jan 14, 12:00")).toBeInTheDocument();
     expect(screen.getByText("41 days left to submit")).toBeInTheDocument();
     expect(screen.queryByText(/reviewers join/)).not.toBeInTheDocument();
+  });
+
+  it("puts the result, the share and the next step right under the title line, before the rewards", () => {
+    setup("3");
+
+    const outcome = screen.getByText(`outcome of #3 (open, now ${NOW})`);
+    const meta = screen.getByText("created Oct 27, 12:00", { exact: false });
+    const rewards = screen.getByRole("heading", { name: "Rewards" });
+    expect(meta.compareDocumentPosition(outcome) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(outcome.compareDocumentPosition(rewards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders without React warnings (e.g. two sections keyed alike)", () => {
