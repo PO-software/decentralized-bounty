@@ -36,7 +36,7 @@ const contractErrors: Partial<Record<string, string>> = {
   PrUrlRequired: "Enter your pull request's address.",
   SubmissionNotFound: "This submission doesn't exist.",
   SubmissionsLimitReached: "This bounty is full: it already has the most submissions allowed.",
-  InvalidMaxSubmissionsCount: "The submission cap must be a whole number from 1 to 4,000.",
+  InvalidMaxSubmissionsCount: "The submission cap must be at least 1.",
   SubmissionNotOpenedForReview: "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",
   BountyNotClosed: "This bounty isn't closed yet: shares can be claimed once it is.",
   SubmissionAlreadyClaimed: "You already claimed this submission's share.",

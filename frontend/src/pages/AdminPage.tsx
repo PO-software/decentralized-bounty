@@ -32,7 +32,7 @@ const UNITS: Record<RuleKind, string> = { seats: "", submissions: "", days: "day
 function showRule(kind: RuleKind, value: bigint | number): string {
   if (kind === "days") return formatDays(BigInt(value));
   if (kind === "lint") return `${formatToken(BigInt(value))} LINT`;
-  return Number(value).toLocaleString("en-US");
+  return BigInt(value).toLocaleString("en-US");
 }
 
 const ruleOf = (key: RuleKey) => RULES.find((rule) => rule.key === key)!;

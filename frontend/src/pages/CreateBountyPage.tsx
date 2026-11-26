@@ -243,7 +243,7 @@ export function CreateBountyPage() {
           <div className={styles.reviewers}>
             <div className={styles.tier}>
               <label className={styles.tierName} htmlFor="reviewers">
-                reviewers · odd, so the median is a real score
+                reviewers · an odd number
               </label>
               <select
                 id="reviewers"

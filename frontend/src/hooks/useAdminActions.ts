@@ -51,7 +51,7 @@ export function useAdminActions(
     );
   }
 
-  /** Sends the rule's setter; seats are uint8 (a number for viem), delays and amounts uint256 (bigint). */
+  /** Sends the rule's setter; seats are uint16 (a number for viem), the submission cap, delays and amounts uint256 (bigint). */
   async function setRule(key: RuleKey, value: bigint): Promise<void> {
     if (!deployment) return;
     const call = { address: deployment.bountyManager, abi: bountyManagerAbi, chainId } as const;
@@ -60,7 +60,7 @@ export function useAdminActions(
         case "maxReviewers":
           return writeContractAsync({ ...call, functionName: "setMaxReviewersCount", args: [Number(value)] });
         case "maxSubmissions":
-          return writeContractAsync({ ...call, functionName: "setMaxSubmissionsCount", args: [Number(value)] });
+          return writeContractAsync({ ...call, functionName: "setMaxSubmissionsCount", args: [value] });
         case "registrationDelay":
           return writeContractAsync({ ...call, functionName: "setMinDelayForReviewersRegistration", args: [value] });
         case "openDelay":

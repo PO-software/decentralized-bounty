@@ -649,43 +649,43 @@ export const bountyManagerAbi = [
         "type": "address"
       },
       {
-        "internalType": "uint8",
-        "name": "_maxReviewersCount",
-        "type": "uint8"
-      },
-      {
         "internalType": "uint16",
-        "name": "_maxSubmissionsCount",
+        "name": "maxReviewersCount_",
         "type": "uint16"
       },
       {
         "internalType": "uint256",
-        "name": "_minDelayForReviewersRegistration",
+        "name": "maxSubmissionsCount_",
         "type": "uint256"
       },
       {
         "internalType": "uint256",
-        "name": "_minDelayForOpenBounty",
+        "name": "minDelayForReviewersRegistration_",
         "type": "uint256"
       },
       {
         "internalType": "uint256",
-        "name": "_minDelayForBountyReview",
+        "name": "minDelayForOpenBounty_",
         "type": "uint256"
       },
       {
         "internalType": "uint256",
-        "name": "_minReviewersFees",
+        "name": "minDelayForBountyReview_",
         "type": "uint256"
       },
       {
         "internalType": "uint256",
-        "name": "_huntersStake",
+        "name": "minReviewersFees_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "huntersStake_",
         "type": "uint256"
       },
       {
         "internalType": "contract LintToken",
-        "name": "_token",
+        "name": "token_",
         "type": "address"
       }
     ],
@@ -855,17 +855,6 @@ export const bountyManagerAbi = [
     "type": "error"
   },
   {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "token",
-        "type": "address"
-      }
-    ],
-    "name": "SafeERC20FailedOperation",
-    "type": "error"
-  },
-  {
     "inputs": [],
     "name": "SubmissionAlreadyClaimed",
     "type": "error"
@@ -982,9 +971,9 @@ export const bountyManagerAbi = [
     "inputs": [
       {
         "indexed": false,
-        "internalType": "uint8",
+        "internalType": "uint16",
         "name": "newCount",
-        "type": "uint8"
+        "type": "uint16"
       }
     ],
     "name": "MaxReviewersCountChanged",
@@ -1399,9 +1388,9 @@ export const bountyManagerAbi = [
   {
     "inputs": [
       {
-        "internalType": "uint8",
+        "internalType": "uint16",
         "name": "reviewersMaxCount",
-        "type": "uint8"
+        "type": "uint16"
       },
       {
         "internalType": "string",
@@ -1466,18 +1455,18 @@ export const bountyManagerAbi = [
           },
           {
             "internalType": "uint8",
-            "name": "reviewersCount",
-            "type": "uint8"
-          },
-          {
-            "internalType": "uint8",
-            "name": "reviewersMaxCount",
-            "type": "uint8"
-          },
-          {
-            "internalType": "uint8",
             "name": "bestScore",
             "type": "uint8"
+          },
+          {
+            "internalType": "uint16",
+            "name": "reviewersCount",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "reviewersMaxCount",
+            "type": "uint16"
           },
           {
             "internalType": "address",
@@ -1551,9 +1540,9 @@ export const bountyManagerAbi = [
     "name": "maxReviewersCount",
     "outputs": [
       {
-        "internalType": "uint8",
+        "internalType": "uint16",
         "name": "",
-        "type": "uint8"
+        "type": "uint16"
       }
     ],
     "stateMutability": "view",
@@ -1564,9 +1553,9 @@ export const bountyManagerAbi = [
     "name": "maxSubmissionsCount",
     "outputs": [
       {
-        "internalType": "uint16",
+        "internalType": "uint256",
         "name": "",
-        "type": "uint16"
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -1811,9 +1800,9 @@ export const bountyManagerAbi = [
   {
     "inputs": [
       {
-        "internalType": "uint8",
+        "internalType": "uint16",
         "name": "maxReviewersCount_",
-        "type": "uint8"
+        "type": "uint16"
       }
     ],
     "name": "setMaxReviewersCount",
@@ -1824,9 +1813,9 @@ export const bountyManagerAbi = [
   {
     "inputs": [
       {
-        "internalType": "uint16",
+        "internalType": "uint256",
         "name": "maxSubmissionsCount_",
-        "type": "uint16"
+        "type": "uint256"
       }
     ],
     "name": "setMaxSubmissionsCount",

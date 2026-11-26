@@ -23,9 +23,9 @@ export type OnchainBounty = {
   reviewersRegistrationDeadline: bigint;
   openBountyDeadline: bigint;
   reviewDeadline: bigint;
-  /** Set by finalize: the winning submission, 0 when nobody won. */
+  /** The leader, updated at each score and final once the bounty is closed: the winning submission, 0 when nobody leads. */
   winningSubmissionId: bigint;
-  /** Set by finalize: the winner's tier (1–4), 0 when nobody won. */
+  /** The leader's tier (1–4), updated at each score and final once the bounty is closed; 0 when nobody leads. */
   bestScore: number;
 };
 
@@ -51,9 +51,9 @@ export type BountyView = {
   deadline: bigint;
   /** End of the review period (reviewDeadline): reviewers score until then. */
   reviewEnd: bigint;
-  /** Set when the bounty is closed: the winning submission, 0 when nobody won. */
+  /** The leader, updated at each score and final once the bounty is closed: the winning submission, 0 when nobody leads. */
   winningSubmissionId: bigint;
-  /** Set when the bounty is closed: the winner's tier (1–4), 0 when nobody won. */
+  /** The leader's tier (1–4), updated at each score and final once the bounty is closed; 0 when nobody leads. */
   bestScore: number;
 };
 

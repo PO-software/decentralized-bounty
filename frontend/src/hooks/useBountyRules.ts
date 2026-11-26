@@ -15,7 +15,7 @@ export type BountyRules = {
   /** maxReviewersCount. */
   maxReviewers?: number;
   /** maxSubmissionsCount: the most submissions any bounty takes, applied at once to open bounties too. */
-  maxSubmissions?: number;
+  maxSubmissions?: bigint;
   /** minReviewersFees: the lowest fee per reviewer, in LINT base units. */
   minFee?: bigint;
   /** huntersStake: what each hunter of a new bounty locks to submit, in LINT base units. */

@@ -150,7 +150,7 @@ describe("describeTxError", () => {
     ["CommitShaAddressHashRequired", "The commit to lock is missing: paste its hash again."],
     ["SubmissionNotFound", "This submission doesn't exist."],
     ["SubmissionsLimitReached", "This bounty is full: it already has the most submissions allowed."],
-    ["InvalidMaxSubmissionsCount", "The submission cap must be a whole number from 1 to 4,000."],
+    ["InvalidMaxSubmissionsCount", "The submission cap must be at least 1."],
     [
       "SubmissionNotOpenedForReview",
       "This submission can't be scored: its pull request wasn't sent, or every seat already scored it.",

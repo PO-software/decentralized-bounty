@@ -64,20 +64,22 @@ describe("validateFee", () => {
 describe("parseRuleInput", () => {
   const DAY = 86400n;
 
-  it("reads a max seat count: odd, from the minimum to 255 (uint8)", () => {
+  it("reads a max seat count: odd, from the minimum to 255, so the create page's list stays short", () => {
     expect(parseRuleInput("seats", "7", 3)).toEqual({ ok: true, value: 7n });
     expect(parseRuleInput("seats", " 255 ", 3)).toEqual({ ok: true, value: 255n });
-    for (const bad of ["4", "1", "257", "5.0", "-5", "abc"]) {
+    for (const bad of ["4", "1", "257", "65535", "5.0", "-5", "abc"]) {
       expect(parseRuleInput("seats", bad, 3)).toEqual({ ok: false, error: "An odd number from 3 to 255" });
     }
   });
 
-  it("reads a submission cap: a whole number from 1 to 4,000, as the contract checks", () => {
+  it("reads a submission cap: a whole number of at least 1, with no upper bound but uint256's", () => {
     expect(parseRuleInput("submissions", "2000", 3)).toEqual({ ok: true, value: 2000n });
     expect(parseRuleInput("submissions", " 1 ", 3)).toEqual({ ok: true, value: 1n });
-    expect(parseRuleInput("submissions", "4000", 3)).toEqual({ ok: true, value: 4000n });
-    for (const bad of ["0", "4001", "65536", "2.5", "-3", "2k"]) {
-      expect(parseRuleInput("submissions", bad, 3)).toEqual({ ok: false, error: "A whole number from 1 to 4,000" });
+    expect(parseRuleInput("submissions", "4001", 3)).toEqual({ ok: true, value: 4001n });
+    const maxUint256 = (2n ** 256n - 1n).toString();
+    expect(parseRuleInput("submissions", maxUint256, 3)).toEqual({ ok: true, value: 2n ** 256n - 1n });
+    for (const bad of ["0", "2.5", "-3", "2k", (2n ** 256n).toString()]) {
+      expect(parseRuleInput("submissions", bad, 3)).toEqual({ ok: false, error: "A whole number, at least 1" });
     }
   });
 

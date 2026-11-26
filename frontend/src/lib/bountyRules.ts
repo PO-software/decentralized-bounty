@@ -6,7 +6,7 @@ export function lockedAmount(maxReward: bigint, reviewers: number, feePerReviewe
   return maxReward + feePerReviewer * BigInt(reviewers);
 }
 
-/** The reviewer counts a bounty may have: odd (so the median is a real score), from `min` to `max`. */
+/** The reviewer counts a bounty may have: odd, as the contract requires, from `min` to `max`. */
 export function reviewerCounts(min: number, max: number): number[] {
   const counts: number[] = [];
   for (let n = min % 2 === 1 ? min : min + 1; n <= max; n += 2) counts.push(n);
@@ -33,16 +33,20 @@ export type RuleKind = "seats" | "submissions" | "days" | "lint";
 
 export type RuleInput = { ok: true; value: bigint } | { ok: false; error?: string };
 
-const MAX_UINT8 = 255;
-/** setMaxSubmissionsCount's upper bound: it keeps finalize, which loops over every submission, within a transaction's gas. */
-export const MAX_SUBMISSIONS_LIMIT = 4000;
+/**
+ * The contract takes up to 65,535 seats (uint16), but the create page lists every odd seat
+ * count up to the maximum: 255 keeps that list at 127 entries.
+ */
+const MAX_SEATS = 255;
+/** The submission cap is a uint256 with no upper bound: nothing loops over a bounty's submissions. */
+const MAX_UINT256 = 2n ** 256n - 1n;
 const MAX_UINT32 = 2n ** 32n - 1n;
 const SECONDS_PER_DAY = 86400;
 
 /**
  * An admin's new value for a bounty rule, checked like the contract does (odd max seats,
- * from `minSeats`; a submission cap from 1 to 4,000), plus the type's range (uint8 seats,
- * uint32 seconds). Durations are typed
+ * from `minSeats`, at most 255 for the create page; a submission cap of at least 1), plus the
+ * type's range (uint256 cap, uint32 seconds). Durations are typed
  * in days and stored in whole seconds; 0 days is refused, since a bounty would then skip
  * the phase. Empty: invalid without a message.
  */
@@ -52,14 +56,14 @@ export function parseRuleInput(kind: RuleKind, input: string, minSeats: number):
 
   if (kind === "seats") {
     const n = /^\d+$/.test(text) ? Number(text) : NaN;
-    if (n >= minSeats && n <= MAX_UINT8 && n % 2 === 1) return { ok: true, value: BigInt(n) };
-    return { ok: false, error: `An odd number from ${minSeats} to ${MAX_UINT8}` };
+    if (n >= minSeats && n <= MAX_SEATS && n % 2 === 1) return { ok: true, value: BigInt(n) };
+    return { ok: false, error: `An odd number from ${minSeats} to ${MAX_SEATS.toLocaleString("en-US")}` };
   }
 
   if (kind === "submissions") {
-    const n = /^\d+$/.test(text) ? Number(text) : NaN;
-    if (n >= 1 && n <= MAX_SUBMISSIONS_LIMIT) return { ok: true, value: BigInt(n) };
-    return { ok: false, error: `A whole number from 1 to ${MAX_SUBMISSIONS_LIMIT.toLocaleString("en-US")}` };
+    const n = /^\d+$/.test(text) ? BigInt(text) : 0n;
+    if (n >= 1n && n <= MAX_UINT256) return { ok: true, value: n };
+    return { ok: false, error: "A whole number, at least 1" };
   }
 
   if (kind === "days") {

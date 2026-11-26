@@ -161,7 +161,7 @@ const pressed = (group: string) =>
   within(screen.getByRole("group", { name: group }))
     .queryAllByRole("button", { pressed: true })
     .map((button) => button.textContent);
-const reviewersField = () => screen.getByRole("combobox", { name: "reviewers · odd, so the median is a real score" });
+const reviewersField = () => screen.getByRole("combobox", { name: "reviewers · an odd number" });
 const feeField = () => screen.getByRole("textbox", { name: "fee per reviewer (LINT)" });
 const createButton = () => screen.getByRole("button", { name: "create bounty" });
 

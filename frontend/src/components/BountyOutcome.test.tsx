@@ -177,7 +177,7 @@ describe("BountyOutcome", () => {
 
     expect(
       screen.getByText(
-        "No winner: no pull request reached tier 1 with scores from a majority of seats. The owner gets the whole max reward back.",
+        "No winner: no pull request had more than half of the seats score it 1 or more. The owner gets the whole max reward back.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("back from the max reward: 400 LINT")).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("BountyOutcome", () => {
   it("explains a burned stake: scored 0 by a majority, or the pull request never sent", () => {
     const burned = { view: { status: { status: "burned" as const } } };
     const { unmount } = setup({ shares: { [USER2]: burned } });
-    expect(screen.getByText("Your 5 LINT stake was burned: a majority of seats scored your pull request 0.")).toBeInTheDocument();
+    expect(screen.getByText("Your 5 LINT stake was burned: more than half of the seats scored your pull request 0.")).toBeInTheDocument();
     unmount();
 
     setup({ account: USER7, shares: { [USER7]: burned } });
@@ -284,7 +284,7 @@ describe("BountyOutcome", () => {
 
       expect(screen.getByText(`The review ended on ${formatDate(IN_REVIEW.reviewEnd)}.`)).toBeInTheDocument();
       expect(
-        screen.getByText("Closing picks the winner and burns the lost stakes. KeeperHub does it automatically too."),
+        screen.getByText("Closing makes the result final and burns the lost stakes. KeeperHub does it automatically too."),
       ).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Close this bounty" }));
 

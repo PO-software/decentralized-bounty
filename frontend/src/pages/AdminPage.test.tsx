@@ -102,7 +102,7 @@ function setup(overrides: Overrides = {}) {
     reviewDelay: 3n * 86400n,
     minReviewers: 3,
     maxReviewers: 5,
-    maxSubmissions: 2000,
+    maxSubmissions: 2000n,
     minFee: 5n * LINT,
     hunterStake: 5n * LINT,
     refetch: mocks.refetchRules,
@@ -342,12 +342,12 @@ describe("AdminPage", () => {
       ).toBeInTheDocument();
     });
 
-    it("explains a submission cap out of range and doesn't send it", async () => {
+    it("explains a submission cap of 0 and doesn't send it", async () => {
       const { user } = setup();
 
-      await user.type(within(ruleRow("max submissions")).getByRole("textbox", { name: "new max submissions" }), "5000");
+      await user.type(within(ruleRow("max submissions")).getByRole("textbox", { name: "new max submissions" }), "0");
 
-      expect(within(ruleRow("max submissions")).getByText("A whole number from 1 to 4,000")).toBeInTheDocument();
+      expect(within(ruleRow("max submissions")).getByText("A whole number, at least 1")).toBeInTheDocument();
       expect(within(ruleRow("max submissions")).getByRole("button", { name: "save" })).toBeDisabled();
     });
 

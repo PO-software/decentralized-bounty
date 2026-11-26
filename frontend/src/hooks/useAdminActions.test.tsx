@@ -111,7 +111,7 @@ describe("useAdminActions", () => {
 
   it.each([
     ["maxReviewers", 7n, "setMaxReviewersCount", 7],
-    ["maxSubmissions", 3000n, "setMaxSubmissionsCount", 3000],
+    ["maxSubmissions", 3000n, "setMaxSubmissionsCount", 3000n],
     ["registrationDelay", 86400n, "setMinDelayForReviewersRegistration", 86400n],
     ["openDelay", 43200n, "setMinDelayForOpenBounty", 43200n],
     ["reviewDelay", 259200n, "setMinDelayForBountyReview", 259200n],

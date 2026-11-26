@@ -79,7 +79,7 @@ function NextStep({
     why = "The owner then gets everything back. KeeperHub does it automatically too.";
   } else {
     when = `The review ended on ${formatDate(bounty.reviewEnd)}.`;
-    why = "Closing picks the winner and burns the lost stakes. KeeperHub does it automatically too.";
+    why = "Closing makes the result final and burns the lost stakes. KeeperHub does it automatically too.";
   }
 
   return (
@@ -125,8 +125,8 @@ function Result({ bounty, read }: { bounty: BountyView; read: ReadChain }) {
   if (bounty.winningSubmissionId === 0n) {
     return (
       <p className={styles.line}>
-        No winner: no pull request reached tier 1 with scores from a majority of seats. The owner gets the whole max reward
-        back.
+        No winner: no pull request had more than half of the seats score it 1 or more. The owner gets the whole max
+        reward back.
       </p>
     );
   }
@@ -220,7 +220,7 @@ function ShareBody({
   }
   if (status.status === "burned") {
     const reason = opened
-      ? "a majority of seats scored your pull request 0."
+      ? "more than half of the seats scored your pull request 0."
       : "you didn't send your pull request before the deadline.";
     return <p className={styles.line}>{`Your ${lint(bounty.hunterStake)} stake was burned: ${reason}`}</p>;
   }
