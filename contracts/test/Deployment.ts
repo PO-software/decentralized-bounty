@@ -37,7 +37,7 @@ describe("Ignition deployment (BountyManagerModule)", async () => {
     const { bountyManager } = await networkHelpers.loadFixture(deployModule);
 
     assert.equal(await bountyManager.read.maxReviewersCount(), 5);
-    assert.equal(await bountyManager.read.maxSubmissionsCount(), 2000);
+    assert.equal(await bountyManager.read.maxSubmissionsCount(), 2000n);
     assert.equal(await bountyManager.read.minDelayForReviewersRegistration(), 4n * WEEK);
     assert.equal(await bountyManager.read.minDelayForOpenBounty(), 4n * WEEK);
     assert.equal(await bountyManager.read.minDelayForBountyReview(), 4n * WEEK);

@@ -9,7 +9,7 @@ library Events {
     event ReviewerRemoved(address indexed reviewer);
     event BountyCreated(address indexed owner, uint indexed id, string issueUrl);
     event BountyStatusUpdate(uint indexed id, BountyState state);
-    event MaxReviewersCountChanged(uint8 newCount);
+    event MaxReviewersCountChanged(uint16 newCount);
     event MaxSubmissionsCountChanged(uint newCount);
     event MinDelayForReviewersRegistrationChanged(uint newDelay);
     event MinDelayForOpenBountyChanged(uint newDelay);

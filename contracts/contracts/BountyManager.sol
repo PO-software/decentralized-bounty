@@ -2,7 +2,6 @@
 pragma solidity 0.8.34;
 
 import "@openzeppelin/contracts/access/Ownable2Step.sol";
-import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./Bounty.sol";
 import "./Submission.sol";
 import "./lib/Events.sol";
@@ -10,13 +9,11 @@ import "./lib/Errors.sol";
 import "./token/LintToken.sol";
 
 contract BountyManager is Ownable2Step {
-    using SafeERC20 for LintToken;
-
     /* STORAGE */
 
     uint8 public constant MIN_REVIEWERS_COUNT = 3;
-    uint8 public maxReviewersCount;
-    uint16 public maxSubmissionsCount;
+    uint16 public maxReviewersCount;
+    uint public maxSubmissionsCount;
     uint public minDelayForReviewersRegistration;
     uint public minDelayForOpenBounty;
     uint public minDelayForBountyReview;
@@ -30,29 +27,30 @@ contract BountyManager is Ownable2Step {
     mapping(uint => mapping(address => bool)) private _bountyReviewers;
     mapping(uint => mapping(uint => Submission)) private _submissions;
     mapping(uint => mapping(address => bool)) private _bountyHunters;
+    mapping(uint => uint) private _burnedStakesCount;
     mapping(uint => mapping(address => bool)) private _claimed;
 
     /* CONSTRUCTOR */
 
     constructor(
         address owner,
-        uint8 _maxReviewersCount,
-        uint16 _maxSubmissionsCount,
-        uint _minDelayForReviewersRegistration,
-        uint _minDelayForOpenBounty,
-        uint _minDelayForBountyReview,
-        uint _minReviewersFees,
-        uint _huntersStake,
-        LintToken _token
+        uint16 maxReviewersCount_,
+        uint maxSubmissionsCount_,
+        uint minDelayForReviewersRegistration_,
+        uint minDelayForOpenBounty_,
+        uint minDelayForBountyReview_,
+        uint minReviewersFees_,
+        uint huntersStake_,
+        LintToken token_
     ) Ownable(owner) {
-        _setMaxReviewersCount(_maxReviewersCount);
-        maxSubmissionsCount = _maxSubmissionsCount;
-        minDelayForReviewersRegistration = _minDelayForReviewersRegistration;
-        minDelayForOpenBounty = _minDelayForOpenBounty;
-        minDelayForBountyReview = _minDelayForBountyReview;
-        minReviewersFees = _minReviewersFees;
-        huntersStake = _huntersStake;
-        token = _token;
+        _setMaxReviewersCount(maxReviewersCount_);
+        _setMaxSubmissionsCount(maxSubmissionsCount_);
+        minDelayForReviewersRegistration = minDelayForReviewersRegistration_;
+        minDelayForOpenBounty = minDelayForOpenBounty_;
+        minDelayForBountyReview = minDelayForBountyReview_;
+        minReviewersFees = minReviewersFees_;
+        huntersStake = huntersStake_;
+        token = token_;
     }
 
     /* MODIFIERS */
@@ -111,13 +109,14 @@ contract BountyManager is Ownable2Step {
 
     /* SETTERS */
 
-    function setMaxReviewersCount(uint8 maxReviewersCount_) external onlyOwner {
+    function setMaxReviewersCount(uint16 maxReviewersCount_) external onlyOwner {
         _setMaxReviewersCount(maxReviewersCount_);
+
+        emit Events.MaxReviewersCountChanged(maxReviewersCount_);
     }
 
-    function setMaxSubmissionsCount(uint16 maxSubmissionsCount_) external onlyOwner {
-        require(maxSubmissionsCount_ > 0 && maxSubmissionsCount_ <= 4000, Errors.InvalidMaxSubmissionsCount());
-        maxSubmissionsCount = maxSubmissionsCount_;
+    function setMaxSubmissionsCount(uint maxSubmissionsCount_) external onlyOwner {
+        _setMaxSubmissionsCount(maxSubmissionsCount_);
 
         emit Events.MaxSubmissionsCountChanged(maxSubmissionsCount_);
     }
@@ -154,28 +153,29 @@ contract BountyManager is Ownable2Step {
 
     /* PRIVATE FUNCTIONS */
 
-    function _setMaxReviewersCount(uint8 maxReviewersCount_) private {
+    function _setMaxReviewersCount(uint16 maxReviewersCount_) private {
         require(
             maxReviewersCount_ >= MIN_REVIEWERS_COUNT && maxReviewersCount_ % 2 == 1,
             Errors.InvalidReviewersCount()
         );
 
         maxReviewersCount = maxReviewersCount_;
-
-        emit Events.MaxReviewersCountChanged(maxReviewersCount_);
     }
 
-    function _computeMedian(uint8[5] memory tierScore, uint8 scoreCount) private pure returns (uint8) {
-        uint8 rank = (scoreCount + 1) / 2;
-        uint8 seen;
-        for (uint8 tier = 0; tier < 5; tier++) {
-            seen += tierScore[tier];
+    function _setMaxSubmissionsCount(uint maxSubmissionsCount_) private {
+        require(maxSubmissionsCount_ > 0, Errors.InvalidMaxSubmissionsCount());
 
-            if (seen >= rank) {
+        maxSubmissionsCount = maxSubmissionsCount_;
+    }
+
+    function _computeTier(uint16[5] memory tierScore, uint16 reviewersMaxCount) private pure returns (uint8) {
+        uint16 atLeast;
+        for (uint8 tier = 4; tier > 0; tier--) {
+            atLeast += tierScore[tier];
+            if (atLeast > reviewersMaxCount / 2) {
                 return tier;
             }
         }
-
         return 0;
     }
 
@@ -219,12 +219,9 @@ contract BountyManager is Ownable2Step {
         }
 
         if (bounty.state == BountyState.ReviewInProgress) {
-            uint burnAmount;
-            address winner;
-            (winner, bounty.winningSubmissionId, bounty.bestScore, burnAmount) = _computeResult(bountyId, bounty);
-
-            if (winner != address(0)) {
-                emit Events.BountyWinner(bountyId, winner, bounty.bestScore);
+            uint winningId = bounty.winningSubmissionId;
+            if (winningId > 0) {
+                emit Events.BountyWinner(bountyId, _submissions[bountyId][winningId].owner, bounty.bestScore);
             } else {
                 emit Events.NoBountyWinner(bountyId);
             }
@@ -233,37 +230,16 @@ contract BountyManager is Ownable2Step {
 
             emit Events.BountyStatusUpdate(bountyId, BountyState.Closed);
 
-            if (burnAmount > 0) {
-                token.burn(burnAmount);
+            if (_burnedStakesCount[bountyId] > 0) {
+                token.burn(_burnedStakesCount[bountyId] * bounty.huntersStake);
+                delete _burnedStakesCount[bountyId];
             }
         }
     }
 
-    function _computeResult(uint bountyId, Bounty storage bounty) private view returns (address, uint, uint8, uint) {
-        uint8 winnerTier;
-        uint8 majority = bounty.reviewersMaxCount / 2;
-        address winner;
-        uint winningSubmissionId;
-        uint burnAmount;
-        uint hunterStakeAmount = bounty.huntersStake;
-
-        for (uint id = 1; id <= bounty.submissionCount; id++) {
-            Submission storage submission = _submissions[bountyId][id];
-            if (submission.scoreCount > majority && submission.tier > winnerTier) {
-                winner = submission.owner;
-                winningSubmissionId = id;
-                winnerTier = submission.tier;
-            }
-
-            if (
-                submission.state == SubmissionState.PreRegistered ||
-                (submission.tier == 0 && submission.scoreCount > majority)
-            ) {
-                burnAmount += hunterStakeAmount;
-            }
-        }
-
-        return (winner, winningSubmissionId, winnerTier, burnAmount);
+    function _isStakeBurned(Bounty storage bounty, Submission storage submission) private view returns (bool) {
+        return
+            submission.state == SubmissionState.PreRegistered || submission.tierScore[0] > bounty.reviewersMaxCount / 2;
     }
 
     /* EXTERNAL FUNCTIONS */
@@ -279,7 +255,7 @@ contract BountyManager is Ownable2Step {
     }
 
     function createBounty(
-        uint8 reviewersMaxCount,
+        uint16 reviewersMaxCount,
         string calldata issueUrl,
         uint openDelay,
         uint reviewDelay,
@@ -315,7 +291,7 @@ contract BountyManager is Ownable2Step {
         bounty.reviewersFees = reviewersFees;
         bounty.huntersStake = huntersStake;
 
-        token.safeTransferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
+        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
 
         emit Events.BountyCreated(msg.sender, bountyCount, issueUrl);
     }
@@ -358,7 +334,9 @@ contract BountyManager is Ownable2Step {
         submission.commitShaAddressHash = commitShaAddressHash;
         submission.owner = msg.sender;
 
-        token.safeTransferFrom(msg.sender, address(this), bounty.huntersStake);
+        _burnedStakesCount[bountyId]++;
+
+        token.transferFrom(msg.sender, address(this), bounty.huntersStake);
 
         emit Events.SubmissionPreRegistered(msg.sender, bountyId, bounty.submissionCount);
 
@@ -386,6 +364,8 @@ contract BountyManager is Ownable2Step {
             Errors.CommitShaMismatch()
         );
         require(submission.state == SubmissionState.PreRegistered, Errors.AlreadySubmitted());
+
+        _burnedStakesCount[bountyId]--;
 
         submission.state = SubmissionState.OpenForReview;
 
@@ -418,7 +398,19 @@ contract BountyManager is Ownable2Step {
         submission.tierScore[score]++;
         submission.reviewersScored[msg.sender] = true;
 
-        submission.tier = _computeMedian(submission.tierScore, submission.scoreCount);
+        submission.tier = _computeTier(submission.tierScore, bounty.reviewersMaxCount);
+
+        if (score == 0 && submission.tierScore[0] == bounty.reviewersMaxCount / 2 + 1) {
+            _burnedStakesCount[bountyId]++;
+        }
+
+        if (
+            submission.tier > bounty.bestScore ||
+            (submission.tier == bounty.bestScore && submissionId < bounty.winningSubmissionId)
+        ) {
+            bounty.bestScore = submission.tier;
+            bounty.winningSubmissionId = submissionId;
+        }
 
         if (bounty.reviewersMaxCount == submission.scoreCount) {
             submission.state = SubmissionState.ReviewDone;
@@ -451,11 +443,7 @@ contract BountyManager is Ownable2Step {
         Submission storage submission = _submissions[bountyId][submissionId];
         require(!submission.claimed, Errors.SubmissionAlreadyClaimed());
         require(submission.owner == msg.sender, Errors.NotSubmissionOwner());
-        require(submission.state != SubmissionState.PreRegistered, Errors.SubmissionStakeBurned());
-        require(
-            submission.tier > 0 || submission.scoreCount <= bounty.reviewersMaxCount / 2,
-            Errors.SubmissionStakeBurned()
-        );
+        require(!_isStakeBurned(bounty, submission), Errors.SubmissionStakeBurned());
 
         submission.claimed = true;
 
@@ -464,7 +452,7 @@ contract BountyManager is Ownable2Step {
             claimedAmount += bounty.rewardLadder[submission.tier - 1];
         }
 
-        token.safeTransfer(msg.sender, claimedAmount);
+        token.transfer(msg.sender, claimedAmount);
 
         emit Events.SubmissionClaimed(msg.sender, bountyId, submissionId, claimedAmount);
     }
@@ -477,7 +465,7 @@ contract BountyManager is Ownable2Step {
         _claimed[bountyId][msg.sender] = true;
 
         uint claimedAmount = bounty.reviewersFees;
-        token.safeTransfer(msg.sender, claimedAmount);
+        token.transfer(msg.sender, claimedAmount);
 
         emit Events.ReviewerBountyClaimed(msg.sender, bountyId, claimedAmount);
     }
@@ -499,7 +487,7 @@ contract BountyManager is Ownable2Step {
         }
 
         if (claimedAmount > 0) {
-            token.safeTransfer(msg.sender, claimedAmount);
+            token.transfer(msg.sender, claimedAmount);
         }
 
         emit Events.OwnerBountyClaimed(msg.sender, bountyId, claimedAmount);

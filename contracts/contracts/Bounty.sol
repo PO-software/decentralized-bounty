@@ -3,9 +3,9 @@ pragma solidity 0.8.34;
 
 struct Bounty {
     BountyState state;
-    uint8 reviewersCount;
-    uint8 reviewersMaxCount;
     uint8 bestScore;
+    uint16 reviewersCount;
+    uint16 reviewersMaxCount;
     address owner;
     uint reviewersRegistrationDeadline;
     uint openBountyDeadline;

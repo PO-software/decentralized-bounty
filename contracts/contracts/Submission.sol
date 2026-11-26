@@ -5,10 +5,10 @@ struct Submission {
     SubmissionState state;
     bool claimed;
     uint8 tier;
-    uint8 scoreCount;
+    uint16 scoreCount;
     address owner;
     bytes32 commitShaAddressHash;
-    uint8[5] tierScore;
+    uint16[5] tierScore;
     mapping(address => bool) reviewersScored;
 }
 

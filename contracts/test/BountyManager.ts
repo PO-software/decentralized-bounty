@@ -9,7 +9,7 @@ const LINT = 10n ** 18n;
 
 // Deployment parameters used by the fixture.
 const MAX_REVIEWERS = 5;
-const MAX_SUBMISSIONS = 2000; // uint16: viem reads it as a number
+const MAX_SUBMISSIONS = 2000n; // uint256: viem reads it as a bigint
 const REGISTRATION_DELAY = 4n * WEEK;
 const OPEN_DELAY = 4n * WEEK;
 const REVIEW_DELAY = 1n * WEEK;
@@ -65,7 +65,7 @@ describe("BountyManager", async () => {
   /** The constructor arguments, with any of them replaced. */
   function constructorArgs(
     token: `0x${string}`,
-    p: { owner?: `0x${string}`; maxReviewers?: number; maxSubmissions?: number } = {},
+    p: { owner?: `0x${string}`; maxReviewers?: number; maxSubmissions?: bigint } = {},
   ) {
     return [
       p.owner ?? ADMIN,
@@ -221,6 +221,16 @@ describe("BountyManager", async () => {
         );
       });
     }
+
+    it("reverts with InvalidMaxSubmissionsCount for a submission cap of 0, as the setter does", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
+
+      await viem.assertions.revertWithCustomError(
+        viem.deployContract("BountyManager", constructorArgs(token.address, { maxSubmissions: 0n })) as unknown as Promise<Hash>,
+        bountyManager,
+        "InvalidMaxSubmissionsCount",
+      );
+    });
   });
 
   describe("two-step ownership transfer", () => {
@@ -391,50 +401,48 @@ describe("BountyManager", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
 
       await viem.assertions.emitWithArgs(
-        bountyManager.write.setMaxSubmissionsCount([3000], { account: admin.account }),
+        bountyManager.write.setMaxSubmissionsCount([3000n], { account: admin.account }),
         bountyManager,
         "MaxSubmissionsCountChanged",
-        [3000n], // the event's field is a uint256
+        [3000n],
       );
-      assert.equal(await bountyManager.read.maxSubmissionsCount(), 3000);
+      assert.equal(await bountyManager.read.maxSubmissionsCount(), 3000n);
     });
 
     it("setMaxSubmissionsCount: reverts with OwnableUnauthorizedAccount for anyone else", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
 
       await viem.assertions.revertWithCustomErrorWithArgs(
-        bountyManager.write.setMaxSubmissionsCount([3000], { account: user1.account }),
+        bountyManager.write.setMaxSubmissionsCount([3000n], { account: user1.account }),
         bountyManager,
         "OwnableUnauthorizedAccount",
         [USER1],
       );
     });
 
-    it("setMaxSubmissionsCount accepts its bounds, 1 and 4000", async () => {
+    it("setMaxSubmissionsCount accepts 1 and has no upper bound: nothing loops over the submissions", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
 
-      for (const cap of [1, 4000]) {
+      for (const cap of [1n, 4001n, maxUint256]) {
         await bountyManager.write.setMaxSubmissionsCount([cap], { account: admin.account });
         assert.equal(await bountyManager.read.maxSubmissionsCount(), cap);
       }
     });
 
-    for (const cap of [0, 4001, 65535]) {
-      it(`setMaxSubmissionsCount reverts with InvalidMaxSubmissionsCount for ${cap}`, async () => {
-        const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
+    it("setMaxSubmissionsCount reverts with InvalidMaxSubmissionsCount for 0", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
 
-        await viem.assertions.revertWithCustomError(
-          bountyManager.write.setMaxSubmissionsCount([cap], { account: admin.account }),
-          bountyManager,
-          "InvalidMaxSubmissionsCount",
-        );
-        assert.equal(await bountyManager.read.maxSubmissionsCount(), MAX_SUBMISSIONS);
-      });
-    }
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.setMaxSubmissionsCount([0n], { account: admin.account }),
+        bountyManager,
+        "InvalidMaxSubmissionsCount",
+      );
+      assert.equal(await bountyManager.read.maxSubmissionsCount(), MAX_SUBMISSIONS);
+    });
 
     it("a lowered cap applies at once to bounties already open: the cap isn't copied into a bounty", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration); // 1 submission
-      await bountyManager.write.setMaxSubmissionsCount([1], { account: admin.account });
+      await bountyManager.write.setMaxSubmissionsCount([1n], { account: admin.account });
 
       await viem.assertions.revertWithCustomError(
         bountyManager.write.preRegisterSubmission([1n, commitment(SHA2, USER6)], { account: user6.account }),
@@ -991,7 +999,7 @@ describe("BountyManager", async () => {
     async function deployOpenBountyCappedAtTwo() {
       const shop = await viem.deployContract("Shop", [ADMIN]);
       const token = await viem.getContractAt("LintToken", await shop.read.token());
-      const bountyManager = await viem.deployContract("BountyManager", constructorArgs(token.address, { maxSubmissions: 2 }));
+      const bountyManager = await viem.deployContract("BountyManager", constructorArgs(token.address, { maxSubmissions: 2n }));
       for (const user of [user1, user2, user6, user7]) {
         await shop.write.buy({ account: user.account, value: parseEther("1") });
         await token.write.approve([bountyManager.address, 1000n * LINT], { account: user.account });
@@ -1503,6 +1511,33 @@ describe("BountyManager", async () => {
         "BountyNotFound",
       );
     });
+
+    it("takes a 256th score on a bounty with more than 255 seats: the score counts are uint16", async () => {
+      const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+      const SEATS = 257;
+      await bountyManager.write.setMaxReviewersCount([SEATS], { account: admin.account });
+      await shop.write.buy({ account: user1.account, value: parseEther("2") }); // 257 fees + the max reward
+      await token.write.approve([bountyManager.address, maxUint256], { account: user1.account });
+      await createBounty(bountyManager, user1.account, { reviewers: SEATS });
+      const seats: `0x${string}`[] = [];
+      for (let i = 1; i <= SEATS; i++) {
+        const seat = getAddress(`0x${(0x1000 + i).toString(16).padStart(40, "0")}`);
+        await networkHelpers.impersonateAccount(seat);
+        await networkHelpers.setBalance(seat, parseEther("1"));
+        await bountyManager.write.addReviewerToWhitelist([seat], { account: admin.account });
+        await bountyManager.write.reviewerJoinBounty([1n], { account: seat });
+        seats.push(seat);
+      }
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account });
+      await bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account });
+
+      for (const seat of seats.slice(0, 256)) {
+        await bountyManager.write.review([1n, 1n, 4], { account: seat });
+      }
+
+      const { winningSubmissionId, bestScore } = await bountyManager.read.getBounty([1n]);
+      assert.deepEqual({ winningSubmissionId, bestScore }, { winningSubmissionId: 1n, bestScore: 4 });
+    });
   });
   /** A second bounty, created by user2 just after bounty 1, with its seats taken by the same reviewers. */
   async function openSecondBounty(bountyManager: BountyManager) {
@@ -1897,7 +1932,7 @@ describe("BountyManager", async () => {
       assert.deepEqual(await close(bountyManager), { winningSubmissionId: 1n, bestScore: 4 });
     });
 
-    it("counts a submission only some seats scored, with the median of the scores it got (lower middle)", async () => {
+    it("counts a submission only some seats scored: its tier is the highest 2 of the 3 seats backed", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
       await sendSecond(bountyManager);
       await scoreBy(bountyManager, 1n, [2, 3, undefined]); // user5 never scores it
@@ -1964,6 +1999,58 @@ describe("BountyManager", async () => {
       await scoreBy(bountyManager, 2n, [1, 1, 1], FIVE_SEATS);
 
       assert.deepEqual(await close(bountyManager), { winningSubmissionId: 2n, bestScore: 1 });
+    });
+
+    it("with 5 seats, needs 3 seats behind a tier: 4, 4, 1 is tier 1, not 4", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(bountyManager, 1n, [4, 4, 1], FIVE_SEATS); // only 2 seats at 4 or more, 3 at 1 or more
+      await scoreBy(bountyManager, 2n, [2, 2, 2], FIVE_SEATS);
+
+      assert.deepEqual(await close(bountyManager), { winningSubmissionId: 2n, bestScore: 2 });
+    });
+
+    it("with 5 seats, only climbs as scores come in: 2, 3, 4 is tier 2, a fourth 4 makes it 3, a fifth 4", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      const tiers: number[] = [];
+      for (const [seat, score] of [2, 3, 4, 4, 4].entries()) {
+        await bountyManager.write.review([1n, 1n, score], { account: FIVE_SEATS[seat].account });
+        tiers.push((await bountyManager.read.getBounty([1n])).bestScore);
+      }
+
+      assert.deepEqual(tiers, [0, 0, 2, 3, 4]);
+    });
+
+    it("with 5 seats, leaves no stale winner: 4, 4, 0 isn't a tier yet, so a later 0 can't strand the reward", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(bountyManager, 1n, [4, 4, 0], FIVE_SEATS); // 2 seats at 4: no tier yet
+      await scoreBy(bountyManager, 2n, [3, 3, 3], FIVE_SEATS);
+      await scoreBy(bountyManager, 1n, [undefined, undefined, undefined, 0], FIVE_SEATS); // a median would fall 4 → 0 here
+
+      assert.deepEqual(await close(bountyManager), { winningSubmissionId: 2n, bestScore: 3 });
+    });
+
+    it("follows the winner's own tier up: 4, 1 is tier 1, then a third 4 makes it tier 4", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(bountyManager, 1n, [4, 1]);
+      const before = await bountyManager.read.getBounty([1n]);
+      assert.deepEqual([before.winningSubmissionId, before.bestScore], [1n, 1]);
+
+      await scoreBy(bountyManager, 1n, [undefined, undefined, 4]);
+      assert.deepEqual(await close(bountyManager), { winningSubmissionId: 1n, bestScore: 4 });
+    });
+
+    it("tracks the leader during the review: getBounty shows it before finalize", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await sendSecond(bountyManager);
+      await scoreBy(bountyManager, 1n, [2, 2]);
+      const first = await bountyManager.read.getBounty([1n]);
+      await scoreBy(bountyManager, 2n, [3, 3]);
+      const second = await bountyManager.read.getBounty([1n]);
+
+      assert.deepEqual(
+        [first.winningSubmissionId, first.bestScore, second.winningSubmissionId, second.bestScore, second.state],
+        [1n, 2, 2n, 3, OPEN],
+      );
     });
 
     it("emits BountyWinner with the winner's wallet and tier", async () => {
@@ -2063,6 +2150,28 @@ describe("BountyManager", async () => {
       assert.equal(await burnedByClose(contracts), HUNTERS_STAKE);
     });
 
+    it("keeps the stake of 0, 4 with the third seat silent: a 0 from 1 seat of 3 isn't a majority", async () => {
+      const contracts = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(contracts.bountyManager, 1n, [0, 4, undefined]);
+
+      assert.equal(await burnedByClose(contracts), 0n);
+    });
+
+    it("with 5 seats, keeps the stake of 0, 0, 4: the 0s need 3 seats", async () => {
+      const contracts = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(contracts.bountyManager, 1n, [0, 0, 4], FIVE_SEATS);
+
+      assert.equal(await burnedByClose(contracts), 0n);
+    });
+
+    it("with 5 seats, burns each stake once: the scores after the third 0, 0 or not, change nothing", async () => {
+      const contracts = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(contracts.bountyManager, 1n, [0, 0, 0, 0, 0], FIVE_SEATS);
+      await scoreBy(contracts.bountyManager, 2n, [0, 0, 0, 4, 4], FIVE_SEATS);
+
+      assert.equal(await burnedByClose(contracts), 2n * HUNTERS_STAKE);
+    });
+
     it("burns the stake the bounty was created with, not the one the admin set later", async () => {
       const contracts = await networkHelpers.loadFixture(deployOpenBounty);
       const { bountyManager } = contracts;
@@ -2141,6 +2250,39 @@ describe("BountyManager", async () => {
         bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }),
       );
       assert.equal(received, HUNTERS_STAKE);
+    });
+
+    it("gives the stake back for 0, 4 with the third seat silent", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(bountyManager, 1n, [0, 4, undefined]);
+      await close(bountyManager);
+
+      const received = await paid(token, USER2, () =>
+        bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }),
+      );
+      assert.equal(received, HUNTERS_STAKE);
+    });
+
+    it("pays a winner whose tier rose after the majority the new tier's reward, and the owner what's left", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(bountyManager, 1n, [4, 1, 4]); // tier 1 after two scores, tier 4 after the third
+      await close(bountyManager);
+
+      const hunter = await paid(token, USER2, () => bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }));
+      const owner = await paid(token, USER1, () => bountyManager.write.ownerBountyClaim([1n], { account: user1.account }));
+      assert.deepEqual({ hunter, owner }, { hunter: LADDER[3] + HUNTERS_STAKE, owner: 0n });
+    });
+
+    it("with 5 seats, reverts with SubmissionStakeBurned for 0, 0, 0, 4, 4: later scores don't bring the stake back", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(bountyManager, 1n, [0, 0, 0, 4, 4], FIVE_SEATS);
+      await close(bountyManager);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }),
+        bountyManager,
+        "SubmissionStakeBurned",
+      );
     });
 
     it("reverts with SubmissionStakeBurned for a 0 from a majority of seats", async () => {
@@ -2435,7 +2577,7 @@ describe("BountyManager", async () => {
     it("one top-tier pull request (§4.10 scenario A): the bounty's escrow ends empty, another bounty's is untouched", async () => {
       const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
       await createBounty(bountyManager, user2.account); // bounty 2, still waiting for reviewers
-      await scoreBy(bountyManager, 1n, [4, 4, 3]); // median 4
+      await scoreBy(bountyManager, 1n, [4, 4, 3]); // 2 of 3 seats at 4: tier 4
       await close(bountyManager);
 
       let paidOut = 0n;
@@ -2459,8 +2601,8 @@ describe("BountyManager", async () => {
       await token.write.approve([bountyManager.address, HUNTERS_STAKE], { account: user7.account });
       await bountyManager.write.preRegisterSubmission([1n, commitment(SHA3, USER7)], { account: user7.account });
       await bountyManager.write.submit([1n, 3n, SHA3, PR3], { account: user7.account });
-      await scoreBy(bountyManager, 1n, [2, 2, 3]); // user2: median 2, the winner
-      await scoreBy(bountyManager, 2n, [1, 2, undefined]); // user6: lower middle 1, stake back
+      await scoreBy(bountyManager, 1n, [2, 2, 3]); // user2: tier 2, the winner
+      await scoreBy(bountyManager, 2n, [1, 2, undefined]); // user6: 2 seats at 1 or more, tier 1, stake back
       await scoreBy(bountyManager, 3n, [0, 0, 0]); // user7: 0 from every seat, stake burned
       const supplyBefore = await token.read.totalSupply();
       await close(bountyManager);
@@ -2493,6 +2635,35 @@ describe("BountyManager", async () => {
       );
       assert.equal(winner + second + fees + owner + burned, LOCKED + 3n * HUNTERS_STAKE);
       assert.equal(await token.read.balanceOf([bountyManager.address]), LOCKED); // bounty 2's escrow only
+    });
+
+    it("five seats, 4, 4, 0 then two more 0s: paid out + burned = locked, no reward stranded", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployFiveSeatSubmissions);
+      await scoreBy(bountyManager, 1n, [4, 4, 0, 0, 0], FIVE_SEATS); // user2: three 0s, stake burned
+      await scoreBy(bountyManager, 2n, [3, 3, 3], FIVE_SEATS); // user6: tier 3, the winner
+      const supplyBefore = await token.read.totalSupply();
+      await close(bountyManager);
+      const burned = supplyBefore - (await token.read.totalSupply());
+
+      const winner = await paid(token, USER6, () => bountyManager.write.submissionClaim([1n, 2n], { account: user6.account }));
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }),
+        bountyManager,
+        "SubmissionStakeBurned",
+      );
+      let fees = 0n;
+      for (const seat of FIVE_SEATS) {
+        fees += await paid(token, seat.account.address, () =>
+          bountyManager.write.reviewerBountyClaim([1n], { account: seat.account }),
+        );
+      }
+      const owner = await paid(token, USER1, () => bountyManager.write.ownerBountyClaim([1n], { account: user1.account }));
+
+      assert.deepEqual(
+        { winner, fees, owner, burned },
+        { winner: LADDER[2] + HUNTERS_STAKE, fees: 5n * FEE, owner: LADDER[3] - LADDER[2], burned: HUNTERS_STAKE },
+      );
+      assert.equal(await token.read.balanceOf([bountyManager.address]), 0n);
     });
   });
 });
