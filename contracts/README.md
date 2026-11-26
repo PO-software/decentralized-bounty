@@ -25,12 +25,14 @@ ignition/
 `BountyManager` today: the admin manages the reviewer pool and the bounty rules; an owner
 creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
 lock a commit then send its pull request (`preRegisterSubmission`, `submit`), reviewers score it
-(`review`, with the median), and anyone moves a bounty to review after its deadline
-(`openReview`) and closes it after its review end (`finalize`, which cancels a bounty whose
-seats never filled); the keeper finds them with `nextReviewable()` and `nextFinalizable()`.
-`finalize` records the winner (the highest final score from a majority of seats, a tie to the
-earliest submission) and burns the stakes lost: a 0 from a majority of seats, or a commit
-locked whose pull request was never sent. Then each one claims their share
+(`review`, which keeps each submission's tier, the leader and the stakes to burn up to date),
+and anyone moves a bounty to review after its deadline (`openReview`) and closes it after its
+review end (`finalize`, which cancels a bounty whose seats never filled); the keeper finds
+them with `nextReviewable()` and `nextFinalizable()`.
+A submission's tier is the highest tier that more than half of the seats scored at or above;
+it only goes up, so `finalize` needs no loop. It emits the winner (the highest tier, a tie to
+the earliest submission) and burns the stakes lost: a 0 from more than half of the seats, or
+a commit locked whose pull request was never sent. Then each one claims their share
 (`submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`): the winner their tier's reward,
 every hunter not burned their stake, every seat the full fee, the owner what wasn't paid out.
 **Planned:** leaving and cancelling. There is no early close: a bounty always waits for its
@@ -58,7 +60,7 @@ LINT base units as strings ending in `n`, e.g. `"100000000000000000000n"` for 10
 | Parameter | Default |
 |---|---|
 | `maxReviewersCount` | 5 |
-| `maxSubmissionsCount` | 2000 per bounty (the admin can set 1 to 4,000) |
+| `maxSubmissionsCount` | 2000 per bounty (the admin can set any value from 1) |
 | `minDelayForReviewersRegistration` | 4 weeks |
 | `minDelayForOpenBounty` | 4 weeks |
 | `minDelayForBountyReview` | 4 weeks |
