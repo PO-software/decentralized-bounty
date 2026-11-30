@@ -44,102 +44,106 @@ export function ShopPage() {
     hint = `${formatToken(amount.units)} ETH → ${formatToken(previewTokens(amount.units, rate))} ${unit}`;
 
   return (
-    <section className={styles.card} aria-label="shop">
-      <p className={styles.label}>your balance</p>
-      <p className={styles.balance}>
-        {showBalances && tokenBalance !== undefined ? `${formatToken(tokenBalance)} ${unit}` : "—"}
-      </p>
-      <p className={styles.rate}>
-        1 ETH = {rate === undefined ? "…" : formatToken(rate, 0)} {unit}
-        {showBalances && ethBalance !== undefined && ` · you have ${formatToken(ethBalance)} ETH`}
-      </p>
-
-      {read.isWrongNetwork && (
-        <p role="alert" className={`${styles.notice} ${styles.warn}`}>
-          Your wallet is on a network this app doesn't use. The shop runs on {read.defaultChainName}.
+    <section className={`${styles.card} ${styles.columns}`} aria-label="shop">
+      <div>
+        <p className={styles.label}>your balance</p>
+        <p className={styles.balance}>
+          {showBalances && tokenBalance !== undefined ? `${formatToken(tokenBalance)} ${unit}` : "—"}
         </p>
-      )}
+        <p className={styles.rate}>
+          1 ETH = {rate === undefined ? "…" : formatToken(rate, 0)} {unit}
+          {showBalances && ethBalance !== undefined && ` · you have ${formatToken(ethBalance)} ETH`}
+        </p>
+      </div>
 
-      {read.deployment === undefined && !read.isWrongNetwork ? (
-        <p className={`${styles.notice} ${styles.warn}`}>The shop isn't deployed on {read.chainName} yet.</p>
-      ) : (
-        <form
-          className={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canBuy) void buy(amount.units);
-          }}
-        >
-          <label className={styles.field}>
-            <span className={styles.visuallyHidden}>ETH amount</span>
-            <input
-              value={input}
-              onChange={(event) => {
-                setInput(event.target.value);
-                if (state.status === "success" || state.status === "error") reset();
-              }}
-              disabled={busy}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.0"
-              aria-describedby="amount-hint"
-            />
-            <span className={styles.unit} aria-hidden="true">
-              ETH
-            </span>
-          </label>
-          {!read.isConnected ? (
-            <button type="button" className={styles.button} onClick={openConnectModal}>
-              connect wallet
-            </button>
-          ) : read.isWrongNetwork ? (
-            <button type="button" className={styles.button} onClick={read.switchToDefault}>
-              switch to {read.defaultChainName}
-            </button>
-          ) : (
-            <button type="submit" className={styles.button} disabled={!canBuy}>
-              buy
-            </button>
-          )}
-        </form>
-      )}
-      <p id="amount-hint" className={`${styles.hint} ${!amount.ok || tooMuch ? styles.invalid : ""}`}>
-        {hint}
-      </p>
-
-      <div role="status" className={styles.status}>
-        {state.status === "wallet" && <p className={styles.pending}>confirm in your wallet…</p>}
-        {state.status === "mining" && (
-          <p className={styles.pending}>
-            transaction sent, waiting for the block
-            {link && (
-              <>
-                {" · "}
-                <a href={link} target="_blank" rel="noreferrer">
-                  view on Etherscan ↗
-                </a>
-              </>
-            )}
+      <div>
+        {read.isWrongNetwork && (
+          <p role="alert" className={`${styles.notice} ${styles.warn}`}>
+            Your wallet is on a network this app doesn't use. The shop runs on {read.defaultChainName}.
           </p>
         )}
-        {state.status === "success" && (
-          <p className={`${styles.notice} ${styles.success}`}>
-            ✓ You bought {formatToken(state.minted)} {unit} for {formatToken(state.paid)} ETH.{" "}
-            {link ? (
-              <a href={link} target="_blank" rel="noreferrer">
-                See the proof on Etherscan ↗
-              </a>
+
+        {read.deployment === undefined && !read.isWrongNetwork ? (
+          <p className={`${styles.notice} ${styles.warn}`}>The shop isn't deployed on {read.chainName} yet.</p>
+        ) : (
+          <form
+            className={styles.form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (canBuy) void buy(amount.units);
+            }}
+          >
+            <label className={styles.field}>
+              <span className={styles.visuallyHidden}>ETH amount</span>
+              <input
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  if (state.status === "success" || state.status === "error") reset();
+                }}
+                disabled={busy}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.0"
+                aria-describedby="amount-hint"
+              />
+              <span className={styles.unit} aria-hidden="true">
+                ETH
+              </span>
+            </label>
+            {!read.isConnected ? (
+              <button type="button" className={styles.button} onClick={openConnectModal}>
+                connect wallet
+              </button>
+            ) : read.isWrongNetwork ? (
+              <button type="button" className={styles.button} onClick={read.switchToDefault}>
+                switch to {read.defaultChainName}
+              </button>
             ) : (
-              <span className={styles.hash}>tx {state.hash}</span>
+              <button type="submit" className={styles.button} disabled={!canBuy}>
+                buy
+              </button>
             )}
+          </form>
+        )}
+        <p id="amount-hint" className={`${styles.hint} ${!amount.ok || tooMuch ? styles.invalid : ""}`}>
+          {hint}
+        </p>
+
+        <div role="status" className={styles.status}>
+          {state.status === "wallet" && <p className={styles.pending}>confirm in your wallet…</p>}
+          {state.status === "mining" && (
+            <p className={styles.pending}>
+              transaction sent, waiting for the block
+              {link && (
+                <>
+                  {" · "}
+                  <a href={link} target="_blank" rel="noreferrer">
+                    view on Etherscan ↗
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+          {state.status === "success" && (
+            <p className={`${styles.notice} ${styles.success}`}>
+              ✓ You bought {formatToken(state.minted)} {unit} for {formatToken(state.paid)} ETH.{" "}
+              {link ? (
+                <a href={link} target="_blank" rel="noreferrer">
+                  See the proof on Etherscan ↗
+                </a>
+              ) : (
+                <span className={styles.hash}>tx {state.hash}</span>
+              )}
+            </p>
+          )}
+        </div>
+        {state.status === "error" && (
+          <p role="alert" className={`${styles.notice} ${styles.error}`}>
+            {state.message}
           </p>
         )}
       </div>
-      {state.status === "error" && (
-        <p role="alert" className={`${styles.notice} ${styles.error}`}>
-          {state.message}
-        </p>
-      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import styles from "./PhaseBadge.module.css";
 const tone: Record<BountyPhase, string> = {
   "reviewers-join": styles.joining,
   open: styles.open,
+  review: styles.review,
   ended: styles.ended,
   closed: styles.closed,
   cancelled: styles.cancelled,

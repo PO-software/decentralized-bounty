@@ -1,13 +1,15 @@
 import { Link, useParams } from "react-router";
 
+import { BountyOutcome } from "../components/BountyOutcome";
 import { BountyTimeline } from "../components/BountyTimeline";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
+import { ReviewerSeats } from "../components/ReviewerSeats";
+import { Submissions } from "../components/Submissions";
 import { useBounties } from "../hooks/useBounties";
-import { useBountyDelays } from "../hooks/useBountyDelays";
 import { useChainNow } from "../hooks/useChainNow";
 import { useReadChain } from "../hooks/useReadChain";
-import { bountyPhase, registrationEnd } from "../lib/bountyPhase";
+import { bountyPhase } from "../lib/bountyPhase";
 import { formatDateTime, formatToken } from "../lib/format";
 import { issueLabel, parseIssueUrl } from "../lib/issueUrl";
 import styles from "./BountyPage.module.css";
@@ -19,14 +21,13 @@ const TIER_NAMES = ["tier 1", "tier 2", "tier 3", "tier 4 · max"];
 export function BountyPage() {
   const { id = "" } = useParams();
   const read = useReadChain();
-  const { bounties, isLoading, isFetching, isError } = useBounties(read);
-  const { registrationDelay } = useBountyDelays(read);
+  const { bounties, isLoading, isFetching, isError, refetch } = useBounties(read);
   const now = useChainNow(read);
 
   const notFound = (
     <section className={styles.card}>
       <p>Bounty #{id} doesn't exist.</p>
-      <Link to="/">back to the bounties</Link>
+      <Link to="/">Back to the bounties</Link>
     </section>
   );
 
@@ -47,7 +48,7 @@ export function BountyPage() {
       </section>
     );
   }
-  if (isLoading || bounties === undefined || registrationDelay === undefined) {
+  if (isLoading || bounties === undefined) {
     return <p className={styles.muted}>loading the bounty…</p>;
   }
 
@@ -55,13 +56,13 @@ export function BountyPage() {
   // Opened right after its creation, the cached list may not have it yet: wait for the refetch.
   if (!bounty) return isFetching ? <p className={styles.muted}>loading the bounty…</p> : notFound;
 
-  const phase = bountyPhase(bounty, registrationDelay, now);
+  const phase = bountyPhase(bounty, now);
   const ref = parseIssueUrl(bounty.issueUrl);
 
   return (
     <section className={styles.card}>
       <p className={styles.back}>
-        <Link to="/">← bounties</Link>
+        <Link to="/">← Bounties</Link>
       </p>
       <h1 className={styles.title}>
         <span className={styles.muted}>#{bounty.id.toString()}</span> <IssueTitle url={bounty.issueUrl} />{" "}
@@ -82,7 +83,10 @@ export function BountyPage() {
         <span>created {formatDateTime(bounty.createdAt)}</span>
       </p>
 
-      <h2 className={styles.section}>rewards</h2>
+      {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
+      <BountyOutcome key={`outcome-${bounty.id}`} bounty={bounty} phase={phase} read={read} now={now} onChanged={refetch} />
+
+      <h2 className={styles.section}>Rewards</h2>
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
@@ -106,14 +110,44 @@ export function BountyPage() {
         </table>
       </div>
 
-      <h2 className={styles.section}>timeline</h2>
+      <h2 className={styles.section}>Reviewers</h2>
+      <div className={styles.tableWrap}>
+        {/* Three of the rewards table's four column widths, so they line up under its tiers. */}
+        <table className={`${styles.table} ${styles.threeColumns}`}>
+          <thead>
+            <tr>
+              <th scope="col">joined</th>
+              <th scope="col">fee per reviewer</th>
+              <th scope="col">fees in total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                {bounty.reviewersJoined} / {bounty.reviewerSeats}
+              </td>
+              <td className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</td>
+              <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewerSeats))} LINT</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
+      <ReviewerSeats key={`seats-${bounty.id}`} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
+
+      <h2 className={styles.section}>Timeline</h2>
       <BountyTimeline
         createdAt={bounty.createdAt}
-        registrationEnd={registrationEnd(bounty.createdAt, registrationDelay)}
+        registrationEnd={bounty.registrationEnd}
         deadline={bounty.deadline}
+        reviewEnd={bounty.reviewEnd}
         now={now}
         phase={phase}
+        seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
       />
+
+      <h2 className={styles.section}>Submissions</h2>
+      <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} />
     </section>
   );
 }

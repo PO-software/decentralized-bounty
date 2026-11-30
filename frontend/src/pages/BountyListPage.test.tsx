@@ -5,7 +5,6 @@ import type { Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type BountiesResult, useBounties } from "../hooks/useBounties";
-import { useBountyDelays } from "../hooks/useBountyDelays";
 import { useChainNow } from "../hooks/useChainNow";
 import { useIssue } from "../hooks/useIssue";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
@@ -16,7 +15,6 @@ import { BountyListPage } from "./BountyListPage";
 
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useBounties", () => ({ useBounties: vi.fn() }));
-vi.mock("../hooks/useBountyDelays", () => ({ useBountyDelays: vi.fn() }));
 vi.mock("../hooks/useChainNow", () => ({ useChainNow: vi.fn() }));
 vi.mock("../hooks/useIssue", () => ({ useIssue: vi.fn() }));
 
@@ -34,20 +32,30 @@ const TITLES: Record<string, string> = {
   [issue(3)]: "Reduce the gas cost of buy",
 };
 
-const bounty = (id: bigint, createdAt: bigint, deadline: bigint): BountyView => ({
+const bounty = (id: bigint, createdAt: bigint, deadline: bigint, p: Partial<BountyView> = {}): BountyView => ({
   id,
   state: 0,
   owner: USER1,
   rewardLadder: LADDER,
-  deadline,
+  reviewerSeats: id === 2n ? 5 : 3,
+  reviewersJoined: 0,
+  reviewerFee: 5n * 10n ** 18n,
+  hunterStake: 5n * 10n ** 18n,
   issueUrl: issue(Number(id)),
   createdAt,
+  registrationEnd: createdAt + 4n * WEEK,
+  deadline,
+  reviewEnd: deadline + 3n * DAY,
+  winningSubmissionId: 0n,
+  bestScore: 0,
+  ...p,
 });
 
 // Newest first, as useBounties returns them. Reviewers join for 4 weeks after creation.
-const OPEN = bounty(3n, NOW - 5n * WEEK, NOW + 41n * DAY + 5n);
+// Open and ended: their 3 seats were filled, which opened them.
+const OPEN = bounty(3n, NOW - 5n * WEEK, NOW + 41n * DAY + 5n, { state: 1, reviewersJoined: 3 });
 const JOINING = bounty(2n, at(2026, 12, 8) - 4n * WEEK, at(2027, 2, 1));
-const ENDED = bounty(1n, at(2026, 9, 1), at(2026, 11, 19));
+const ENDED = bounty(1n, at(2026, 9, 1), at(2026, 11, 19), { state: 1, reviewersJoined: 3 });
 
 const hardhat: ReadChain = {
   chainId: 31337,
@@ -79,7 +87,6 @@ function setup(
     refetch: () => {},
     ...overrides.bounties,
   });
-  vi.mocked(useBountyDelays).mockReturnValue({ registrationDelay: 4n * WEEK, openDelay: 4n * WEEK });
   vi.mocked(useChainNow).mockReturnValue(NOW);
   vi.mocked(useIssue).mockImplementation((url?: string) => {
     const ref = url === undefined ? undefined : parseIssueUrl(url);
@@ -101,7 +108,7 @@ describe("BountyListPage", () => {
   it("lists the bounties newest first, each linking to its page", () => {
     setup();
 
-    expect(screen.getByRole("heading", { name: "bounties · 3" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Bounties · 3" })).toBeInTheDocument();
     expect(rows().map((row) => within(row).getByRole("link").getAttribute("href"))).toEqual([
       "/bounties/3",
       "/bounties/2",
@@ -109,15 +116,28 @@ describe("BountyListPage", () => {
     ]);
   });
 
-  it("shows the title, state badge, repo, max reward and timing of each bounty", () => {
+  it("shows the title, state badge, repo, max reward, reviewer seats and fee, and timing of each bounty", () => {
     setup();
 
     expect(rowOf(3)).toHaveTextContent("Reduce the gas cost of buy");
     expect(rowOf(3)).toHaveTextContent("open");
-    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · up to 400 LINT · 41 days left");
+    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 3/3 reviewers · fee 5 LINT each · 41 days left");
     expect(rowOf(2)).toHaveTextContent("reviewers join");
-    expect(rowOf(2)).toHaveTextContent("acme/vault#2 · up to 400 LINT · reviewers join until Dec 8");
-    expect(rowOf(1)).toHaveTextContent("acme/vault#1 · up to 400 LINT · ended Nov 19");
+    expect(rowOf(2)).toHaveTextContent("acme/vault#2 · 0/5 reviewers · fee 5 LINT each · reviewers join until Dec 8");
+    expect(rowOf(1)).toHaveTextContent("acme/vault#1 · 3/3 reviewers · fee 5 LINT each · ended Nov 22");
+    // The max reward has its own column.
+    for (const id of [3, 2, 1]) expect(rowOf(id)).toHaveTextContent("up to 400 LINT");
+  });
+
+  it("shows until when a bounty in review is scored, and a bounty that never got its reviewers", () => {
+    const review = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3 });
+    const unfilled = bounty(2n, NOW - 5n * WEEK, NOW + 3n * WEEK, { reviewersJoined: 2 });
+    setup("/", { bounties: { bounties: [review, unfilled] } });
+
+    expect(rowOf(3)).toHaveTextContent("in review");
+    expect(rowOf(3)).toHaveTextContent("· in review until Dec 3");
+    expect(rowOf(2)).toHaveTextContent("ended");
+    expect(rowOf(2)).toHaveTextContent("· not enough reviewers by Nov 24");
   });
 
   it("falls back to owner/repo#n when GitHub can't be reached", () => {

@@ -8,6 +8,8 @@ const REVIEWER_EVENTS = [
   getAbiItem({ abi: bountyManagerAbi, name: "ReviewerRemoved" }),
 ] as const;
 
+const JOINED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "ReviewerJoinedBounty" });
+
 export type ReviewersClient = Pick<PublicClient, "getBlockNumber" | "getLogs">;
 
 /**
@@ -32,4 +34,30 @@ export async function fetchReviewers(
     }
   }
   return [...reviewers];
+}
+
+/**
+ * The reviewers seated on one bounty, in the order they joined, from its ReviewerJoinedBounty
+ * events (the contract keeps the seat list private). No one can leave a seat yet, so every
+ * join counts.
+ */
+export async function fetchBountyReviewers(
+  client: ReviewersClient,
+  p: { bountyManager: Address; bountyId: bigint; fromBlock: bigint; chunkSize?: bigint },
+): Promise<Address[]> {
+  // viem caches the block number for a few seconds: a join just confirmed would be missed.
+  const latest = await client.getBlockNumber({ cacheTime: 0 });
+  const seated: Address[] = [];
+
+  for (const range of blockRanges(p.fromBlock, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
+    const logs = await client.getLogs({
+      address: p.bountyManager,
+      event: JOINED_EVENT,
+      args: { bountyId: p.bountyId },
+      strict: true,
+      ...range,
+    });
+    seated.push(...logs.map((log) => log.args.reviewer));
+  }
+  return seated;
 }

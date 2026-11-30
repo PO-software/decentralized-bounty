@@ -1,8 +1,15 @@
 import type { Address } from "viem";
 
+import { bountyManagerAbi, lintTokenAbi } from "./abis";
 import { deployments } from "./deployments";
 
 export { bountyManagerAbi, lintTokenAbi, shopAbi } from "./abis";
+
+/**
+ * The bounty manager's ABI plus the token's errors, for the calls that pull LINT
+ * (createBounty, reviewerJoinBounty): their transferFrom reverts inside the token.
+ */
+export const bountyManagerCallAbi = [...bountyManagerAbi, ...lintTokenAbi.filter((item) => item.type === "error")];
 
 /** Where the contracts live on one chain. */
 export type Deployment = {

@@ -3,10 +3,9 @@ pragma solidity 0.8.34;
 
 import "@openzeppelin/contracts/access/Ownable2Step.sol";
 import "./LintToken.sol";
-import "./Errors.sol";
+import "../lib/Errors.sol";
 
 contract Shop is Ownable2Step {
-    
     uint16 public constant RATE = 1000;
     LintToken public immutable token;
 

@@ -1,43 +1,51 @@
+/* The reviewer and shop cards side by side when there is room; the title, notices and rules span both. */
 .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.stack > h1,
+.stack > .notice,
+.stack > .wide {
+  grid-column: 1 / -1;
 }
 
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
 }
 
 .title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-title);
 }
 
 .subtitle {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 
 .muted {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .label {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.06em;
 }
 
 .balance {
   margin: 4px 0 14px;
   color: var(--balance);
-  font-size: 24px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -55,7 +63,7 @@
   gap: 12px;
   padding: 8px 0;
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .address {
@@ -74,7 +82,7 @@
   flex: 1 1 260px;
   display: flex;
   align-items: center;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--bg);
   border: 1px solid var(--field-border);
   border-radius: var(--radius);
@@ -95,7 +103,7 @@
 
 .button,
 .secondary {
-  padding: 8px 18px;
+  padding: 10px 20px;
   border-radius: var(--radius);
   font-weight: 700;
   cursor: pointer;
@@ -126,7 +134,7 @@
   margin: 8px 0 0;
   min-height: 1.5em;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .invalid {
@@ -136,7 +144,7 @@
 .notice {
   padding: 10px 12px;
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .notice p {
@@ -154,6 +162,70 @@
   background: var(--error-bg);
   border: 1px solid var(--error-border);
   color: var(--error-text);
+}
+
+/* Bounty rules: name · current value · new value · save, one row each (wrapping on narrow screens). */
+.rules {
+  display: grid;
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(90px, 1fr) minmax(180px, 1.5fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+
+.ruleName {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ruleAbout {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.ruleNow {
+  color: var(--balance);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruleField {
+  padding: 6px 12px;
+}
+
+.unit {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.ruleHint {
+  grid-column: 3 / -1;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.ruleHint:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .rule {
+    grid-template-columns: 1fr auto;
+  }
+
+  .ruleField {
+    grid-column: 1;
+  }
+
+  .ruleHint {
+    grid-column: 1 / -1;
+  }
 }
 
 .visuallyHidden {

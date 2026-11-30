@@ -1,0 +1,147 @@
+.muted {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.error {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  font-size: var(--fs-md);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+.you {
+  color: var(--accent);
+}
+
+.facts {
+  color: var(--muted);
+}
+
+.verified {
+  color: var(--success-text);
+}
+
+.unverified {
+  color: var(--warn-text);
+}
+
+.form {
+  max-width: 760px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.formTitle {
+  margin: 0;
+  font-weight: 700;
+}
+
+.label {
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.checks p {
+  margin: 6px 0 0;
+  font-size: var(--fs-md);
+}
+
+.good {
+  color: var(--success-text);
+}
+
+.bad {
+  color: var(--error-text);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.button {
+  margin-top: 14px;
+  padding: 10px 20px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.id {
+  color: var(--muted);
+}
+
+.step {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}

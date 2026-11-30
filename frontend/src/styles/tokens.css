@@ -21,7 +21,32 @@
   --error-bg: #2a1416;
   --error-border: #7a2e33;
   --error-text: #ffb4b4;
+  --info-bg: #101b2a;
+  --info-border: #2b4a6f;
+  --info-text: #a9cdf5;
 
   --font: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 8px;
+
+  /* Type scale: one set of sizes for every page, from badges to the shop balance. */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-body: 15px;
+  --fs-lg: 17px;
+  --fs-title: 20px;
+  --fs-xl: 22px;
+  --fs-display: 30px;
+
+  /* Layout: one content column, shared by the header and every page. */
+  --page-width: 1320px;
+  --page-pad: 32px;
+  --card-pad: 28px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-pad: 16px;
+    --card-pad: 18px;
+  }
 }

@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadChain } from "./useReadChain";
 import { useTx } from "./useTx";
 
-const mocks = vi.hoisted(() => ({ waitForReceipt: vi.fn() }));
+const mocks = vi.hoisted(() => ({ waitForReceipt: vi.fn(), invalidate: vi.fn() }));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
+}));
 
 vi.mock("wagmi", () => ({ useConfig: () => ({}) }));
 // viem's public-client wait returns reverted receipts as-is (wagmi's action would throw instead).
@@ -37,7 +42,41 @@ function deferred<T>() {
 }
 
 describe("useTx", () => {
-  beforeEach(() => mocks.waitForReceipt.mockReset());
+  beforeEach(() => {
+    mocks.waitForReceipt.mockReset();
+    mocks.invalidate.mockReset();
+  });
+
+  it("re-reads every balance and the history once a transaction is confirmed", async () => {
+    mocks.waitForReceipt.mockResolvedValue(receipt("success"));
+    const order: string[] = [];
+    mocks.invalidate.mockImplementation(({ queryKey }: { queryKey: string[] }) => order.push(queryKey[0]));
+    const { result } = renderHook(() => useTx<{ ok: true }>(read()));
+
+    await act(() => result.current.run(async () => HASH, () => ({ ok: true }), () => order.push("onConfirmed")));
+
+    expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ["readContract"] });
+    expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ["history"] });
+    expect(order.at(-1)).toBe("onConfirmed");
+  });
+
+  it("re-reads nothing when the transaction fails or is rejected", async () => {
+    const { result } = renderHook(() => useTx<{ ok: true }>(read()));
+
+    mocks.waitForReceipt.mockResolvedValue(receipt("reverted"));
+    await act(() => result.current.run(async () => HASH, () => ({ ok: true })));
+    await act(() =>
+      result.current.run(
+        async () => {
+          throw new UserRejectedRequestError(new Error("rejected"));
+        },
+        () => ({ ok: true }),
+      ),
+    );
+
+    expect(mocks.invalidate).not.toHaveBeenCalled();
+  });
+
 
   it("goes wallet → mining → success, keeps the result and calls onConfirmed with it", async () => {
     const signed = deferred<Hash>();
@@ -46,7 +85,7 @@ describe("useTx", () => {
     const onConfirmed = vi.fn();
     const { result } = renderHook(() => useTx<{ reviewer: Address }>(read()));
 
-    let done!: Promise<void>;
+    let done!: Promise<unknown>;
     act(() => {
       done = result.current.run(() => signed.promise, () => ({ reviewer: USER2 }), onConfirmed);
     });
@@ -107,6 +146,33 @@ describe("useTx", () => {
       status: "error",
       message: "You rejected the transaction in your wallet. Nothing was spent.",
     });
+  });
+
+  it("resolves to the result on success, and to undefined when it reverts or the wallet refuses", async () => {
+    const { result } = renderHook(() => useTx<{ amount: bigint }>(read()));
+
+    mocks.waitForReceipt.mockResolvedValue(receipt("success"));
+    let outcome: { amount: bigint } | undefined;
+    await act(async () => {
+      outcome = await result.current.run(async () => HASH, () => ({ amount: 5n }));
+    });
+    expect(outcome).toEqual({ amount: 5n });
+
+    mocks.waitForReceipt.mockResolvedValue(receipt("reverted"));
+    await act(async () => {
+      outcome = await result.current.run(async () => HASH, () => ({ amount: 5n }));
+    });
+    expect(outcome).toBeUndefined();
+
+    await act(async () => {
+      outcome = await result.current.run(
+        async () => {
+          throw new UserRejectedRequestError(new Error("rejected"));
+        },
+        () => ({ amount: 5n }),
+      );
+    });
+    expect(outcome).toBeUndefined();
   });
 
   it("goes back to idle when the account or the chain changes", async () => {

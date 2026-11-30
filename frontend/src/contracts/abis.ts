@@ -647,10 +647,75 @@ export const bountyManagerAbi = [
         "internalType": "address",
         "name": "owner",
         "type": "address"
+      },
+      {
+        "internalType": "uint16",
+        "name": "maxReviewersCount_",
+        "type": "uint16"
+      },
+      {
+        "internalType": "uint256",
+        "name": "maxSubmissionsCount_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minDelayForReviewersRegistration_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minDelayForOpenBounty_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minDelayForBountyReview_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minReviewersFees_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "huntersStake_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "contract LintToken",
+        "name": "token_",
+        "type": "address"
       }
     ],
     "stateMutability": "nonpayable",
     "type": "constructor"
+  },
+  {
+    "inputs": [],
+    "name": "AlreadyReviewed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "AlreadySubmitted",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "BountyAlreadyClaimed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "BountyNotClosed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "BountyNotFinalizable",
+    "type": "error"
   },
   {
     "inputs": [],
@@ -659,7 +724,37 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
-    "name": "DeadlineTooShort",
+    "name": "CommitShaAddressHashRequired",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CommitShaMismatch",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "CommitShaRequired",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidBountyReviewDelay",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidMaxSubmissionsCount",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidOpenDelay",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidReviewersCount",
     "type": "error"
   },
   {
@@ -670,6 +765,31 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "MalformedRewardLadder",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotAValidScore",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotAuthorizedReviewer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotBountyOwner",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotBountyReviewer",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NotSubmissionOwner",
     "type": "error"
   },
   {
@@ -695,6 +815,76 @@ export const bountyManagerAbi = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "OwnerCannotReview",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "OwnerCannotSubmit",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "PrUrlRequired",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewNotOpened",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewerAlreadyJoined",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewerCannotSubmit",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewersFeesTooLow",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ReviewersRegistrationClosed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionAlreadyClaimed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionNotOpened",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionNotOpenedForReview",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionStakeBurned",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "SubmissionsLimitReached",
+    "type": "error"
+  },
+  {
     "anonymous": false,
     "inputs": [
       {
@@ -717,6 +907,179 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "BountyCreated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum BountyState",
+        "name": "state",
+        "type": "uint8"
+      }
+    ],
+    "name": "BountyStatusUpdate",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "winner",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "winnerTier",
+        "type": "uint8"
+      }
+    ],
+    "name": "BountyWinner",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "HuntersStakeChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint16",
+        "name": "newCount",
+        "type": "uint16"
+      }
+    ],
+    "name": "MaxReviewersCountChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newCount",
+        "type": "uint256"
+      }
+    ],
+    "name": "MaxSubmissionsCountChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newDelay",
+        "type": "uint256"
+      }
+    ],
+    "name": "MinDelayForBountyReviewChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newDelay",
+        "type": "uint256"
+      }
+    ],
+    "name": "MinDelayForOpenBountyChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newDelay",
+        "type": "uint256"
+      }
+    ],
+    "name": "MinDelayForReviewersRegistrationChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "MinReviewersFeesChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "NoBountyWinner",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "owner",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "claimedAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "OwnerBountyClaimed",
     "type": "event"
   },
   {
@@ -778,10 +1141,216 @@ export const bountyManagerAbi = [
         "internalType": "address",
         "name": "reviewer",
         "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "claimedAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReviewerBountyClaimed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reviewer",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ReviewerJoinedBounty",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reviewer",
+        "type": "address"
       }
     ],
     "name": "ReviewerRemoved",
     "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "claimedAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "SubmissionClaimed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      },
+      {
+        "indexed": false,
+        "internalType": "string",
+        "name": "prUrl",
+        "type": "string"
+      }
+    ],
+    "name": "SubmissionOpened",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "hunter",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      }
+    ],
+    "name": "SubmissionPreRegistered",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reviewer",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "score",
+        "type": "uint8"
+      }
+    ],
+    "name": "SubmissionReviewed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum SubmissionState",
+        "name": "state",
+        "type": "uint8"
+      }
+    ],
+    "name": "SubmissionStatusUpdate",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "MIN_REVIEWERS_COUNT",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   },
   {
     "inputs": [],
@@ -819,22 +1388,50 @@ export const bountyManagerAbi = [
   {
     "inputs": [
       {
+        "internalType": "uint16",
+        "name": "reviewersMaxCount",
+        "type": "uint16"
+      },
+      {
         "internalType": "string",
         "name": "issueUrl",
         "type": "string"
       },
       {
-        "internalType": "uint256[4]",
-        "name": "rewardLadder",
-        "type": "uint256[4]"
+        "internalType": "uint256",
+        "name": "openDelay",
+        "type": "uint256"
       },
       {
         "internalType": "uint256",
-        "name": "delay",
+        "name": "reviewDelay",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "reviewersFees",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256[4]",
+        "name": "rewardLadder",
+        "type": "uint256[4]"
       }
     ],
     "name": "createBounty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "finalize",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -862,9 +1459,14 @@ export const bountyManagerAbi = [
             "type": "uint8"
           },
           {
-            "internalType": "address",
-            "name": "currentWinner",
-            "type": "address"
+            "internalType": "uint16",
+            "name": "reviewersCount",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "reviewersMaxCount",
+            "type": "uint16"
           },
           {
             "internalType": "address",
@@ -872,14 +1474,44 @@ export const bountyManagerAbi = [
             "type": "address"
           },
           {
-            "internalType": "uint256[4]",
-            "name": "rewardLadder",
-            "type": "uint256[4]"
+            "internalType": "uint256",
+            "name": "reviewersRegistrationDeadline",
+            "type": "uint256"
           },
           {
             "internalType": "uint256",
-            "name": "deadline",
+            "name": "openBountyDeadline",
             "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "reviewDeadline",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "reviewersFees",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "huntersStake",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "submissionCount",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "winningSubmissionId",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256[4]",
+            "name": "rewardLadder",
+            "type": "uint256[4]"
           }
         ],
         "internalType": "struct Bounty",
@@ -892,12 +1524,64 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "huntersStake",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "maxReviewersCount",
+    "outputs": [
+      {
+        "internalType": "uint16",
+        "name": "",
+        "type": "uint16"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "maxSubmissionsCount",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "minDelayForBountyReview",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "minDelayForOpenBounty",
     "outputs": [
       {
-        "internalType": "uint24",
+        "internalType": "uint256",
         "name": "",
-        "type": "uint24"
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -908,12 +1592,64 @@ export const bountyManagerAbi = [
     "name": "minDelayForReviewersRegistration",
     "outputs": [
       {
-        "internalType": "uint24",
+        "internalType": "uint256",
         "name": "",
-        "type": "uint24"
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "minReviewersFees",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "nextFinalizable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "nextReviewable",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "openReview",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -930,6 +1666,19 @@ export const bountyManagerAbi = [
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ownerBountyClaim",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "pendingOwner",
     "outputs": [
@@ -940,6 +1689,30 @@ export const bountyManagerAbi = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "commitShaAddressHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "preRegisterSubmission",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -960,6 +1733,205 @@ export const bountyManagerAbi = [
     "name": "renounceOwnership",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "score",
+        "type": "uint8"
+      }
+    ],
+    "name": "review",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "reviewerBountyClaim",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      }
+    ],
+    "name": "reviewerJoinBounty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "huntersStake_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setHuntersStake",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint16",
+        "name": "maxReviewersCount_",
+        "type": "uint16"
+      }
+    ],
+    "name": "setMaxReviewersCount",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "maxSubmissionsCount_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMaxSubmissionsCount",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "minDelayForBountyReview_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMinDelayForBountyReview",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "minDelayForOpenBounty_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMinDelayForOpenBounty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "minDelayForReviewersRegistration_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMinDelayForReviewersRegistration",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "minReviewersFees_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setMinReviewersFees",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      }
+    ],
+    "name": "submissionClaim",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "submissionId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes20",
+        "name": "commitSha",
+        "type": "bytes20"
+      },
+      {
+        "internalType": "string",
+        "name": "prUrl",
+        "type": "string"
+      }
+    ],
+    "name": "submit",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "token",
+    "outputs": [
+      {
+        "internalType": "contract LintToken",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {

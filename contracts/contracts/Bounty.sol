@@ -2,21 +2,25 @@
 pragma solidity 0.8.34;
 
 struct Bounty {
-
     BountyState state;
     uint8 bestScore;
-    address currentWinner;
+    uint16 reviewersCount;
+    uint16 reviewersMaxCount;
     address owner;
-    uint256[4] rewardLadder;
-    uint256 deadline;
-
+    uint reviewersRegistrationDeadline;
+    uint openBountyDeadline;
+    uint reviewDeadline;
+    uint reviewersFees;
+    uint huntersStake;
+    uint submissionCount;
+    uint winningSubmissionId;
+    uint[4] rewardLadder;
 }
 
 enum BountyState {
-
     ReviewersRegistration,
     Open,
+    ReviewInProgress,
     Closed,
     Cancelled
-    
 }

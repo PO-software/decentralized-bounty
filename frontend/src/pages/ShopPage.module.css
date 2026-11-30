@@ -2,13 +2,27 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: var(--card-pad);
+}
+
+/* Balance on the left, buying on the right; stacked on narrow screens. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px 48px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .label {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-transform: lowercase;
   letter-spacing: 0.06em;
 }
@@ -16,7 +30,7 @@
 .balance {
   margin: 4px 0 2px;
   color: var(--balance);
-  font-size: clamp(28px, 7vw, 36px);
+  font-size: clamp(30px, 6vw, var(--fs-display));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -24,7 +38,7 @@
 .rate {
   margin: 0 0 16px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .form {
@@ -39,7 +53,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--bg);
   border: 1px solid var(--field-border);
   border-radius: var(--radius);
@@ -63,7 +77,7 @@
 }
 
 .button {
-  padding: 8px 18px;
+  padding: 10px 20px;
   background: var(--accent);
   color: var(--accent-ink);
   border: 0;
@@ -81,7 +95,7 @@
   margin: 8px 0 0;
   min-height: 1.5em;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .invalid {
@@ -92,7 +106,7 @@
   margin: 0 0 14px;
   padding: 10px 12px;
   border-radius: var(--radius);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .warn {
@@ -118,7 +132,7 @@
 .pending {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .pending::before {

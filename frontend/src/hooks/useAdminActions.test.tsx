@@ -8,6 +8,10 @@ import type { ReadChain } from "./useReadChain";
 
 const mocks = vi.hoisted(() => ({ writeContractAsync: vi.fn(), waitForReceipt: vi.fn() }));
 
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
 vi.mock("wagmi", () => ({
   useConfig: () => ({}),
   useWriteContract: () => ({ writeContractAsync: mocks.writeContractAsync }),
@@ -40,7 +44,7 @@ const read: ReadChain = {
 };
 
 function setup() {
-  const callbacks = { onReviewersChanged: vi.fn(), onWithdrawn: vi.fn() };
+  const callbacks = { onReviewersChanged: vi.fn(), onWithdrawn: vi.fn(), onRuleChanged: vi.fn() };
   const { result } = renderHook(() => useAdminActions(read, callbacks));
   return { result, ...callbacks };
 }
@@ -103,5 +107,29 @@ describe("useAdminActions", () => {
 
     expect(result.current.reviewerTx.status).toBe("success");
     expect(result.current.withdrawTx).toEqual({ status: "idle" });
+  });
+
+  it.each([
+    ["maxReviewers", 7n, "setMaxReviewersCount", 7],
+    ["maxSubmissions", 3000n, "setMaxSubmissionsCount", 3000n],
+    ["registrationDelay", 86400n, "setMinDelayForReviewersRegistration", 86400n],
+    ["openDelay", 43200n, "setMinDelayForOpenBounty", 43200n],
+    ["reviewDelay", 259200n, "setMinDelayForBountyReview", 259200n],
+    ["minFee", 10n ** 18n, "setMinReviewersFees", 10n ** 18n],
+    ["hunterStake", 0n, "setHuntersStake", 0n],
+  ] as const)("changes the %s rule with %s, then refreshes the rules", async (rule, value, functionName, arg) => {
+    const { result, onRuleChanged } = setup();
+
+    await act(() => result.current.setRule(rule, value));
+
+    expect(mocks.writeContractAsync).toHaveBeenCalledWith({
+      address: BOUNTY_MANAGER,
+      abi: bountyManagerAbi,
+      functionName,
+      args: [arg],
+      chainId: 31337,
+    });
+    expect(result.current.ruleTx).toEqual({ status: "success", hash: HASH, result: { rule, value } });
+    expect(onRuleChanged).toHaveBeenCalledExactlyOnceWith(rule);
   });
 });

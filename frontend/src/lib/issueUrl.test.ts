@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { issueLabel, parseIssueUrl } from "./issueUrl";
+import { issueLabel, parseIssueUrl, sameIssue } from "./issueUrl";
 
 describe("parseIssueUrl", () => {
   it("reads the owner, repository and number of a GitHub issue URL, keeping their case", () => {
@@ -36,5 +36,20 @@ describe("parseIssueUrl", () => {
 describe("issueLabel", () => {
   it("is owner/repo#number", () => {
     expect(issueLabel(parseIssueUrl("https://github.com/a/b/issues/7")!)).toBe("a/b#7");
+  });
+});
+
+describe("sameIssue", () => {
+  const ref = (url: string) => parseIssueUrl(url)!;
+
+  it("matches the same issue whatever the case of the owner and repository", () => {
+    expect(sameIssue(ref("https://github.com/Microsoft/TypeScript/issues/202"), ref("github.com/microsoft/typescript/issues/202"))).toBe(true);
+  });
+
+  it("tells apart another number, repository or owner", () => {
+    const issue = ref("https://github.com/acme/vault/issues/12");
+    expect(sameIssue(issue, ref("https://github.com/acme/vault/issues/13"))).toBe(false);
+    expect(sameIssue(issue, ref("https://github.com/acme/vaults/issues/12"))).toBe(false);
+    expect(sameIssue(issue, ref("https://github.com/acme2/vault/issues/12"))).toBe(false);
   });
 });

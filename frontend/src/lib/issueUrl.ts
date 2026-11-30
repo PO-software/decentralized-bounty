@@ -19,6 +19,13 @@ export function parseIssueUrl(input: string): IssueRef | undefined {
   return { owner, repo, number: Number(number), url: `https://github.com/${owner}/${repo}/issues/${number}` };
 }
 
+/** Whether two references point to the same issue: GitHub ignores the case of owner and repository names. */
+export function sameIssue(a: IssueRef, b: IssueRef): boolean {
+  return (
+    a.number === b.number && a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase()
+  );
+}
+
 /** "owner/repo#12" */
 export function issueLabel(ref: IssueRef): string {
   return `${ref.owner}/${ref.repo}#${ref.number}`;

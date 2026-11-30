@@ -38,7 +38,7 @@ describe("useReadChain", () => {
     expect(read.chainName).toBe("Sepolia");
     expect(read.account).toBe(USER1);
     expect(read.isWrongNetwork).toBe(false);
-    expect(read.deployment).toBeUndefined();
+    expect(read.deployment?.shop).toBe(deployments[11155111].shop);
   });
 
   it("flags a wallet on an unsupported chain and falls back to the default chain", () => {

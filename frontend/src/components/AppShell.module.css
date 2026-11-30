@@ -1,15 +1,22 @@
 .bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 24px;
-  padding: 12px 16px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
 
+/* Lines up with the page content below. */
+.barInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 14px var(--page-pad);
+}
+
 .brand {
   color: var(--accent);
+  font-size: var(--fs-lg);
   font-weight: 700;
   text-decoration: none;
 }
@@ -36,12 +43,32 @@
 
 .wallet {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Sized like RainbowKit's account button, next to it. */
+.balance {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--balance);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.balance:hover {
+  border-color: var(--muted);
 }
 
 .main {
-  max-width: 720px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: 32px 16px 64px;
+  padding: 40px var(--page-pad) 72px;
 }
 
 @media (max-width: 560px) {

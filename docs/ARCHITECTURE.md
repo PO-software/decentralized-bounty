@@ -1,10 +1,12 @@
 # Code Enhancement Bounty — Analysis & Architecture
 
-> **Status:** draft for approval · **Written:** 2026-11-06 · **Hand-in:** 2026-12-12
+> **Status:** in progress · **Written:** 2026-11-06 · **Updated:** 2026-11-19 ·
+> **Hand-in:** 2026-12-12
 >
 > This document is the functional analysis and the technical architecture of the dApp.
 > It is the reference for the smart contracts (written by the project author), the
-> frontend, the keeper and the CI/CD pipeline (written by Claude).
+> contract tests, the frontend, the keeper and the CI/CD pipeline (written by Claude).
+> Where the contract doesn't do something yet, the text says **planned**.
 > Items marked **(Claude's call)** are defaults chosen during design; they can be changed.
 
 ---
@@ -35,9 +37,9 @@ them, and for fixing them **well**:
   the bigger the reward.
 - Anyone can work on it and submit a pull request (PR).
 - Independent reviewers, drawn from a global pool, score each PR against the ladder.
-- The contract pays automatically: immediately if a PR reaches the top of the ladder,
-  otherwise to the best PR once the deadline and review period are over. If nobody
-  reaches the first rung, the owner gets the reward back.
+- The contract pays the best PR once the deadline and review period are over (no payment
+  before then, even at the top of the ladder: §4.7). If nobody reaches the first rung, the
+  owner gets the reward back.
 
 Rewards, fees and stakes are paid in **LINT** (Lint Token), an ERC-20
 token sold at a fixed price for Sepolia ETH.
@@ -52,7 +54,7 @@ optimization, code quality, etc.
 - A complete, working bounty lifecycle on Sepolia: create → reviewers join → hunters
   submit → reviewers score → payout or refund, **closed automatically** at the deadline.
 - Scores that are **independent of the bounty owner**: only reviewers score.
-- Reviewers have **skin in the game** (stake) and are **paid for their work** (fee).
+- Reviewers are **vetted by the admin** (a curated pool) and **paid for their work** (fee).
 - Visible **reputation** for reviewers (and activity stats for owners) built from
   on-chain events.
 - A tested, automatically deployed project: GitHub Actions + Hardhat 3, frontend on Vercel.
@@ -64,7 +66,7 @@ optimization, code quality, etc.
 - An on-chain link between GitHub and the contract (contracts cannot call GitHub).
 - Decentralized dispute resolution / arbitration.
 - Selling LINT back to the shop for ETH (LINT earned can be reused to fund bounties
-  or to stake as a reviewer) **(Claude's call — to confirm)**.
+  or to stake as a hunter) **(Claude's call — to confirm)**.
 
 **Anti-goals** (would make the project a failure even if it "works")
 
@@ -77,10 +79,10 @@ optimization, code quality, etc.
 
 | Actor | Who | Can |
 |---|---|---|
-| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, set the LINT price, withdraw shop ETH |
-| **Bounty owner** | Any wallet | Buy LINT, create a bounty, cancel it while it is still waiting for reviewers |
-| **Reviewer** | A wallet added to the pool by the admin | Take a seat on a bounty by staking LINT, score submissions, earn fees |
-| **Hunter** | Any wallet | Submit one PR per bounty by locking a small stake (anti-spam), earn rewards |
+| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, change the bounty rules (§4.11), withdraw shop ETH |
+| **Bounty owner** | Any wallet | Buy LINT, create a bounty, cancel it while it is still waiting for reviewers (planned), claim back what wasn't paid out |
+| **Reviewer** | A wallet added to the pool by the admin | Take a free seat on a bounty, score submissions, claim the fee once it closes |
+| **Hunter** | Any wallet | Submit one PR per bounty by locking a small stake (anti-spam), claim the stake back and the reward once it closes |
 | **Keeper** | Automated job (see §6.4) | Close bounties whose review period has ended |
 | **Anyone** | Any wallet | Close a bounty whose review period has ended (manual fallback) |
 
@@ -92,10 +94,11 @@ own bounty; a seated reviewer cannot be a hunter on that bounty.
 ### 4.1 Token and shop
 
 - **LINT** is a standard ERC-20 with 18 decimals, no transfer hooks.
-- **Shop** sells LINT at a fixed rate (e.g. 1 ETH = 1,000 LINT). The shop **mints**
-  LINT on purchase, so it can never run out **(Claude's call)**. The admin can change the
-  rate and withdraw the collected ETH.
-- Everyone buys LINT from the shop: owners to fund bounties, reviewers to stake.
+- **Shop** sells LINT at a fixed rate: 1 ETH = 1,000 LINT, a constant in the contract. The
+  shop **mints** LINT on purchase, so it can never run out **(Claude's call)**. The admin
+  withdraws the collected ETH.
+- Everyone buys LINT from the shop: owners to fund bounties, hunters to stake. Reviewers need
+  none: a seat locks no LINT (author, 2026-11-22).
 
 ### 4.2 Reviewer pool
 
@@ -109,121 +112,185 @@ The owner first opens an issue on GitHub, then creates the bounty with:
 
 | Field | Rule |
 |---|---|
-| Issue URL | GitHub issue URL (frontend checks it exists) |
-| Category | Performance · Security · Gas optimization · Code quality · Other |
-| Ladder | 1 to 5 tiers. Each tier has a description and a reward. Rewards strictly increase; the top tier's reward is the **max reward**. Score `0` means "no tier reached". |
-| Submission deadline | Absolute timestamp, in the future, at most `maxSubmissionWindow` away (§4.11) |
-| Review period | Duration after the deadline during which reviewers finish scoring, between `minReviewPeriod` and `maxReviewPeriod` (§4.11) |
-| Seats | Number of reviewers: **3 or 5** (odd, so the median is a real score) |
-| Reviewer fee | Total LINT for all reviewers, paid **on top of** the reward, > 0 |
-| Reviewer stake | LINT each reviewer must lock to take a seat, > 0 |
-| Hunter stake | LINT each hunter must lock to submit (anti-spam), **≥ 10% of the max reward** (protocol minimum, §4.11) |
+| Issue URL | Any non-empty text for the contract; the app requires a GitHub issue that exists, is open, and has no active bounty yet |
+| Ladder | **4 tiers**, each a reward in LINT. Rewards are > 0 and strictly increase; tier 4's reward is the **max reward**. Score `0` means "no tier reached". What each tier means (the target to reach) is written in the GitHub issue: the contract stores only the rewards |
+| Submission period | `openDelay`: from the registration end to the deadline, ≥ `minDelayForOpenBounty` (§4.11) |
+| Review period | `reviewDelay`: from the deadline to the end of the review, during which reviewers finish scoring, ≥ `minDelayForBountyReview` (§4.11) |
+| Seats | Number of reviewers: an **odd number from 3 to `maxReviewersCount`** (the admin can change the maximum, §4.11) |
+| Reviewer fee | LINT **per reviewer**, paid **on top of** the reward, ≥ `minReviewersFees` (set by the admin, §4.11) |
+| Reviewer stake | **None** (author, 2026-11-22): reviewers are vetted by the admin, so a seat locks no LINT |
+| Hunter stake | LINT each hunter must lock to submit (anti-spam): the admin's `huntersStake`, a flat amount copied into the bounty when it is created (§4.11). The author's earlier rule of **≥ 10% of the max reward** is not in the contract (§9) |
 
-All tier rewards are > 0. The frontend form mirrors every bound so invalid bounties are
-caught before the transaction.
+The create page mirrors every bound, so invalid bounties are caught before the transaction.
 
-- On creation the contract pulls **max reward + reviewer fee** from the owner
-  (`approve` then `createBounty`).
-- Tier descriptions are emitted in the creation event, not stored, to save gas
-  **(Claude's call)**. The frontend reads them from the event.
-- **Minimum durations (decided by the author):** reviewers can register for at least
-  **4 weeks**, then hunters have at least **4 weeks** to submit, so the deadline is at
-  least **8 weeks** after creation. Both minimums are fixed in the contract. For the jury
-  demo, a bounty created on Sepolia at least 4 weeks before the exam is open to submissions
-  on the day; the later phases are shown on a local chain fast-forwarded in time.
-- The bounty records its **creation block number**, so the frontend can fetch its
-  `BountyCreated` event (tier descriptions) with a single narrow log query.
+- On creation the contract pulls **max reward + reviewer fee × seats** from the owner
+  (`approve` then `createBounty`) and holds it in escrow.
+- **Three dates, stored in the bounty** at creation: the registration end (creation +
+  `minDelayForReviewersRegistration`), the deadline `openBountyDeadline` (registration end +
+  submission period) and the review end `reviewDeadline` (deadline + review period). A later
+  rule change never moves an existing bounty.
+- **Minimum durations (decided by the author):** at least **4 weeks** of reviewer
+  registration, then at least **4 weeks** of submissions, then at least **4 weeks** of review
+  (deployment defaults the admin can change, §4.11). A bounty therefore runs at least
+  **12 weeks**, with its deadline at least 8 weeks after creation. For the jury demo, a bounty
+  created on Sepolia at least 4 weeks before the exam is open to submissions on the day; the
+  later phases are shown on a local chain fast-forwarded in time.
+- **Not in the contract** (dropped for simplicity): a category, and tier descriptions on-chain.
+  The `BountyCreated` event carries the owner, the id and the issue URL; the app finds every
+  bounty from these events, read from the deployment block.
 
 ### 4.4 Reviewer seats (first come, first served)
 
-- Any pool reviewer can take a free seat by locking the stake (`approve` then `joinBounty`),
-  **only before the submission deadline**.
-- When the last seat is filled, the bounty becomes **Active** and hunters can submit.
-- While seats are not all filled:
-  - a seated reviewer may **leave** (`leaveBounty`) and gets their stake back;
-  - the owner may **cancel**: the owner gets reward + fee back, seated reviewers get
-    their stake back.
-- If the submission deadline passes with seats still empty, the bounty becomes
-  finalizable **immediately** (no review period to wait for); `finalize` cancels it with
-  the same refunds. Since nobody can join after the deadline, this outcome is fixed at the
-  deadline and does not depend on who calls first.
+- Any pool reviewer can take a free seat (`reviewerJoinBounty`, one transaction, no LINT
+  locked), **while reviewers join**: until the bounty's stored registration end, which the
+  contract enforces (author, 2026-11-19).
+- When the last seat is filled, the bounty becomes **Open** (`BountyState.Open`, event
+  `BountyStatusUpdate`), even before its registration end, and hunters can submit.
+- **Planned:** while seats are not all filled,
+  - a seated reviewer may **leave** (`leaveBounty`), freeing their seat;
+  - the owner may **cancel**: the owner gets reward + fee back.
+- A bounty whose seats are still free at its registration end can't open any more: nobody
+  can join, and nobody can submit. It becomes finalizable **right after its registration
+  end**, and `finalize` cancels it (state `Cancelled`, author, 2026-11-22). The owner then
+  claims the max reward and every seat's fee back (`ownerBountyClaim`, §4.7); the seated
+  reviewers get nothing. The app shows it as ended, "never opened, waits to be cancelled".
 
 ### 4.5 Submissions
 
-- Only while the bounty is Active and before the submission deadline.
+- **Two steps** (author, 2026-11-20), both while the bounty is Open (every seat taken) and
+  until its deadline, inclusive:
+  1. **Lock the commit:** `preRegisterSubmission(id, hash)`, before any code is public. The
+     hunter commits on their machine and records `keccak256(abi.encodePacked(commitSha, wallet))`
+     with their stake. It returns the submission id: 1, 2, … per bounty, in lock order
+     (`submissionCount`).
+  2. **Send the pull request:** `submit(id, submissionId, commitSha, prUrl)`, once the PR is
+     open. Only the wallet that locked the commit can send it, only once (`AlreadySubmitted`),
+     and only with the locked commit (`CommitShaMismatch`).
 - One submission per hunter per bounty, not editable **(Claude's call)**.
 - A submission stores the **PR URL** and the **commit SHA** the hunter wants judged
   (frozen: later pushes to the PR do not count) **(Claude's call)**.
-- Cap of **20 submissions per bounty** to bound gas and reviewer workload
-  **(Claude's call)**.
-- A commit SHA can be submitted only once per bounty (cheap on-chain duplicate check).
-- **Hunter stake (anti-spam):** submitting locks the bounty's hunter stake
-  (`approve` then `submit`). At closing, the hunter gets it back if their submission
-  reached **tier 1 or more**, whether they won or not. A submission whose final score is
-  **0** loses its stake, which is **burned** (§4.7). Burning — rather than paying it to
-  reviewers — means reviewers never gain anything by scoring 0. With a minimum stake of 10%
-  of the max reward, filling the 20 slots with junk to block real hunters would burn about
-  twice the reward: never worth it.
-- The frontend verifies the PR before letting the hunter submit (see §6.3.4); the
-  contract does not.
+- At most **`maxSubmissionsCount` submissions per bounty** (2,000 at deployment; author,
+  2026-11-22). The admin can set any value from 1: there is no upper bound since nothing loops
+  over the submissions any more (author, 2026-11-26, §4.7), so the cap only limits how many
+  locks a bounty takes. Further locks revert (`SubmissionsLimitReached`). Unlike the other rules, the cap isn't copied into the bounty: a
+  change applies at once to open bounties too.
+- **Nobody can take a hunter's fix.** A pending lock shows only a hash, and copying it gains
+  nothing: only the wallet inside the hash can send it. The commit SHA itself is not locked, so
+  a later hunter can submit the same commit once it is public, but always under a later id,
+  since the commit stayed hidden until the first hunter locked it. The lowest id is the original:
+  the app marks later ones *copy of #n*, and reviewers score them `0` (§4.6). A copy changed
+  slightly gets a new SHA, so the app can't mark it: reviewers have to spot it. If they don't
+  and it scores the same as the original, the original still wins, since ties go to the
+  lowest id (§4.7).
+- A commit locked but whose PR isn't sent by the deadline can't be scored. Its stake is
+  **burned** at closing (author, 2026-11-25): refunding it would let anyone fill the
+  submission cap with locks they never send and get every stake back.
+- **Hunter stake (anti-spam):** locking the commit locks the bounty's hunter stake
+  (`approve` then `preRegisterSubmission`). At closing, the hunter gets it back if their submission
+  wasn't scored **0 by more than half of the seats**, whether they won or not. Otherwise
+  the stake is **burned** (§4.7). Burning — rather than paying it to
+  reviewers — means reviewers never gain anything by scoring 0. With a stake of 10% of the
+  max reward, filling every slot with junk to block real hunters would cost far more than the
+  reward. The deployed stake is a flat 50 LINT instead, so this protection is weaker (§9).
+- The frontend verifies the PR before letting the hunter send it (see §6.3.4); the
+  contract only checks the commit against the locked hash.
 
 ### 4.6 Scoring
 
 - Only the bounty's seated reviewers score; the owner has no say.
-- A reviewer scores each submission once with a tier index `0..N`, any time from
-  submission until the end of the review period. Scores are final.
-- Scoring is **batched**: one transaction can score several submissions
-  (`scoreSubmissions(id, subIds[], scores[])`), so a reviewer can clear a whole bounty
-  at once.
+- A reviewer scores each submission once with a tier index `0..4`, any time from
+  submission until the review end (`reviewDeadline`), inclusive. Scores are final.
+- In the contract: `review(id, submissionId, score)`, one submission per transaction, only
+  once its PR was sent; each score emits `SubmissionReviewed`. **Planned (Claude's call):** batched scoring, so a
+  reviewer can clear a whole bounty in one transaction.
 - Scores are public as soon as they are cast (see §9 for the known limit).
-- **Reviewer guidelines** (off-chain, shown in the scoring UI): judge the frozen commit;
-  a PR that copies an earlier PR (check timestamps on GitHub) scores `0`.
-- A submission's **final score** is the **median** of the reviewers' scores:
-  - all seats scored → median of all scores;
-  - at closing time, if only some reviewers scored it → median of the cast scores,
-    taking the **lower middle** value when the count is even **(Claude's call)**;
-  - no reviewer scored it → `0`.
+- **Reviewer guidelines** (off-chain, shown in the scoring UI): judge the frozen commit.
+  These score `0` **(Claude's call)**:
+  - a submission whose PR description doesn't hold the hunter's wallet (the app shows it
+    *unverified*): the PR belongs to someone else;
+  - a PR that copies an earlier one. The same commit under a later id is a copy (the app
+    shows *copy of #n*). For a copy with changed code, compare the submission ids (the order
+    the commits were locked) and when each PR was opened on GitHub. Never trust commit dates:
+    whoever makes a commit sets its date freely (`git commit --date`).
+- A submission's **tier** is the highest tier that **more than half of the bounty's seats**
+  scored at or above (author, 2026-11-26): 2 seats out of 3, 3 out of 5. A score of 4 also
+  counts for tiers 3, 2 and 1; a seat that hasn't scored backs nothing.
+  - every seat scored → the median of their scores;
+  - only some seats scored → never more than the median of the scores cast: 4, 4, 0 from 3 of
+    5 seats is no tier yet (only 2 seats at 4 or more), where that median would be 4;
+  - fewer than half of the seats scored → no tier (`0`).
+- **It only goes up.** Scores are only ever added, so the seats behind each tier only grow: a
+  tier never drops, and once more than half of the seats scored 0, the submission can never
+  reach tier 1. That is what lets `review` keep the winner and the stakes to burn up to date
+  at each score (§4.7). The median of the scores cast, used until 2026-11-26, could fall at a
+  late score (5 seats: 4, 4, 3 is 4, and a 0 after it makes 3), so a winner recorded at one
+  score could be wrong at the next and strand part of the reward.
+- **How the contract computes it:** each submission counts how many reviewers gave each tier
+  (`tierScore[0..4]`). `_computeTier` walks the tiers from 4 down, adding their counts, and
+  returns the first one whose total is more than half of the seats, or `0`. No array of
+  scores and no sort. It runs at every score.
 
 ### 4.7 Closing
 
-**Early close (top tier reached).** When the last seated reviewer scores a submission
-and its median equals the top tier, the bounty closes **in the same transaction**. The
-**first submission to reach the top tier wins**, as in the original spec ("this hunter is
-immediately paid"), even if an earlier submission would also have reached it later —
-the "earliest submission" tie rule only applies at a normal close **(Claude's call)**.
+**In the contract (author, 2026-11-22, result and claims 2026-11-25, result kept at each score
+2026-11-26):** everything below. The state changes, the result (`review` keeps
+`winningSubmissionId`, `bestScore` and the number of stakes to burn up to date; `finalize`
+emits `BountyWinner` or `NoBountyWinner` and burns the stakes due) and the three claims.
 
-- the hunter receives the max reward;
-- every seated reviewer receives an equal share of the fee and gets their stake back
-  (nobody is slashed, since the review period was cut short);
-- every hunter (winner included) gets their stake back — the review was cut short, so
-  no hunter is slashed either.
+**No early close (author, 2026-11-22).** A bounty never closes before its review end, even
+when a submission reaches the top tier: the original spec's "this hunter is immediately
+paid" is dropped as too complicated. Closing early fairly would mean waiting until every
+earlier submission is scored, since the earliest one at the top tier must win (§4.5, §9).
 
-**Normal close.** Once `submission deadline + review period` has passed (or the
-deadline alone, for a bounty still waiting for reviewers — §4.4), **anyone** can call
-`finalize(bountyId)`. The keeper (§6.4) calls it automatically.
+**Closing.** Two steps, each callable by **anyone**; the keeper (§6.4) calls both
+automatically:
 
-1. Each submission gets its final score (§4.6), from whatever scores were cast.
-2. **Winner** = highest final score ≥ 1. Ties go to the **earliest** submission.
+- `openReview(bountyId)`, once the submission deadline has passed: the bounty goes from
+  `Open` to `ReviewInProgress` (`BountyStatusUpdate`). Reviewers can score from the moment a
+  PR is sent, so this only records that submissions are over.
+- `finalize(bountyId)`, once the review end has passed: the bounty goes from
+  `ReviewInProgress` to `Closed`. For a bounty whose seats never filled, right after its
+  registration end, it goes to `Cancelled` instead (§4.4). Otherwise it reverts
+  (`BountyNotFinalizable`).
+
+**The result** is kept up to date by `review` at each score (author, 2026-11-26), and is final
+once `finalize` closes the bounty:
+
+1. Each submission has its tier (§4.6), from the scores cast so far.
+2. **Winner** = the highest tier ≥ 1. A tier needs more than half of the seats behind it (2 of
+   3, 3 of 5, …), so a single reviewer can't pick the winner (author, 2026-11-25). Ties go to
+   the **earliest** submission. At each score, the scored submission takes the lead if its tier
+   is higher than the leader's, or equal with a lower id. Tiers never drop (§4.6), so the
+   leader never goes stale; `getBounty` shows it during the review.
 3. The winner receives that tier's reward; the owner gets `max reward − tier reward` back.
    No winner → the owner gets the whole max reward back.
-4. **Participating reviewers** = reviewers who scored **every** submission.
-   **No-shows** = seated reviewers who missed at least one.
-   - Participating reviewers share the fee equally and get their stake back.
-   - No-shows lose their whole stake; it is shared equally among participating reviewers.
-   - No submissions at all → nobody had work: the fee goes back to the owner and all
-     stakes are returned.
-   - Submissions exist but **no** reviewer participated → the fee goes back to the owner
-     and the slashed stakes are **burned**. They never go to hunters or to the owner, so
-     nobody can profit from flooding a bounty with submissions to make reviewers miss
-     some **(Claude's call)**.
-5. **Hunter stakes:** a hunter gets their stake back if their final score is ≥ 1. A
-   submission with final score 0 that was scored by a **majority of seats** (2 of 3,
-   3 of 5) has its stake **burned**. A submission that fewer reviewers scored gets its
-   stake back: the hunter is not punished for the reviewers' no-show **(Claude's call)**.
-6. Rounding dust from equal splits goes to the owner **(Claude's call)**.
+4. **Reviewer fees: the full fee to every seat** (author, 2026-11-25), whatever it scored,
+   even when no PR was sent. There is no reviewer stake (2026-11-22), so nobody is slashed. A
+   bounty only closes once every seat was filled, so the fees paid are exactly fee × seats,
+   and the owner gets no fee back. A reviewer who didn't show up is still paid (§9); the
+   reputation shows it (§4.9).
+5. **Hunter stakes:** a hunter gets their stake back unless **more than half of the seats**
+   scored their submission 0: that stake is **burned**, and so is the stake of a commit locked
+   whose PR was never sent (§4.5). A submission with fewer 0s and no tier (3 seats: 0, 4, the
+   third silent) gets its stake back: the hunter is not punished for the reviewers' no-show
+   **(Claude's call)**. The count of stakes to burn goes up when a commit is locked, down when
+   its PR is sent, and up once more on the 0 that takes a submission's 0s past half.
+6. `finalize` loops over nothing: it emits the result, marks the bounty `Closed`, then burns
+   the stakes due in one call (`token.burn`). It transfers nothing else.
 
-The minimum review period (§4.11) plus batched scoring make "too many submissions to
-review in time" unrealistic, so all-or-nothing slashing stays fair.
+**Claims (pull over push, author 2026-11-18).** `finalize` pays nobody: each recipient
+claims their share once, after it.
+
+| Function | Who | Receives | Reverts with |
+|---|---|---|---|
+| `submissionClaim(id, submissionId)` | The submission's hunter, bounty `Closed` | Their stake back, plus their tier's reward for the winner | `SubmissionStakeBurned`, `SubmissionAlreadyClaimed`, `NotSubmissionOwner`, `BountyNotClosed` |
+| `reviewerBountyClaim(id)` | A seated reviewer, bounty `Closed` | The full fee | `NotBountyReviewer`, `BountyAlreadyClaimed`, `BountyNotClosed` (also on a `Cancelled` bounty) |
+| `ownerBountyClaim(id)` | The owner, bounty `Closed` or `Cancelled` | Closed: max − the winner's reward (the whole max with no winner, nothing after a top-tier win). Cancelled: max reward + fee × seats | `NotBountyOwner`, `BountyAlreadyClaimed`, `BountyNotClosed` |
+
+Each claim is marked done before its transfer and emits `SubmissionClaimed`,
+`ReviewerBountyClaimed` or `OwnerBountyClaimed` with the amount. Once everyone has claimed,
+every token the bounty locked has been paid out or burned; the tests check it on scenarios A
+and B (§4.10), and that another bounty's escrow is never touched.
 
 **Invariant:** after the review period ends, no more scores are accepted. The result is
 therefore fully determined at that moment, and **does not depend on when `finalize` is
@@ -231,34 +298,32 @@ called** (a late keeper changes nothing).
 
 ### 4.8 Money flows summary
 
-Hunter stakes are not repeated in the table: at an early close every hunter gets their
-stake back; at a normal close every hunter does too, **except** submissions with final
-score 0 scored by a majority of seats, whose stakes are burned.
+Hunter stakes are not repeated in the table: every hunter gets their stake back, **except**
+submissions that more than half of the seats scored 0, and commits locked whose PR was never
+sent: those stakes are burned. Reviewers lock nothing; on a closed bounty each seat
+receives the full fee (§4.7).
 
-| Situation | Hunter(s) | Owner | Participating reviewers | No-show reviewers |
-|---|---|---|---|---|
-| Top tier reached (early close) | Winner: max reward | — | Fee share + stake | n/a (all get fee + stake) |
-| Deadline, winner at tier *k* | Winner: reward(*k*) | Max − reward(*k*) | Fee share + stake + slashed share | Lose stake |
-| Deadline, submissions but all score 0 | — | Max reward | Fee share + stake + slashed share | Lose stake |
-| Deadline, no submissions | — | Max reward + fee | Stake back | Stake back |
-| Submissions, no reviewer scored all of them | Winner (if any score ≥ 1 was cast): reward(*k*) | Max − reward(*k*) + fee | n/a | Lose stake (burned) |
-| Cancelled (owner, or seats not filled at deadline) | — (cannot submit yet) | Max reward + fee | Stake back | Stake back |
-| Reviewer leaves before seats fill | — | — | Leaving reviewer: stake back | — |
+| Situation | Hunter(s) | Owner | Reviewers |
+|---|---|---|---|
+| Deadline, winner at tier *k* | Winner: reward(*k*) | Max − reward(*k*) | The full fee each |
+| Deadline, submissions but no winner | — | Max reward | The full fee each |
+| Deadline, no submissions | — | Max reward | The full fee each |
+| Cancelled (owner, or seats not filled at the registration end) | — (cannot submit yet) | Max reward + fee × seats | — |
 
 ### 4.9 Reputation
 
 The contract **does not store** reputation. It emits events; the frontend aggregates
 them and computes ratings, so the formula can change without redeploying.
 
-- **Reviewers** — bounties joined, submissions scored, no-shows (slashes), average
-  distance between their score and the final (median) score.
+- **Reviewers** — bounties joined, submissions scored, submissions missed, average
+  distance between their score and the submission's final tier.
 - **Owners** — bounties created, paid out, refunded, cancelled (owners no longer score, so
   this is activity, not honesty).
 
 Reviewer **trust score** (frontend formula, tunable) **(Claude's call)**:
 
 ```
-noShowRate   = slashes / bountiesJoined
+noShowRate   = submissionsMissed / submissionsToScore   (PRs sent on the bounties they joined)
 avgDeviation = mean(|reviewerScore − finalScore|)  over all their scores
 trust        = 100 × (1 − noShowRate) × max(0, 1 − avgDeviation / 2)
 badge        = "new" if bountiesJoined < 3, else green ≥ 75, orange ≥ 50, red < 50
@@ -268,50 +333,73 @@ Ratings are informative only: they never block an action.
 
 ### 4.10 Worked example
 
-Ladder for "main screen loads in 10 s": tier 1 = < 5 s → 10 LINT · tier 2 = < 3 s → 25 ·
-tier 3 = < 2 s → 50 · tier 4 = < 1 s → **100 (max)**. Seats: 3 · fee: 15 ·
-reviewer stake: 20 · hunter stake: 10 (the 10% minimum).
-The owner locks **115 LINT**; Alice, Bob and Carol lock **20** each; each hunter locks **10**.
+Ladder for "main screen loads in 10 s": tier 1 = < 5 s → 1,000 LINT · tier 2 = < 3 s →
+2,500 · tier 3 = < 2 s → 5,000 · tier 4 = < 1 s → **10,000 (max)**. Seats: 3 · fee: 100 per
+reviewer (300 in total) · hunter stake: 50 (the deployment defaults, §4.11). The owner locks
+**10,300 LINT**; Alice, Bob and Carol lock nothing; each hunter locks **50**.
 
-**Scenario A — early close.** Dave's PR gets 4, 4, 3 → median 4 = top tier. In the
-transaction of the third score: Dave +100 reward +10 stake back, Alice/Bob/Carol each +5
-fee and +20 stake back. 185 in, 185 out.
+**Scenario A — top tier, one PR.** Dave's PR gets 4, 4, 3 → 2 of 3 seats at 4 = top tier. The
+bounty still waits for its review end (no early close, §4.7); then `finalize`: Dave can
+claim 10,000 reward + 50 stake, Alice/Bob/Carol each their 100 fee, the owner nothing.
+10,350 in, 10,350 out.
 
 **Scenario B — deadline.** Three PRs:
 
-- Eve's PR gets 2, 2, 3 → median **2**.
-- Frank's PR gets 1 (Alice) and 2 (Bob); Carol never scores it → median of two values,
-  lower middle → **1**.
-- Gina's PR is junk: 0, 0, 0 → median **0**, scored by all three seats.
+- Eve's PR gets 2, 2, 3 → three seats at 2 or more, one at 3 → **tier 2**.
+- Frank's PR gets 1 (Alice) and 2 (Bob); Carol never scores it → two seats at 1 or more, one
+  at 2 → **tier 1**.
+- Gina's PR is junk: 0, 0, 0 → more than half of the seats scored **0**.
 
 After the review period, `finalize`:
 
 | Who | Receives | Why |
 |---|---|---|
-| Eve | 25 + 10 = 35 | Winner, tier 2 + her stake back |
-| Frank | 10 | Tier 1 reached: stake back |
-| Gina | 0 | Final score 0, scored by a majority: her 10 are **burned** |
-| Owner | 75 | 100 − 25 |
-| Alice | 20 + 7.5 + 10 = 37.5 | Stake + half the fee + half Carol's stake |
-| Bob | 37.5 | Same |
-| Carol | 0 | No-show on Frank's PR: stake slashed |
+| Eve | 2,500 + 50 = 2,550 | Winner, tier 2 + her stake back |
+| Frank | 50 | Tier 1 reached: stake back |
+| Gina | 0 | Scored 0 by more than half of the seats: her 50 are **burned** |
+| Owner | 7,500 | 10,000 − 2,500 |
+| Alice | 100 | The full fee |
+| Bob | 100 | The full fee |
+| Carol | 100 | The full fee, although she missed Frank's PR (§9) |
 
-205 in (115 + 60 + 30) = 195 paid out + 10 burned.
+10,450 in (10,300 + 150) = 10,400 paid out + 50 burned (§4.7). Each one claims their share
+after `finalize`.
 
-### 4.11 Protocol parameters (set at deployment)
+### 4.11 Protocol parameters
 
-Bounds are **constructor parameters** (immutable), so the test suite and the jury demo can
-use short durations while a "realistic" deployment uses safe ones **(Claude's call)**.
-Exception decided by the author: the reviewer registration and submission minimums are fixed
-at 4 weeks each (§4.3); tests and demos move the chain's clock instead.
+**Bounty rules (in the contract, decided by the author on 2026-11-17).** They are
+constructor parameters, and the admin can change each of them later with a setter that emits
+an event. A change only applies to bounties created afterwards: each bounty copies its fee,
+hunter stake, registration end and deadline when it is created, so refunds and phases never move
+under it.
+
+| Parameter | Deployed with | Setter · event | Rule |
+|---|---|---|---|
+| `MIN_REVIEWERS_COUNT` | 3 (constant) | — | Smallest number of seats |
+| `maxReviewersCount` | 5 | `setMaxReviewersCount` · `MaxReviewersCountChanged` | Odd and ≥ 3 (checked in the constructor too); a `uint16`, so at most 65,535, but the admin page stops at 255 (§6.2) |
+| `maxSubmissionsCount` | 2,000 | `setMaxSubmissionsCount` · `MaxSubmissionsCountChanged` | At least 1, no upper bound (`uint256` since 2026-11-26: nothing loops over the submissions; checked in the constructor too). Read live: applies at once to open bounties |
+| `minDelayForReviewersRegistration` | 4 weeks | `setMinDelayForReviewersRegistration` · `…Changed` | Registration end = creation + this |
+| `minDelayForOpenBounty` | 4 weeks | `setMinDelayForOpenBounty` · `…Changed` | Submission period (from the registration end) ≥ this |
+| `minDelayForBountyReview` | 4 weeks | `setMinDelayForBountyReview` · `…Changed` | Review period (from the deadline) ≥ this |
+| `minReviewersFees` | 100 LINT | `setMinReviewersFees` · `…Changed` | Lowest fee per reviewer |
+| `huntersStake` | 50 LINT | `setHuntersStake` · `…Changed` | Copied into each new bounty |
+
+The "deployed with" values are the Ignition module's defaults: the review period, fee and stake
+were set by the author on 2026-11-19 (the reviewer stake was removed on 2026-11-22), the others
+are **Claude's call**. The parameters file can
+override any of them. Delays and deadlines are `uint256` (the author's choice, 2026-11-20):
+Solidity's checked arithmetic makes an oversized delay revert instead of wrapping around.
+
+**Planned bounds (not in the contract yet).** Constructor parameters, so the test suite and
+the jury demo can use short durations while a "realistic" deployment uses safe ones
+**(Claude's call)**. The minimum review period is already in the contract
+(`minDelayForBountyReview`, above).
 
 | Parameter | Demo / tests | Realistic | Why |
 |---|---|---|---|
-| `minReviewPeriod` | 5 min | 3 days | Reviewers always have time to score late submissions |
-| `maxReviewPeriod` | 1 day | 30 days | Bounds how long stakes stay locked |
-| `maxSubmissionWindow` | 1 day | 60 days | Deadline ≤ now + window; bounds reviewer stakes locked while waiting |
-| `maxSubmissions` | 20 | 20 | Bounds gas in `finalize` |
-| `minHunterStakeBps` | 1000 (10%) | 1000 (10%) | Minimum hunter stake as a share of the max reward |
+| `maxReviewPeriod` | 1 day | 30 days | Bounds how long the owner's LINT and hunter stakes stay locked |
+| `maxSubmissionWindow` | 1 day | 60 days | Deadline ≤ now + window; bounds how long the owner's LINT waits |
+| `minHunterStakeBps` | 1000 (10%) | 1000 (10%) | Minimum hunter stake as a share of the max reward (superseded by the flat `huntersStake` unless the author restores the 10% rule) |
 
 ## 5. Functional diagrams
 
@@ -327,11 +415,11 @@ flowchart LR
 
     subgraph dApp["Code Enhancement Bounty dApp"]
         UC1["Manage reviewer pool"]
-        UC2["Set LINT price / withdraw ETH"]
+        UC2["Change the bounty rules / withdraw shop ETH"]
         UC3["Buy LINT"]
         UC4["Create bounty"]
         UC5["Cancel bounty (seats not filled)"]
-        UC6["Take a reviewer seat (stake)"]
+        UC6["Take a reviewer seat"]
         UC7["Score a submission"]
         UC8["Submit a PR"]
         UC9["Finalize an expired bounty"]
@@ -348,29 +436,31 @@ flowchart LR
 
 ### 5.2 Bounty lifecycle (state machine)
 
-Only `WaitingReviewers`, `Active`, `Closed` and `Cancelled` are stored. The phases inside
-`Active` are derived from the current time and need no transaction.
+The contract stores `ReviewersRegistration`, `Open`, `ReviewInProgress`, `Closed` and
+`Cancelled`. A stored state only changes with a transaction, so every time limit is checked
+against the bounty's dates instead: joining until the registration end, submitting until the
+deadline, scoring until the review end. Transitions marked *planned* aren't in the contract yet.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> WaitingReviewers: createBounty (reward + fee locked)
-    WaitingReviewers --> Active: last seat filled (joinBounty)
-    WaitingReviewers --> Cancelled: owner cancels
-    WaitingReviewers --> Cancelled: finalize after deadline, seats not filled
-
-    state Active {
-        [*] --> OpenForSubmissions
-        OpenForSubmissions --> InReview: now ≥ submission deadline
-        InReview --> AwaitingFinalization: now ≥ deadline + review period
-    }
-
-    Active --> Closed: top-tier median reached (early close)
-    Active --> Closed: finalize (keeper or anyone)
+    [*] --> ReviewersRegistration: createBounty (max reward + fees locked)
+    ReviewersRegistration --> Open: last seat taken (reviewerJoinBounty)
+    ReviewersRegistration --> Cancelled: owner cancels (planned)
+    ReviewersRegistration --> Cancelled: finalize after the registration end, seats not filled
+    Open --> ReviewInProgress: openReview after the deadline (anyone, KeeperHub)
+    ReviewInProgress --> Closed: finalize after the review end (anyone, KeeperHub)
     Closed --> [*]
     Cancelled --> [*]
 ```
 
-### 5.3 From GitHub PR to contract calls (happy path, early close)
+The app shows a **phase** worked out from the stored state and the dates, so it is right even
+before KeeperHub has run: *reviewers join* → *open* → *in review* (deadline passed) → *ended*
+(review over, waiting to be closed) → *closed* or *cancelled*. A bounty still waiting for
+reviewers past its registration end shows as *ended*.
+
+### 5.3 From GitHub PR to contract calls (happy path)
+
+Amounts are the worked example's (§4.10).
 
 ```mermaid
 sequenceDiagram
@@ -383,37 +473,43 @@ sequenceDiagram
     participant T as LintToken
     participant BM as BountyManager
 
-    O->>GH: Open issue #35;42
+    O->>GH: Open issue #35;42 (the target of each tier)
     O->>FE: Fill bounty form
-    FE->>GH: GET issue #35;42 (exists?)
-    O->>T: approve(BM, 115)
-    O->>BM: createBounty(...)
-    BM->>T: transferFrom(owner, BM, 115)
-    BM-->>FE: event BountyCreated (incl. tier descriptions)
+    FE->>GH: GET issue #35;42 (exists, open?)
+    O->>T: approve(BM, 10,300)
+    O->>BM: createBounty(seats, issueUrl, openDelay, reviewDelay, fee, ladder)
+    BM->>T: transferFrom(owner, BM, 10,300)
+    BM-->>FE: event BountyCreated(owner, id, issueUrl)
 
     loop each reviewer
-        R->>T: approve(BM, 20)
-        R->>BM: joinBounty(id)
-        BM->>T: transferFrom(reviewer, BM, 20)
+        R->>BM: reviewerJoinBounty(id) (no LINT locked)
+        BM-->>FE: event ReviewerJoinedBounty
     end
-    BM-->>FE: event BountyActivated
+    BM-->>FE: event BountyStatusUpdate(id, Open)
 
-    H->>GH: Fork, fix, open PR #35;57 ("Fixes #35;42" + wallet address)
+    H->>H: Fork, fix, commit (not pushed yet)
+    H->>FE: Paste the commit hash
+    H->>T: approve(BM, 50)
+    H->>BM: preRegisterSubmission(id, keccak256(commitSha, wallet))
+    BM->>T: transferFrom(hunter, BM, 50)
+    BM-->>FE: event SubmissionPreRegistered (submission 1)
+    H->>GH: Push, open PR #35;57 ("Fixes #35;42" + wallet address)
     H->>FE: Paste PR URL
     FE->>GH: GET PR #35;57 (repo, issue ref, wallet, head SHA)
-    H->>T: approve(BM, 5)
-    H->>BM: submit(id, prUrl, commitSha)
-    BM->>T: transferFrom(hunter, BM, 5)
+    FE->>BM: simulate submit (is the head the locked commit?)
+    H->>BM: submit(id, 1, commitSha, prUrl)
+    BM-->>FE: event SubmissionOpened
 
     loop each reviewer
-        R->>GH: Check out commit, measure, comment
-        R->>BM: scoreSubmissions(id, subIds, scores) — PR gets 4
+        R->>GH: Check out the commit, measure
+        R->>BM: review(id, 1, 4)
+        BM-->>FE: event SubmissionReviewed
     end
-    Note over BM: 3rd score → median = 4 = top tier
-    BM->>T: transfer(winner, 100 + 5)
-    BM->>T: transfer(each reviewer, 5 + 20)
-    BM->>T: transfer(each other hunter, 5)
-    BM-->>FE: event BountyClosed(winner, payout)
+    Note over BM: each score updates the tier and the leader · 2 of 3 seats at 4 → top tier (no early close)
+    Note over BM: deadline → openReview(id) · review end → finalize(id) (keeper, §5.4)
+    H->>BM: submissionClaim(id, 1): 10,000 reward + 50 stake
+    R->>BM: reviewerBountyClaim(id): 100 fee each
+    O->>BM: ownerBountyClaim(id): 0 (top tier won)
 ```
 
 ### 5.4 Automatic closing at the deadline
@@ -426,15 +522,18 @@ sequenceDiagram
     participant BM as BountyManager
     participant T as LintToken
 
-    K->>RPC: find expired bounties: nextFinalizable() (KeeperHub)<br/>or isFinalizable(id) multicall (backup keeper)
-    RPC-->>K: 7
-    loop each finalizable bounty found (KeeperHub: one per run)
-        K->>BM: finalize(id)
-        BM->>BM: final scores, winner, participating reviewers
-        BM->>T: transfer winner / owner / reviewers (bounded loops)
-        BM-->>K: event BountyClosed
-    end
-    Note over K,BM: If a user already finalized it, the call reverts and the closer skips it.
+    K->>RPC: nextReviewable(): an open bounty past its deadline?
+    RPC-->>K: 5 (0 = none)
+    K->>BM: openReview(5)
+    BM-->>K: event BountyStatusUpdate(5, ReviewInProgress)
+    K->>RPC: nextFinalizable(): a bounty past its review end, or unfilled past its registration end?
+    RPC-->>K: 7 (0 = none)
+    K->>BM: finalize(7)
+    BM->>BM: read the leader and the stakes to burn (kept up to date by review, no loop)
+    BM-->>K: event BountyWinner or NoBountyWinner, then BountyStatusUpdate(7, Closed or Cancelled)
+    BM->>T: burn(the stakes due), if any
+    Note over BM: Nothing else is transferred: each participant claims their share afterwards.
+    Note over K,BM: One bounty per call. If a user already did it, the view no longer returns it.
 ```
 
 ## 6. Architecture
@@ -482,9 +581,9 @@ flowchart TB
 
 ### 6.2 Smart contracts
 
-Three contracts, built on OpenZeppelin (ERC20, Ownable2Step, SafeERC20, ReentrancyGuard).
-The interface below is a **suggestion**: names and exact signatures are the contract
-author's choice. The frontend and keeper will be adapted to the final ABI.
+Three contracts, built on OpenZeppelin (ERC20, ERC20Burnable, Ownable, Ownable2Step).
+The names and signatures are the contract author's; the diagram shows the
+contract as it is, with the planned functions marked.
 
 ```mermaid
 classDiagram
@@ -494,73 +593,103 @@ classDiagram
     }
     class Shop {
         <<Ownable2Step>>
-        +uint16 RATE constant
+        +uint16 RATE constant = 1000
         +LintToken token
         +buy() payable
         +withdraw() onlyOwner
         «event» TokenPurchased(buyer, amount)
     }
     class BountyManager {
-        <<Ownable2Step, ReentrancyGuard>>
-        +addReviewer(addr) onlyOwner
-        +removeReviewer(addr) onlyOwner
-        +createBounty(params) returns id
-        +cancelBounty(id)
-        +joinBounty(id)
-        +leaveBounty(id)
-        +submit(id, prUrl, commitSha)
-        +scoreSubmissions(id, subIds, scores)
-        +finalize(id)
+        <<Ownable2Step>>
+        +addReviewerToWhitelist(addr) onlyOwner
+        +removeReviewerFromWhitelist(addr) onlyOwner
+        +setMaxReviewersCount(n) onlyOwner
+        +setMaxSubmissionsCount(n) onlyOwner
+        +setMinDelayForReviewersRegistration(s) onlyOwner
+        +setMinDelayForOpenBounty(s) onlyOwner
+        +setMinDelayForBountyReview(s) onlyOwner
+        +setMinReviewersFees(amount) onlyOwner
+        +setHuntersStake(amount) onlyOwner
+        +createBounty(seats, issueUrl, openDelay, reviewDelay, fee, ladder[4])
+        +reviewerJoinBounty(id)
+        +preRegisterSubmission(id, commitHash)
+        +submit(id, submissionId, commitSha, prUrl)
+        +review(id, submissionId, score)
         +getBounty(id) view
-        +getSubmissions(id) view
-        +getScores(id, subId) view
-        +isFinalizable(id) view
-        +nextFinalizable() view
         +bountyCount() view
-        +isReviewer(addr) view
+        +the bounty rules, as public getters
+        +cancelBounty(id) planned
+        +leaveBounty(id) planned
+        +openReview(id)
+        +finalize(id): state, winner, burns the stakes due
+        +nextReviewable() view
+        +nextFinalizable() view
+        +submissionClaim(id, submissionId)
+        +reviewerBountyClaim(id)
+        +ownerBountyClaim(id)
+        +getSubmission(id, submissionId) planned
     }
     Shop --> LintToken : mints
     BountyManager --> LintToken : escrows & pays
 ```
 
-**Suggested events** (they feed the frontend and the reputation system — index the
-addresses so they can be filtered):
+**Events** (they feed the frontend and the reputation system; the addresses are indexed so
+they can be filtered):
 
-| Event | Key fields |
+| Event | Fields |
 |---|---|
-| `ReviewerAdded / ReviewerRemoved` | `reviewer` (indexed) |
-| `BountyCreated` | `id` (indexed), `owner` (indexed), `issueUrl`, `category`, `tierRewards`, `tierDescriptions`, deadlines, seats, fee, reviewer stake, hunter stake |
-| `ReviewerJoined` | `id` (indexed), `reviewer` (indexed) |
-| `BountyActivated` | `id` (indexed) |
-| `Submitted` | `id` (indexed), `subId`, `hunter` (indexed), `prUrl`, `commitSha` |
-| `Scored` | `id` (indexed), `subId`, `reviewer` (indexed), `score` |
-| `FinalScore` | `id` (indexed), `subId`, `score` |
-| `ReviewerPaid` | `id` (indexed), `reviewer` (indexed), `amount` |
-| `ReviewerSlashed` | `id` (indexed), `reviewer` (indexed), `amount` |
-| `HunterStakeBurned` | `id` (indexed), `subId`, `hunter` (indexed), `amount` |
-| `BountyClosed` | `id` (indexed), `winner` (indexed), `payout`, `ownerRefund`, `early` |
-| `BountyCancelled` | `id` (indexed) |
+| `ReviewerAdded` / `ReviewerRemoved` | `reviewer` (indexed) |
+| `MaxReviewersCountChanged`, `MaxSubmissionsCountChanged`, `MinDelayForReviewersRegistrationChanged`, `MinDelayForOpenBountyChanged`, `MinDelayForBountyReviewChanged`, `MinReviewersFeesChanged`, `HuntersStakeChanged` | the new value |
+| `BountyCreated` | `owner` (indexed), `id` (indexed), `issueUrl` |
+| `BountyStatusUpdate` | `id` (indexed), `state`: `Open` when the last seat is taken, `ReviewInProgress` (`openReview`), `Closed` or `Cancelled` (`finalize`) |
+| `ReviewerJoinedBounty` | `reviewer` (indexed), `bountyId` (indexed) |
+| `SubmissionPreRegistered` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed): the commit is locked |
+| `SubmissionOpened` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed), `commitSha`, `prUrl` |
+| `SubmissionReviewed` | `reviewer` (indexed), `bountyId` (indexed), `submissionId` (indexed), `score` |
+| `SubmissionStatusUpdate` | `bountyId` (indexed), `submissionId` (indexed), `state` (in review at the first score, reviewed at the last) |
+| `BountyWinner` / `NoBountyWinner` | `bountyId` (indexed), plus `winner` (indexed) and `winnerTier` for a winner (`finalize`) |
+| `SubmissionClaimed` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed), `claimedAmount` |
+| `ReviewerBountyClaimed` / `OwnerBountyClaimed` | `reviewer` or `owner` (indexed), `bountyId` (indexed), `claimedAmount` |
 
 **Design rules for gas and safety**
 
-- All loops are bounded: ≤ 5 reviewers, ≤ 20 submissions, ≤ 5 tiers. Median of ≤ 5
-  values = insertion sort in memory. Worst-case `finalize` ≈ 20 hunter refunds + 5
-  reviewer payouts + owner refund ≈ 26 transfers — well within a block.
-- No list of "active bounties" is needed on-chain: the closers find expired bounties
-  off-chain with view calls (`nextFinalizable()`, `isFinalizable(id)`).
-- `nextFinalizable()` returns the lowest finalizable id, or `0`. Its loop over all
-  bounties is acceptable only because it is never called on-chain (§6.4).
-- Checks-effects-interactions + `nonReentrant` on functions that move tokens; mark the
-  bounty `Closed` **before** transferring.
-- Use `SafeERC20`. Since LINT has no hooks, direct ("push") payouts in `finalize` are
-  acceptable; a pull/claim pattern is listed as future work.
+- **No loop over the submissions** (author, 2026-11-26): `review` keeps the leader and the
+  number of stakes to burn up to date, so `finalize` costs the same whatever the number of
+  submissions: at most about 59,000 gas, against about 80,000 + 3,120 per submission with the
+  loop it replaced. A score costs 76,000 to 104,000 (both measured 2026-11-26 with
+  `--gas-stats`). The only loop left in a transaction walks the 4 tiers (§4.6), with no sort.
+  `finalize` records the outcome and burns the stakes due, and pays nobody: everyone
+  **claims** their own share afterwards (pull over push, author 2026-11-18).
+- Seats and a submission's score counts (`scoreCount`, `tierScore`) are `uint16` (author,
+  2026-11-26), so every seat of a bounty with up to 65,535 seats can score; with `uint8`
+  counts the 256th score reverted (a test covers it). The admin page still refuses a maximum
+  above 255: the create page lists every odd seat count up to it.
+- No list of "active bounties" is needed on-chain: the closers find the bounties due with
+  view calls, `nextReviewable()` and `nextFinalizable()`.
+- Each returns the lowest id due, or `0`. Their loops over all bounties are acceptable only
+  because they are never called on-chain (§6.4). Each view and its function (`openReview`,
+  `finalize`) share one private check, so the keeper never sends a call that reverts.
+- Checks-effects-interactions on every function that moves tokens: `finalize` marks the
+  bounty `Closed` before burning, and each claim is marked done before its transfer. There
+  is no `nonReentrant`: the only token is LINT, an OpenZeppelin ERC20 with no callback, so
+  nothing can call back in.
+- Plain `transfer`/`transferFrom`, no `SafeERC20` (author, 2026-11-26): the only token is
+  LINT, whose OpenZeppelin ERC20 reverts on failure, so there is no `false` return to catch
+  (an off-standard token such as USDT is out of scope). **Pull over push for every payout**
+  (author, 2026-11-18): the winner's reward, reviewer fees, hunter stakes and the owner's
+  refund are each claimed by their recipient, so nothing is paid twice (§4.7).
 - `finalize` must never revert for a reason a participant controls (otherwise funds get
   stuck — anti-goal).
-- Store timestamps and small numbers in packed types (`uint64`, `uint8`) inside the
-  bounty struct, plus `createdAtBlock` (§4.3).
-- `isFinalizable(id)` is true when `WaitingReviewers && now ≥ deadline` or
-  `Active && now ≥ deadline + reviewPeriod`.
-- LINT is **burnable** (slashed stakes nobody earned are burned, §4.7).
+- Store small numbers in packed types (`uint8` and `uint16` counts) inside the bounty struct. The dates
+  are `uint256` (author, 2026-11-20): no casts to get wrong, at the cost of three more
+  storage slots per bounty: `createBounty` costs about 69,000 more gas (+22%, measured
+  2026-11-20 with `--gas-stats`), `reviewerJoinBounty` and `submit` about 1,900 more.
+- Due for `openReview`: `Open && now > openBountyDeadline`. Due for `finalize`:
+  `ReviewersRegistration && now > reviewersRegistrationDeadline` (cancelled) or
+  `ReviewInProgress && now > reviewDeadline` (closed). An `Open` bounty past its review end
+  needs `openReview` first; both are permissionless, so it can't get stuck.
+- LINT is **burnable** (hunter stakes of submissions scored 0 by a majority, and of commits
+  locked but never sent, are burned, §4.7).
 - `renounceOwnership` is overridden to revert on the shop and the manager (otherwise shop
   ETH or the reviewer pool could be frozen forever).
 
@@ -568,16 +697,14 @@ addresses so they can be filtered):
 
 - Every `Ownable` contract takes `initialOwner` = the author's own wallet (the admin). The
   CI deployer key only pays for deployment and holds no power afterwards.
-- `BountyManager` takes the token address, the protocol parameters (§4.11) and an
-  `initialReviewers[]` list, so every redeployment re-seeds the pool for the demo.
-- Token ↔ shop: avoid a circular setup. One simple option is that the shop's constructor
-  deploys the token and is its minter by construction.
+- `BountyManager` takes the token address and the bounty rules (§4.11). The admin adds the
+  reviewers after deployment.
+- Token ↔ shop: the shop's constructor deploys the token and is its minter by construction;
+  the Ignition module reads the token's address back from the shop.
 
-**Interface freeze (end of week 1).** The author commits the Solidity **interfaces**
-(`IBountyManager`, `IShop`: functions, structs, events). That is the contract between
-the Solidity and the frontend: until then the frontend is built against a hand-written
-TypeScript ABI matching this section; afterwards the ABI is generated from the compiled
-artifacts. Any later interface change is announced so the frontend can follow.
+**Keeping the frontend in sync.** The frontend uses ABIs exported from the compiled artifacts
+(`node scripts/export-abi.ts`, together with the deployed addresses), so after every contract
+change the export is re-run, and the contract tests and the frontend follow the new interface.
 
 ### 6.3 Frontend
 
@@ -597,12 +724,12 @@ artifacts. Any later interface change is announced so the frontend can follow.
 
 | Route | Page | Main actions |
 |---|---|---|
-| `/` | Bounty list (public) | **Built:** newest first, filter by state (reviewers join · open · ended · closed · cancelled) kept in the URL. Later: category filter, sort by reward / deadline |
-| `/bounties/new` | Create bounty (wallet only) | **Built:** GitHub issue check (title, open, not a PR), 4-tier ladder editor, deadline date picker, `createBounty`. Later: `approve` + reward lock once the contract escrows |
-| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, timeline (reviewers join → open → deadline). Later: reviewers with trust badges, submissions with scores, role-aware actions: join (reviewer), submit (hunter), score (seated reviewer), cancel (owner), finalize (anyone, after review period) |
+| `/` | Bounty list (public) | **Built:** newest first, filter by phase (reviewers join · open · in review · ended · closed · cancelled, §5.2) kept in the URL; each row shows the max reward, reviewers joined / seats, the fee each and the timing ("41 days left", "in review until Jan 28", "not enough reviewers by Nov 24"). Later: sort by reward / deadline |
+| `/bounties/new` | Create bounty (wallet only) | **Built:** one column. GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, a check that no active bounty (not closed or cancelled) already covers the issue, and the **schedule**: a timeline shown from the start with the admin's minimums, scaled to the whole span, dates with their year; for submissions and for the review, length buttons (the minimum, then the next usual lengths above it) and a date picker, whole days, no time of day. Under the form, a bar with the total to lock (with a balance check) and the button: `approve` (when the allowance is short) then `createBounty` with the two lengths. Design: `docs/superpowers/specs/2026-11-19-bounty-schedule-design.md` |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total, stake each; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left, with a balance check): `approve` the stake (when the allowance is short) then `reviewerJoinBounty`; timeline (reviewers join → open → review, with the registration end, the deadline and the review end; once registration is over, from the open phase on, "open since every seat was filled" when the last seat opened it; a bounty that never filled its seats shows only its registration); **submissions** (from `SubmissionPreRegistered` + `SubmissionOpened` events, by id: hunter, "locked, pull request not sent yet" or the pull request, commit and verified / unverified / not checked against GitHub, or *copy of #n* for a later submission of the same commit) and the **two steps** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, one submission each): **1.** paste the commit hash, `approve` the hunter stake then `preRegisterSubmission`; **2.** paste the pull request, checked on GitHub then by a simulated `submit` (§6.3.4), then `submit`; at the top, while the bounty is due, its **next step** for anyone (**End submissions** = `openReview`, **Close this bounty** = `finalize`), then, once closed or cancelled, the **result** (the winner, or no winner, or cancelled) and the connected wallet's **share** with its **Claim** button, the amount worked out from `getBounty` and the claim checked first by a dry run of `submissionClaim` / `reviewerBountyClaim` / `ownerBountyClaim` (a burned stake, a share already claimed with its date and proof, a reviewer of a cancelled bounty: no fee). Later: reviewers with trust badges, scores, role-aware actions: score (seated reviewer), cancel (owner) |
 | `/shop` | Buy LINT | Rate, balance, `buy` |
-| `/profile` | Profile (connected wallet; no address in the URL) | Reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
-| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, withdraw the shop's ETH |
+| `/profile` | Profile (connected wallet; no address in the URL) | **Built:** the LINT balance, **To claim** (every share the wallet can claim now across bounties, found from `BountyCreated` / `ReviewerJoinedBounty` / `SubmissionPreRegistered` filtered by the wallet, each checked by a dry run, with its Claim button), the **History** (every purchase, every LINT spent in the app — bounties created, stakes — and every claim, newest first, with its bounty and proof; a stake the contract burned says so, asked by the same dry run). The header shows the wallet's LINT balance next to the wallet buttons, linking here. Later: reputation, bounties as owner / reviewer / hunter, "my pending reviews" |
+| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, the three minimum durations in days, minimum fee and the hunter stake, each sent with its setter), withdraw the shop's ETH |
 
 #### 6.3.3 Module structure and data access
 
@@ -651,13 +778,20 @@ Before enabling **Submit**, the frontend calls the public GitHub REST API:
 2. The PR title or description references the bounty's issue (`#42` or the issue URL).
 3. The PR description contains the hunter's connected wallet address.
 4. It reads the PR's head commit SHA, which is sent with the submission.
+5. It simulates `submit` from the hunter's wallet: the contract holds only the hash of the
+   locked commit, so it is the one that says whether the head is that commit
+   (`CommitShaMismatch` → "its latest commit isn't the one you locked"), before the wallet opens.
 
-If a check fails → submission blocked with an explanation. If GitHub is unreachable or
-rate-limited (60 unauthenticated requests/hour/IP) → warning, and submission allowed as
-"unverified". Reviewers see a **verified / unverified** badge on each submission.
+If a check fails → sending blocked with an explanation. If GitHub is unreachable or
+rate-limited (60 unauthenticated requests/hour/IP) → warning, and the app sends the commit it
+remembers the hunter locked (kept in the browser), or the hunter types it (its full
+40-character hash). Each submission in the list is checked
+the same way against its hunter's wallet and shows **verified**, **unverified** (with the
+failing check) or **not checked** (GitHub unreachable). Only a pull request on the bounty's
+repository is linked or looked up: anything else stored on-chain stays plain text.
 
-To shrink the window in which someone could copy a public PR and submit it first, the UI
-tells hunters to open the PR as a **draft**, submit on-chain right away, then mark it ready.
+The PR can be public as soon as the commit is locked: a copy gets a later id (§4.5), so the
+draft-PR advice of the one-step version is gone.
 
 ### 6.4 Automatic closing
 
@@ -671,38 +805,51 @@ tells hunters to open the PR as a **draft**, submit on-chain right away, then ma
 > approval. It is still in **beta**.
 
 **Decided (2026-11-09): KeeperHub as the primary closer, GitHub Actions keeper as backup.**
-Three layers, all safe to run together (whichever finalizes a bounty first wins; the
-others see it is no longer finalizable and skip it):
+The keeper has two jobs (author, 2026-11-22): `openReview(id)` for an open bounty past its
+deadline, and `finalize(id)` for a bounty past its review end (or unfilled past its
+registration end). Ending reviewer registration needs no keeper: the contract checks the
+registration end itself.
+Three layers, all safe to run together (whichever calls first wins; the others see the
+bounty is no longer due and skip it):
 
-1. **`finalize(id)` is public and permissionless** (§4.7). This alone guarantees no bounty
-   is ever stuck: the frontend shows a **Finalize** button on expired bounties.
+1. **`openReview(id)` and `finalize(id)` are public and permissionless** (§4.7). This alone
+   guarantees no bounty is ever stuck: the frontend shows a **Finalize** button on expired
+   bounties.
 2. **Primary: KeeperHub workflow.**
 
    ```mermaid
    sequenceDiagram
        participant KH as KeeperHub workflow (hosted, scheduled)
        participant BM as BountyManager
+       KH->>BM: read nextReviewable()
+       alt id ≠ 0
+           KH->>BM: openReview(id) from the KeeperHub wallet
+       end
        KH->>BM: read nextFinalizable()
        alt id ≠ 0
            KH->>BM: finalize(id) from the KeeperHub wallet
-           BM-->>KH: event BountyClosed
+           BM-->>KH: event BountyStatusUpdate(id, Closed or Cancelled)
        else 0: nothing to close
            KH->>KH: stop, no transaction
        end
    ```
 
-   - **Workflow** (designed by Claude, created in the author's KeeperHub account): Schedule
-     trigger → Read Contract `nextFinalizable()` → Condition `result ≠ 0` → Write Contract
+   - **Workflow** (designed by Claude, created in the author's KeeperHub account): one
+     Schedule trigger, then two branches, each Read Contract → Condition `result ≠ 0` →
+     Write Contract: `nextReviewable()` → `openReview(result)`, and `nextFinalizable()` →
      `finalize(result)`. These are documented building blocks: KeeperHub's own "Keeper
-     Network Job Scanner" example uses the same read → condition → write pattern.
-   - **`nextFinalizable()`** (Solidity, author, ~10 lines): a view that returns the lowest
-     id for which `isFinalizable(id)` is true, or `0` if there is none. It loops over all
-     bounties, which is acceptable only because it is called off-chain (`eth_call`, free)
-     and never by the contract itself. Each run closes **one** bounty; several expired
-     bounties close over successive runs. *Why not loop in the workflow:* KeeperHub's docs
+     Network Job Scanner" example uses the same read → condition → write pattern. Two
+     branches in one workflow keep one run per schedule tick (to check at setup); two
+     separate workflows every 15 minutes would need about 5,800 runs a month, over the
+     free tier, so they would run every 30 minutes instead.
+   - **`nextReviewable()` and `nextFinalizable()`** (Solidity, author, in the contract): views
+     that return the lowest id due, or `0` if there is none. They loop over all bounties,
+     which is acceptable only because they are called off-chain (`eth_call`, free) and never
+     by the contract itself. Each run handles **one** bounty per job; several due bounties
+     are handled over successive runs. *Why not loop in the workflow:* KeeperHub's docs
      don't confirm a For Each loop that sends transactions, and Batch Read arguments are
      typed by hand (no `1..bountyCount` range).
-   - **No adapter contract.** `BountyManager` only gains that view. The KeeperHub wallet
+   - **No adapter contract.** `BountyManager` only gains those views. The KeeperHub wallet
      (custodial, kept by Turnkey) is just another caller of a permissionless function, so
      it has **no power over funds**: the worst case is that it stops running.
    - **Gas:** KeeperHub sponsors gas on Sepolia. If sponsorship stops, the workflow wallet
@@ -720,17 +867,24 @@ others see it is no longer finalizable and skip it):
      Etherscan, which works because the deploy verifies the contracts.
    - Fast enough to close a bounty **live during the jury demo** (one-minute schedule).
 3. **Backup: GitHub Actions keeper** (`keeper.yml`, scheduled + manual trigger). A small
-   TypeScript + viem script reads `bountyCount()`, checks `isFinalizable(id)` with a
-   multicall and sends `finalize(id)` for every expired bounty, from a dedicated keeper
-   wallet funded with a little Sepolia ETH.
+   TypeScript + viem script calls `openReview` then `finalize` while `nextReviewable()` and
+   `nextFinalizable()` return an id, so it handles every due bounty in one run (at most 20
+   calls; the next run continues), from a dedicated keeper wallet funded with a little
+   Sepolia ETH. Code in `automation/keeper/` (README there). Each call is simulated first:
+   when KeeperHub or the app's button got there first, it reverts with
+   `BountyNotFinalizable` before any gas is spent and the keeper moves on. The
+   `BountyManager` address comes from the committed Ignition record, so a merged redeploy
+   needs no change.
    - Small, and independent of KeeperHub, which is a beta service.
-   - The keeper key has **no special power** (`finalize` is permissionless): if it
+   - The keeper key has **no special power** (both calls are permissionless): if it
      leaked, an attacker could only spend its Sepolia ETH.
    - GitHub may delay or skip scheduled runs; by the invariant in §4.7 a delay never
      changes the outcome — but it is **not reliable enough for a live demo**. If
-     KeeperHub is down on demo day, the demo shows the automatic early close plus the
-     Finalize button / a manual keeper run.
-   - Runs every 15 minutes (the repository is public, §6.5).
+     KeeperHub is down on demo day, the demo shows the Finalize button or a manual keeper
+     run.
+   - Runs every 15 minutes once the author sets the repository variable
+     `KEEPER_SCHEDULE` to `on` (after making the repository public, §6.5); until then
+     scheduled runs are skipped and use no minutes. A manual run always goes.
 
 **Setting up KeeperHub** (project author, with Claude's step-by-step instructions): create a
 free account at [app.keeperhub.com](https://app.keeperhub.com/), which provisions the
@@ -766,15 +920,16 @@ flowchart LR
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push | **contracts:** `npm ci`, `hardhat compile`, `hardhat test` with coverage (Hardhat 3 built-in, node:test + viem) · **slither:** static analysis, fails on high severity (needs crytic-compile ≥ 0.4.0 for Hardhat 3) · **frontend:** lint, typecheck, Vitest, build. Path filters skip untouched parts. |
-| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --verify`, then export addresses + ABIs to the frontend and open a PR with the Ignition deployment files. The PR description reminds the author to point the KeeperHub workflow at the new `BountyManager` address |
-| `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production | Vercel CLI: `vercel pull` · `vercel build` · `vercel deploy --prebuilt` |
-| `keeper.yml` | `schedule` every 15 min + manual | Run the backup keeper script (§6.4) |
+| `ci.yml` | PR, push | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **keeper:** typecheck, tests · **scripts:** `export-abi` tests. Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow runs every job. |
+| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --parameters ignition/parameters/sepolia.json`, then `hardhat ignition verify` as a separate step (Etherscan, Blockscout and Sourcify; a failure only warns, so a block explorer being down never loses the new record), then export addresses + ABIs to the frontend (chains with no Ignition folder on the runner, like the git-ignored local one, are kept), type-check and test the frontend with them (a PR opened by the workflow's token starts no CI), and open a PR with the Ignition deployment files. The PR description gives the new `BountyManager` address and reminds the author to point the KeeperHub workflow at it. **"Fresh deployment" checkbox** (author, 2026-11-30), off by default: off, Ignition deploys the first time or does nothing; if a contract or `sepolia.json` changed it stops with a message to tick the box. On, it passes `--reset`: new addresses, all bounties gone (the old record stays in git history). If any step fails after contracts went on-chain, the run keeps the Ignition record as an artifact (`ignition-chain-11155111`): commit it to resume |
+| `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production (only when `frontend/` changed) | Vercel CLI 66.6.0: `vercel pull` · `vercel build` · `vercel deploy --prebuilt`; the preview URL is commented on the PR. Ends with a notice, not a failure, while `VERCEL_TOKEN` is not set |
+| `keeper.yml` | `schedule` every 15 min (only while the repository variable `KEEPER_SCHEDULE` is `on`) + manual | Run the backup keeper script (§6.4) |
 
 **The repository is public** (decided). That gives unlimited minutes on standard GitHub
-runners and environment approval rules. It must be switched from private to public
-**before** `keeper.yml` is enabled — on a private Free repo a 15-minute schedule (~2,900
-runs/month) would exhaust the 2,000 free minutes and stop CI.
+runners and environment approval rules. It is still private (2026-11-30): until it is
+switched, the `sepolia` approval gate is unavailable on a Free account, and the keeper's
+schedule stays off (`KEEPER_SCHEDULE` unset) — on a private Free repo a 15-minute schedule
+(~2,900 runs/month) would exhaust the 2,000 free minutes and stop CI.
 
 Public-repo hygiene:
 
@@ -795,9 +950,10 @@ resulting addresses reach the frontend through a reviewed PR.
 
 | Where | Name | Purpose |
 |---|---|---|
-| GitHub (env `sepolia`) | `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deploy & verify (read by Hardhat `configVariable`s from env) |
+| GitHub (env `sepolia`) | `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deploy & verify (read by Hardhat `configVariable`s from env; the workflow passes `DEPLOYER_PRIVATE_KEY` as `SEPOLIA_PRIVATE_KEY`, the name `hardhat.config.ts` reads) |
 | GitHub | `KEEPER_PRIVATE_KEY`, `SEPOLIA_RPC_URL` | Keeper |
 | GitHub | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Frontend deploys |
+| GitHub (variable) | `KEEPER_SCHEDULE` = `on` | Turns on the keeper's schedule (once the repo is public) |
 | Vercel | `VITE_SEPOLIA_RPC_URL`, `VITE_WALLETCONNECT_PROJECT_ID` | Public frontend config |
 
 Vercel's own Git auto-deploy is disabled so that all deploys go through the pipeline
@@ -834,7 +990,7 @@ decentralized-bounty/
 └── README.md
 ```
 
-One `package.json` per folder, npm, Node 24 LTS (Hardhat 3 needs Node ≥ 22)
+One `package.json` per folder, **pnpm** (npm refused through `devEngines`, author's choice for supply-chain safety), Node 24 LTS (Hardhat 3 needs Node ≥ 22)
 **(Claude's call)**.
 
 ## 7. Who builds what
@@ -842,7 +998,7 @@ One `package.json` per folder, npm, Node 24 LTS (Hardhat 3 needs Node ≥ 22)
 | Part | Author | Claude's role |
 |---|---|---|
 | Solidity contracts, incl. the `nextFinalizable()` view | **Project author** | Review for critical security & performance issues — never writes Solidity |
-| Contract tests | **Project author** | Review |
+| Contract tests (TypeScript, `node:test` + viem) | Claude | Written against the author's contract, kept in step with it |
 | KeeperHub account (holds the workflow wallet), enabling the workflow, updating its address after a redeploy | **Project author** | Step-by-step instructions; can build the workflow through KeeperHub's MCP server if the author connects it |
 | Ignition deployment module, ABI export script | Claude | — |
 | Frontend + frontend tests | Claude | — |
@@ -854,21 +1010,25 @@ One `package.json` per folder, npm, Node 24 LTS (Hardhat 3 needs Node ≥ 22)
 
 What the contract review will look for:
 
-- **Fund safety:** every path out of `WaitingReviewers` / `Active` ends in `Closed` or
-  `Cancelled` with all tokens distributed; sum in == sum out + burned (the invariant tests should
-  assert it); no double payment (status set before transfers).
-- **Reentrancy & ordering:** CEI, `nonReentrant`, SafeERC20.
-- **Access control:** admin-only functions, seat checks on `scoreSubmissions`, role
-  exclusions (§3), only-owner cancel only in `WaitingReviewers`, `renounceOwnership`
+- **Fund safety:** every path out of `ReviewersRegistration` / `Open` / `ReviewInProgress` ends in `Closed` or
+  `Cancelled` with every token claimable by someone (or burned); sum in == sum claimable +
+  burned (the tests assert it on scenarios A and B); no double claim (claim marked before the
+  transfer).
+- **Reentrancy & ordering:** CEI, plain LINT transfers that revert on failure (no
+  `nonReentrant`: LINT has no callback, §6.2).
+- **Access control:** admin-only functions, seat checks on `review`, role
+  exclusions (§3), only-owner cancel only in `ReviewersRegistration`, `renounceOwnership`
   disabled.
-- **Input validation:** ladder length 1–5, strictly increasing, all > 0; seats ∈ {3, 5};
-  deadline and review period within the protocol bounds (§4.11); stakes and fee > 0;
-  score ≤ N; one score per reviewer per submission; one submission per hunter; unique
-  commit SHA; submission cap; no joining after the deadline; no scores after the review
-  period.
-- **Arithmetic:** equal-split rounding (dust to the owner), median with an even count,
-  shop rate with 18 decimals.
-- **DoS / gas:** bounded loops only; `finalize` cannot be blocked by a participant;
+- **Input validation:** 4 tiers, strictly increasing, all > 0; seats odd and 3 ≤ seats ≤
+  `maxReviewersCount`; fee ≥ `minReviewersFees`; submission and review periods ≥ their
+  minimums (§4.11); score ≤ 4; one score per reviewer per submission; one submission per
+  hunter; unique, non-zero commit SHA; submission cap; no joining after the registration end;
+  no submission after the deadline; no scores after the review end.
+- **Arithmetic:** the owner's refund with no winner (no `bestScore − 1`), the majority tests
+  without overflow (`atLeast > seats / 2`, `tierScore[0] > seats / 2`), each burned stake
+  counted once, shop rate with 18 decimals.
+- **DoS / gas:** no loop over submissions in a transaction; `finalize` costs the same
+  whatever their number and cannot be blocked by a participant;
   packed storage; strings only where needed; the unbounded loop in the
   `nextFinalizable()` view is never reached from a transaction.
 - **Time:** `block.timestamp` is fine at minute/day granularity.
@@ -879,30 +1039,52 @@ What the contract review will look for:
 | Limit | Mitigation now | Future work |
 |---|---|---|
 | Admin is a single trusted key (controls the pool and the shop) | Two-step ownership transfer | Multisig (e.g. Safe), governance |
-| Scores are public when cast → later reviewers can copy | Median of 3–5 reduces impact; deviation shows in reputation | Commit-reveal scoring |
-| A reviewer may collude with a hunter | Median; curated pool; seat by stake | Random seat assignment (Chainlink VRF), larger panels |
+| Scores are public when cast → later reviewers can copy | A tier needs more than half of the seats, so one copied score moves little; deviation shows in reputation | Commit-reveal scoring |
+| A stored state only changes with a transaction: an open bounty stays `Open` past its deadline until someone calls `openReview` (normally KeeperHub) | The contract checks every time limit against the bounty's dates, and the app works out the phase from them (§5.2) | — |
+| No early close (author, 2026-11-22): a submission at the top tier is paid only after the review end, not "immediately" as in the original spec | Closing early fairly would mean waiting until every earlier submission is scored, so the earliest top-tier one wins (§4.5): dropped as too complicated | An early close once every earlier submission is fully scored |
+| Several bounties can cover the same issue: the contract accepts it | The create page blocks an issue that an active bounty already covers (owner and repo compared without case) | A per-issue mapping in the contract; or one shared bounty that several funders top up |
+| A reviewer may collude with a hunter | A tier needs more than half of the seats; curated pool | Random seat assignment (Chainlink VRF), larger panels |
+| Reviewers lock nothing (author, 2026-11-22) and every seat gets the full fee (author, 2026-11-25): an idle reviewer loses nothing on that bounty | The admin vets the pool and can remove a reviewer (only for new bounties); reputation shows missed submissions; a submission needs a majority of seats to win or to lose its stake | A fee split by the PRs each reviewer scored, a reviewer stake again, or seats weighted by reputation |
 | Fresh wallets have a clean history | "New" badge instead of a good score | Identity / attestation |
 | Automatic closing relies on KeeperHub, a hosted service in beta: custodial wallet, no audit or status page, not a decentralized network | `finalize` is permissionless, so the KeeperHub wallet has no power over funds; Finalize button + backup GitHub keeper | Decentralized keeper network (e.g. Chainlink CRE once deploy access is granted) |
-| KeeperHub closes one bounty per run, and runs count against a 5,000/month free cap | Every 15 min normally, every minute only around the demo; expired bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
-| `nextFinalizable()` scans every bounty, so the read slows down as bounties accumulate | Fine up to hundreds of bounties (free `eth_call`) | Start the scan from a cursor, or an indexer |
-| A PR is public before it is submitted on-chain → someone could copy it and submit first | Draft-PR flow, unique commit SHA, reviewers score copies 0 | Commit-hash pre-registration |
-| PR ↔ wallet link is checked off-chain only | Verified badge, reviewers double-check | Signed attestations, GitHub App |
+| KeeperHub handles one bounty per job per run, and runs count against a 5,000/month free cap | Every 15 min normally, every minute only around the demo; due bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
+| `nextReviewable()` and `nextFinalizable()` scan every bounty, so the reads slow down as bounties accumulate | Fine up to hundreds of bounties (free `eth_call`) | Start the scan from a cursor, or an indexer |
+| Once a PR is public, someone can copy its code into their own commit, lock that and submit it | Commit pre-registration (2026-11-20): the original was locked first, so the copy has a later id; the same commit shows *copy of #n*, and reviewers score copies 0 (§4.6) | — |
+| Someone copies a hunter's pending lock transaction | Useless: the hash holds the hunter's wallet, so only the hunter can send its PR, and nothing blocks the hunter (no lock on the commit SHA) (§4.5) | — |
+| PR ↔ wallet link is checked off-chain only | Verified badge; reviewers score submissions without the hunter's wallet 0 (§4.6) | Signed attestations, GitHub App |
 | Anyone can create a bounty on any public issue: nothing proves the bounty owner maintains the project | The issue link and repo are shown on every bounty; only reviewers score, so the owner can't steer the result | Maintainer proof: a comment on the issue by the repo's owner/member/collaborator containing the owner's wallet (checked by the frontend for every bounty shown, with a "maintainer-verified" badge), or an attestation checked on-chain |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
 | wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
 | LINT cannot be sold back for ETH | Reusable on the platform | Buy-back in the shop |
+| The profile's History lists only what the app did (purchases, bounties, stakes, claims): LINT sent between wallets outside the app (e.g. from MetaMask) isn't in it, so it may not add up to the balance (author, 2026-11-25) | The balance itself is always the token's own, in the header and on the profile | Read LINT's `Transfer` events too and match them to the app's events |
 | The price is fixed in the contract (1 ETH = 1,000 LINT) | Enough for a testnet demo | Admin-adjustable rate with a `RateChanged` event and a `minTokens` slippage guard |
-| A bounty owner could try to fill the 20 slots from throwaway wallets so real hunters can't submit | Minimum hunter stake (10% of max reward) burned for 0-score submissions: blocking costs ~2× the reward | Larger or dynamic submission caps |
-| An honest hunter whose fix fails completely (score 0) loses their stake | Stake is small (≥ 10% of max reward, set by the owner); refunded if reviewers didn't score it | — |
-| Push payouts in `finalize` | Plain ERC-20 without hooks | Pull/claim pattern |
+| A bounty owner could try to fill every slot (2,000 at deployment) from throwaway wallets so real hunters can't submit, and copy their public PRs | Hunter stakes burned for locks never sent and for 0-score submissions: with the deployed flat 50 LINT, filling 2,000 slots with locks burns 100,000 LINT, ten times a 10,000 LINT reward. Junk PRs that are sent are burned only if a majority of seats scores them 0: if reviewers can't keep up, those stakes come back, and blocking costs almost nothing | A hunter stake proportional to the max reward (author to decide); larger or dynamic submission caps |
+| An honest hunter whose fix fails completely (score 0) loses their stake | The stake is set by the admin (50 LINT at deployment); refunded unless more than half of the seats scored it 0 | — |
+| With 5 or more seats, a seat that never scores backs no tier: 4, 4, 0 from 3 of 5 seats wins nothing | The pool is vetted and reputation shows missed submissions; the hunter gets the stake back | Replacing a silent seat, or a longer review period |
+| A hunter who locks a commit but doesn't send the PR before the deadline loses their stake (author, 2026-11-25) | The app shows the lock as "pull request not sent yet" with the second step next to it | — |
+| The minimum fee per reviewer is a flat amount (100 LINT at deployment): on a small bounty the fees can exceed the reward (a 100 LINT bounty pays at least 300 in fees) | The admin can lower it (§4.11) | A minimum proportional to the max reward |
+| Payouts are claimed, not sent: every participant must come back to collect their share | The app lists what each wallet can claim | — |
 
 ## 10. Suggested schedule
 
+**Where things stand (2026-11-26).**
+- **Done:** LintToken, Shop, the reviewer pool, the bounty rules, `createBounty`,
+  `reviewerJoinBounty`, the two-step submission (`preRegisterSubmission`, `submit`) and `review`
+  (the tier rule, with the winner and the stakes to burn kept at each score), the closing
+  (`openReview`, `finalize` with the result and the burn, `nextReviewable()`,
+  `nextFinalizable()`), the submission cap and the three claims (author), with 276 contract
+  tests; the frontend's list, bounty and create pages (join, the two
+  submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
+  left to claim, the LINT history; the balance also in the header) and the admin page.
+- **Next:** in the contract, leaving and cancelling. Then the
+  scoring UI, profile and reputation, KeeperHub and the backup keeper, CI/CD, and the Sepolia
+  and Vercel deployments.
+
 | Week | Project author (Solidity) | Claude |
 |---|---|---|
-| Nov 6–15 | Commit interfaces (ABI freeze). LintToken, Shop, pool, `createBounty`, `joinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
-| Nov 16–22 | `submit`, `scoreSubmissions`, median, early close, `finalize` + tests | Bounty list / detail / create, GitHub verification, backup keeper, contract review #1 |
+| Nov 6–15 | Commit interfaces (ABI freeze). LintToken, Shop, pool, `createBounty`, `reviewerJoinBounty`, `leaveBounty`, `cancelBounty` + tests | Repo scaffold, `ci.yml`, frontend skeleton, wallet connect, Shop page |
+| Nov 16–22 | `submit`, `review`, median, `finalize` + tests | Bounty list / detail / create, GitHub verification, backup keeper, contract review #1 |
 | Nov 23–29 | `nextFinalizable()`, edge cases, events, coverage. Create the KeeperHub account | Scoring UI, profile & reputation, KeeperHub workflow design, deploy workflows, contract review #2 |
 | Nov 30–Dec 6 | Fixes from review, trigger the Sepolia deploy workflow, create and enable the KeeperHub workflow | Frontend tests, Vercel production, end-to-end demo rehearsal |
 | Dec 7–12 | Freeze | Docs final pass, buffer |
@@ -912,44 +1094,102 @@ What the contract review will look for:
 **Decided by the project author**
 
 - Reviewers form a **global pool** managed by the contract owner (admin).
-- Reviewers take seats on a bounty **by staking LINT, first come first served**.
+- Reviewers take seats on a bounty **first come first served** (by staking LINT until
+  2026-11-22, see "No reviewer stake" below).
 - **Only reviewers score**; the bounty owner has no influence on the score.
 - **Every participating reviewer earns a fee**; reviewer staking/fees are in version 1.
 - **Hunters stake to submit** (anti-spam) and get the stake back at closing, win or lose,
   **unless their submission's final score is 0** — then the stake is burned. Minimum hunter
-  stake: 10% of the max reward.
+  stake: 10% of the max reward (not in the contract: the deployed stake is a flat amount, §9).
 - LINT is sold by a **fixed-price shop for Sepolia ETH**.
 - Reputation is computed from **events**, not stored in the contract.
 - Training-level simplicity: prefer simple mechanisms, list robust ones as future work.
 - Hardhat 3 with viem (node:test).
+- Seats: any **odd number ≥ 3**; the maximum is a parameter the admin can update
+  (2026-11-17).
 - Minimum durations: 4 weeks of reviewer registration, then 4 weeks for hunters to submit,
-  so a deadline is at least 8 weeks away; fixed in the contract (2026-11-10).
+  so a deadline is at least 8 weeks away (2026-11-10). Since 2026-11-17 they are deployed at
+  4 weeks and the admin can change them.
+- The reviewer fee is **per reviewer**; the owner locks max reward + fee × seats
+  (2026-11-17).
+- The fee minimum and both stakes are **set by the admin** (not by each owner) and copied into
+  each bounty at creation (2026-11-17).
+- **No reviewer stake** (2026-11-22): reviewers are vetted by the admin, so they have no reason
+  to stay idle; nobody is slashed.
+- **The full fee to every seat** (2026-11-25), whatever it scored, even with no PR sent; the
+  owner gets no fee back from a closed bounty (all of it from a cancelled one).
+- **A submission needs scores from a majority of seats to win** (2026-11-25), as it does to
+  lose its stake: one reviewer can't pick the winner.
+- **The tier only goes up** (2026-11-26): a submission's tier is the highest tier that more
+  than half of the seats scored at or above, and its stake burns once more than half of the
+  seats scored 0. It replaced the median of the scores cast, which could fall at a late score.
+  `review` keeps the winner and the stakes to burn, so `finalize` has no loop (§4.6, §4.7).
+- **The stake of a commit locked but never sent is burned** (2026-11-25), so filling the
+  submission cap with locks costs the stakes.
+- **Three claims** (2026-11-25): `submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`,
+  with plain LINT transfers (`SafeERC20` dropped 2026-11-26: LINT is the only token);
+  `finalize` burns the stakes due in one call.
+- **Submission cap** (2026-11-22): `maxSubmissionsCount`, 2,000 at deployment, the admin sets 1 to
+  4,000 (20 was judged too low); no upper bound since 2026-11-26, with no loop left. Read live,
+  so a change applies to open bounties too.
+- Reviewer registration ends at each bounty's stored registration end, **checked by the
+  contract** (2026-11-19; the earlier plan, on 2026-11-18, was for KeeperHub to end it).
+- A **review period** follows the deadline: the owner picks its length, at least
+  `minDelayForBountyReview`, and reviewers score until its end (2026-11-19).
+- **KeeperHub moves open bounties to `ReviewInProgress` at their deadline**, a stored state; to
+  build with the closing workflow (2026-11-19).
+- Deployment defaults: review period 4 weeks, minimum fee 100 LINT per reviewer, reviewer and
+  hunter stakes 50 LINT each (2026-11-19).
+- The create page's schedule: a timeline with length buttons and a date picker per phase,
+  dates only, chosen from browser mockups (2026-11-19).
+- **Commit pre-registration, built** (2026-11-20; on 2026-11-19 it was future work): lock
+  `keccak256(commitSha, wallet)` with the stake, then send the PR. No lock on the commit SHA:
+  the lowest submission id is the original (§4.5).
+- Delays and deadlines are plain `uint256`, not packed `uint40`/`uint32` through `SafeCast`;
+  the `Submission` struct is ordered to fit in 4 slots (2026-11-20).
+- **One active bounty per issue, checked by the app only** (not in the contract): the create
+  page blocks an issue that a bounty not yet closed or cancelled already covers (2026-11-17).
 - ~~Chainlink Automation for automatic closing~~ — service sunset. ~~Chainlink CRE
   workflow~~ — deploy access needs Chainlink's approval (no published timing) and an
   adapter contract. **KeeperHub workflow as primary closer, GitHub Actions keeper as
   backup** (§6.4, decided 2026-11-09).
 - The GitHub repository will be **public**.
+- **Pull over push for every payout** (2026-11-18): `finalize` records the outcome, then the
+  winner, reviewers, hunters and owner each claim their own share.
 
 **Claude's calls** (change any of them freely)
 
-- Median of 3 or 5; lower middle when an even number of scores was cast; no score → 0.
-- Fee paid regardless of outcome; slashing only for no-shows (not for disagreeing).
-- Slashed stakes go to participating reviewers, or are **burned** if nobody participated
-  (never to hunters or the owner, so flooding a bounty can't be profitable).
-- A 0-score hunter stake is burned only if a majority of seats scored the submission;
-  at an early close every hunter is refunded.
-- Protocol bounds as constructor parameters (§4.11); batched scoring.
-- Early close: the first submission to reach the top tier wins. Normal close: ties go to
-  the earliest submission. Rounding dust goes to the owner.
-- Joining only before the deadline; reviewers may leave before seats fill; an unfilled
-  bounty is cancellable by anyone right after the deadline.
-- One frozen submission per hunter (PR URL + commit SHA, unique per bounty); 20 max.
-- Tier descriptions live in the creation event; bounties store their creation block.
+- ~~Median of the seated reviewers' scores, lower middle when an even number was cast~~ — replaced by the tier rule (author, 2026-11-26, §4.6).
+- Fee paid regardless of outcome (not for agreeing with the others).
+- A hunter stake is burned only if more than half of the seats scored the submission 0; fewer 0s and no tier give the stake back.
+- Planned protocol bounds as constructor parameters, and the deployment defaults of the
+  bounty rules the author didn't set (§4.11); batched scoring (planned).
+- No early close (author, 2026-11-22, too complicated): every bounty closes after its review
+  end, ties go to the earliest submission.
+- Closing in two permissionless calls (author, 2026-11-22): `openReview` after the deadline,
+  `finalize` after the review end; the keeper finds them with `nextReviewable()` and
+  `nextFinalizable()`.
+- Joining only before the registration end; reviewers may leave before seats fill; an
+  unfilled bounty is cancelled by `finalize`, callable by anyone, right after its
+  registration end (author, 2026-11-22).
+- One frozen submission per hunter (PR URL + commit SHA); the same commit can come back
+  under a later id, marked as a copy.
+- Tier targets live in the GitHub issue (the contract stores only the 4 rewards); the app finds
+  bounties from their creation events, read from the deployment block.
+- The tier from per-tier counts (walk down from tier 4, no sort), adopted by the author (§4.6).
+- The app's phases come from the stored state and the dates (§5.2); a bounty that never filled
+  its seats shows as ended; the create page sends whole-day lengths, so dates fall at the time
+  of day the bounty is created.
 - Admin = author's wallet via `initialOwner`, not the CI key; `renounceOwnership`
   disabled; initial reviewers seeded at deployment.
-- Interface freeze at the end of week 1.
+- ABIs exported from the compiled artifacts after every contract change (instead of the
+  planned week-1 interface freeze).
 - Shop mints on purchase; no buy-back.
 - Removing a reviewer from the pool only affects future bounties.
 - Reviewer trust formula and badge thresholds (§4.9).
-- Frontend stack (§6.3.1), GitHub-based PR verification and draft-PR flow (§6.3.4).
-- Node 24, npm, one package per folder.
+- Frontend stack (§6.3.1), GitHub-based PR verification, then a simulated `submit` to check
+  the commit (§6.3.4).
+- Reviewer guidelines (§4.6): a PR without the hunter's wallet scores 0; copies are judged by
+  the order the commits were locked (submission ids) and when each PR was opened, never by
+  commit dates (2026-11-19, updated 2026-11-20).
+- Node 24, pnpm (switched from npm by the author on 2026-11-10), one package per folder.
