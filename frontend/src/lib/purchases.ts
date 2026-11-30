@@ -1,9 +1,10 @@
 import type { Address, Hash, PublicClient } from "viem";
 
 import { shopAbi } from "../contracts";
+import { blockRanges, LOG_CHUNK_SIZE } from "./events";
 
-/** Blocks per eth_getLogs call: free RPC providers cap the range. Tune per provider. */
-export const LOG_CHUNK_SIZE = 10_000n;
+// Still imported from here by the fetchers not yet moved to the shared scan.
+export { blockRanges, LOG_CHUNK_SIZE } from "./events";
 
 export type Purchase = {
   txHash: Hash;
@@ -15,16 +16,6 @@ export type Purchase = {
 };
 
 export type PurchasesClient = Pick<PublicClient, "getBlockNumber" | "getContractEvents" | "getBlock">;
-
-/** Splits [from, to] into consecutive inclusive ranges of at most `size` blocks. */
-export function blockRanges(from: bigint, to: bigint, size: bigint): { fromBlock: bigint; toBlock: bigint }[] {
-  const ranges: { fromBlock: bigint; toBlock: bigint }[] = [];
-  for (let start = from; start <= to; start += size) {
-    const end = start + size - 1n;
-    ranges.push({ fromBlock: start, toBlock: end < to ? end : to });
-  }
-  return ranges;
-}
 
 /** The buyer's TokenPurchased events since the shop's deployment, newest first. */
 export async function fetchPurchases(

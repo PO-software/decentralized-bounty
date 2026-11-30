@@ -1,25 +1,11 @@
 import type { Address, Hash } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
-import { blockRanges, fetchPurchases, type PurchasesClient } from "./purchases";
+import { fetchPurchases, type PurchasesClient } from "./purchases";
 
 const SHOP: Address = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const hash = (n: number): Hash => `0x${n.toString(16).padStart(64, "0")}`;
-
-describe("blockRanges", () => {
-  it("splits a block span into chunks", () => {
-    expect(blockRanges(0n, 25_000n, 10_000n)).toEqual([
-      { fromBlock: 0n, toBlock: 9_999n },
-      { fromBlock: 10_000n, toBlock: 19_999n },
-      { fromBlock: 20_000n, toBlock: 25_000n },
-    ]);
-  });
-
-  it("returns nothing for an empty span", () => {
-    expect(blockRanges(5n, 4n, 10n)).toEqual([]);
-  });
-});
 
 describe("fetchPurchases", () => {
   const events = [
