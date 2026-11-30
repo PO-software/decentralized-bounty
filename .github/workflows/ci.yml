@@ -132,3 +132,18 @@ jobs:
           node-version: 24
       # Dependency-free: Node runs the TypeScript directly.
       - run: node --test scripts/*.test.ts
+
+  # Production goes out only from main, once every check that ran has passed (a check skipped
+  # because its part didn't change doesn't block it). Previews stay in deploy-frontend.yml.
+  deploy-frontend:
+    name: Deploy frontend
+    needs: [changes, contracts, slither, frontend, scripts]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.workflows == 'true')
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/deploy-frontend.yml
+    secrets: inherit

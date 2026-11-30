@@ -5,11 +5,8 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/deploy-frontend.yml"
-  push:
-    branches: [main]
-    paths:
-      - "frontend/**"
-      - ".github/workflows/deploy-frontend.yml"
+  # Production: called by CI on main once every check has passed (ci.yml, job deploy-frontend).
+  workflow_call:
   # By hand (Actions tab): production when run on main, a preview on any other branch.
   workflow_dispatch:
 
