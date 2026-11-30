@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { findArtifact, readDeployment, renderAbis, renderDeployments } from "./export-abi.ts";
+import {
+  findArtifact,
+  mergeDeployments,
+  readDeployment,
+  readExistingDeployments,
+  renderAbis,
+  renderDeployments,
+} from "./export-abi.ts";
 
 const journalOf = (lines: object[]) => lines.map((l) => JSON.stringify(l)).join("\n");
 
@@ -72,4 +79,26 @@ test("finds a contract's artifact in any source folder, so moving a .sol file do
   assert.equal(findArtifact(artifacts, "Shop"), join(artifacts, "token/Shop.sol/Shop.json"));
   assert.equal(findArtifact(artifacts, "BountyManager"), join(artifacts, "BountyManager.sol/BountyManager.json"));
   assert.throws(() => findArtifact(artifacts, "Missing"), /Missing/);
+});
+
+const LOCAL = { shop: "0xS1", lintToken: "0xT1", bountyManager: "0xB1", shopDeployBlock: 1n, bountyManagerDeployBlock: 2n };
+const OLD_SEPOLIA = { shop: "0xS2", lintToken: "0xT2", bountyManager: "0xB2", shopDeployBlock: 10n, bountyManagerDeployBlock: 11n };
+const NEW_SEPOLIA = { shop: "0xS3", lintToken: "0xT3", bountyManager: "0xB3", shopDeployBlock: 20n, bountyManagerDeployBlock: 21n };
+
+test("keeps the chains it found no deployment folder for (e.g. the git-ignored local chain in CI)", () => {
+  assert.deepEqual(mergeDeployments({ 31337: LOCAL, 11155111: OLD_SEPOLIA }, { 11155111: NEW_SEPOLIA }), {
+    31337: LOCAL,
+    11155111: NEW_SEPOLIA,
+  });
+});
+
+test("reads back the deployments it rendered", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "export-abi-")), "deployments.ts");
+  writeFileSync(file, renderDeployments({ 31337: LOCAL, 11155111: OLD_SEPOLIA }));
+
+  assert.deepEqual(await readExistingDeployments(file), { 31337: LOCAL, 11155111: OLD_SEPOLIA });
+});
+
+test("starts from nothing when there is no deployments file yet", async () => {
+  assert.deepEqual(await readExistingDeployments(join(tmpdir(), "no-such-dir", "deployments.ts")), {});
 });

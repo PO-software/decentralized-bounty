@@ -1,5 +1,7 @@
 # Code Enhancement Bounty
 
+[![CI](https://github.com/PO-software/decentralized-bounty/actions/workflows/ci.yml/badge.svg)](https://github.com/PO-software/decentralized-bounty/actions/workflows/ci.yml)
+
 **Get paid for fixing code — and paid more for fixing it better.**
 
 A decentralized application on Ethereum (Sepolia) where project owners post bounties for
@@ -80,9 +82,33 @@ contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
 docs/        Analysis & architecture, design notes
-automation/  (planned) KeeperHub workflow export + backup keeper that close expired bounties
-.github/     (planned) CI/CD workflows
+automation/  keeper/: backup keeper that closes due bounties (KeeperHub is the primary closer)
+.github/     CI/CD workflows
 ```
+
+## CI/CD
+
+| Workflow | When | What |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), backup keeper (types, tests), `scripts/` tests; only the parts that changed |
+| [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy on Sepolia, verification on the block explorers (a failure there only warns), then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
+| [Deploy frontend](.github/workflows/deploy-frontend.yml) | Pull requests / push to `main` | Vercel preview (URL commented on the PR) / production |
+| [Backup keeper](.github/workflows/keeper.yml) | Every 15 min (when switched on) + by hand | Closes due bounties if KeeperHub hasn't |
+
+Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:
+
+1. Make the repository public (the approval gate and the keeper's schedule need it on a free
+   account).
+2. Settings → Environments: create `sepolia` with yourself as required reviewer, and add the
+   secrets `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY`.
+3. Settings → Actions → General: allow GitHub Actions to create pull requests.
+4. A keeper wallet with a little Sepolia ETH: repository secrets `KEEPER_PRIVATE_KEY` and
+   `SEPOLIA_RPC_URL`.
+5. Vercel: a project with root directory `frontend`, its environment variables
+   `VITE_SEPOLIA_RPC_URL` (a key restricted to the app's domain) and
+   `VITE_WALLETCONNECT_PROJECT_ID`, and an access token; repository secrets `VERCEL_TOKEN`,
+   `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+6. Once the repository is public: repository variable `KEEPER_SCHEDULE` = `on`.
 
 ## Status
 
@@ -99,8 +125,9 @@ things stand).
   on GitHub, close it once due, see the result and claim your share), bounty creation with an
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
   admin page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Next:** the scoring page, leaving and cancelling, reputation,
-  automatic closing (KeeperHub), CI/CD, Sepolia and Vercel deployments.
+- **Closing:** a KeeperHub workflow (tested on Sepolia) and a backup keeper in GitHub Actions.
+- **CI/CD:** the workflows above; the GitHub and Vercel setup is still to do.
+- **Next:** the scoring page, leaving and cancelling, reputation, the Vercel deployment.
 
 ## License
 

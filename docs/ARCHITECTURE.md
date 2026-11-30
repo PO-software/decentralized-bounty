@@ -868,8 +868,13 @@ bounty is no longer due and skip it):
    - Fast enough to close a bounty **live during the jury demo** (one-minute schedule).
 3. **Backup: GitHub Actions keeper** (`keeper.yml`, scheduled + manual trigger). A small
    TypeScript + viem script calls `openReview` then `finalize` while `nextReviewable()` and
-   `nextFinalizable()` return an id, so it handles every due bounty in one run, from a
-   dedicated keeper wallet funded with a little Sepolia ETH.
+   `nextFinalizable()` return an id, so it handles every due bounty in one run (at most 20
+   calls; the next run continues), from a dedicated keeper wallet funded with a little
+   Sepolia ETH. Code in `automation/keeper/` (README there). Each call is simulated first:
+   when KeeperHub or the app's button got there first, it reverts with
+   `BountyNotFinalizable` before any gas is spent and the keeper moves on. The
+   `BountyManager` address comes from the committed Ignition record, so a merged redeploy
+   needs no change.
    - Small, and independent of KeeperHub, which is a beta service.
    - The keeper key has **no special power** (both calls are permissionless): if it
      leaked, an attacker could only spend its Sepolia ETH.
@@ -877,7 +882,9 @@ bounty is no longer due and skip it):
      changes the outcome — but it is **not reliable enough for a live demo**. If
      KeeperHub is down on demo day, the demo shows the Finalize button or a manual keeper
      run.
-   - Runs every 15 minutes (the repository is public, §6.5).
+   - Runs every 15 minutes once the author sets the repository variable
+     `KEEPER_SCHEDULE` to `on` (after making the repository public, §6.5); until then
+     scheduled runs are skipped and use no minutes. A manual run always goes.
 
 **Setting up KeeperHub** (project author, with Claude's step-by-step instructions): create a
 free account at [app.keeperhub.com](https://app.keeperhub.com/), which provisions the
@@ -913,15 +920,16 @@ flowchart LR
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push | **contracts:** `pnpm install --frozen-lockfile`, `hardhat compile`, `hardhat test` with coverage (Hardhat 3 built-in, node:test + viem) · **slither:** static analysis, fails on high severity (needs crytic-compile ≥ 0.4.0 for Hardhat 3; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project) · **frontend:** lint, typecheck, Vitest, build. Path filters skip untouched parts. |
-| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --verify`, then export addresses + ABIs to the frontend and open a PR with the Ignition deployment files. The PR description reminds the author to point the KeeperHub workflow at the new `BountyManager` address |
-| `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production | Vercel CLI: `vercel pull` · `vercel build` · `vercel deploy --prebuilt` |
-| `keeper.yml` | `schedule` every 15 min + manual | Run the backup keeper script (§6.4) |
+| `ci.yml` | PR, push | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **keeper:** typecheck, tests · **scripts:** `export-abi` tests. Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow runs every job. |
+| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --parameters ignition/parameters/sepolia.json`, then `hardhat ignition verify` as a separate step (Etherscan, Blockscout and Sourcify; a failure only warns, so a block explorer being down never loses the new record), then export addresses + ABIs to the frontend (chains with no Ignition folder on the runner, like the git-ignored local one, are kept), type-check and test the frontend with them (a PR opened by the workflow's token starts no CI), and open a PR with the Ignition deployment files. The PR description gives the new `BountyManager` address and reminds the author to point the KeeperHub workflow at it. **"Fresh deployment" checkbox** (author, 2026-11-30), off by default: off, Ignition deploys the first time or does nothing; if a contract or `sepolia.json` changed it stops with a message to tick the box. On, it passes `--reset`: new addresses, all bounties gone (the old record stays in git history). If any step fails after contracts went on-chain, the run keeps the Ignition record as an artifact (`ignition-chain-11155111`): commit it to resume |
+| `deploy-frontend.yml` | PR from a branch of this repo → preview; push to `main` → production (only when `frontend/` changed) | Vercel CLI 66.6.0: `vercel pull` · `vercel build` · `vercel deploy --prebuilt`; the preview URL is commented on the PR. Ends with a notice, not a failure, while `VERCEL_TOKEN` is not set |
+| `keeper.yml` | `schedule` every 15 min (only while the repository variable `KEEPER_SCHEDULE` is `on`) + manual | Run the backup keeper script (§6.4) |
 
 **The repository is public** (decided). That gives unlimited minutes on standard GitHub
-runners and environment approval rules. It must be switched from private to public
-**before** `keeper.yml` is enabled — on a private Free repo a 15-minute schedule (~2,900
-runs/month) would exhaust the 2,000 free minutes and stop CI.
+runners and environment approval rules. It is still private (2026-11-30): until it is
+switched, the `sepolia` approval gate is unavailable on a Free account, and the keeper's
+schedule stays off (`KEEPER_SCHEDULE` unset) — on a private Free repo a 15-minute schedule
+(~2,900 runs/month) would exhaust the 2,000 free minutes and stop CI.
 
 Public-repo hygiene:
 
@@ -942,9 +950,10 @@ resulting addresses reach the frontend through a reviewed PR.
 
 | Where | Name | Purpose |
 |---|---|---|
-| GitHub (env `sepolia`) | `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deploy & verify (read by Hardhat `configVariable`s from env) |
+| GitHub (env `sepolia`) | `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deploy & verify (read by Hardhat `configVariable`s from env; the workflow passes `DEPLOYER_PRIVATE_KEY` as `SEPOLIA_PRIVATE_KEY`, the name `hardhat.config.ts` reads) |
 | GitHub | `KEEPER_PRIVATE_KEY`, `SEPOLIA_RPC_URL` | Keeper |
 | GitHub | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Frontend deploys |
+| GitHub (variable) | `KEEPER_SCHEDULE` = `on` | Turns on the keeper's schedule (once the repo is public) |
 | Vercel | `VITE_SEPOLIA_RPC_URL`, `VITE_WALLETCONNECT_PROJECT_ID` | Public frontend config |
 
 Vercel's own Git auto-deploy is disabled so that all deploys go through the pipeline
