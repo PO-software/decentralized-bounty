@@ -52,9 +52,6 @@ submit until the deadline, then reviewers finish scoring.
 | **Reviewer** | Vetted by the admin; takes a seat on a bounty (no LINT locked), scores PRs, earns a fee |
 | **Hunter** | Stakes a little LINT and submits a PR; the best PR earns the reward of its tier. The stake comes back at closing, unless more than half of the seats score the PR 0 or the PR is never sent (then it is burned) |
 
-Reviewer reputation (submissions missed, distance from the final tier) is computed from on-chain
-events and shown in the app.
-
 ## Architecture at a glance
 
 ```mermaid
@@ -117,12 +114,14 @@ things stand).
   a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. 276
   tests. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
-  on GitHub, close it once due, see the result and claim your share), bounty creation with an
+  on GitHub, score it as a seated reviewer with every score shown live, close it once due, see
+  the result and claim your share), bounty creation with an
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
   admin page. Run it locally with [frontend/README.md](frontend/README.md).
 - **Closing:** a KeeperHub workflow (tested on Sepolia), and the app's close button.
 - **CI/CD:** the workflows above; the GitHub and Vercel setup is still to do.
-- **Next:** the scoring page, leaving and cancelling, reputation, the Vercel deployment.
+- **Next:** leaving and cancelling, the Vercel deployment. Reviewer reputation was dropped
+  (known limit, ARCHITECTURE §9).
 
 ## License
 
