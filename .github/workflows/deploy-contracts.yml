@@ -110,7 +110,7 @@ jobs:
 
             - [ ] Point the KeeperHub workflow's 4 contract steps at this address (read `nextReviewable`, write `openReview`, read `nextFinalizable`, write `finalize`).
 
-            The backup keeper reads the address from the merged deployment file. The frontend's types and tests passed with the new files in the deploy run; this pull request does not start CI by itself.
+            The frontend's types and tests passed with the new files in the deploy run; this pull request does not start CI by itself.
 
       # If any step failed after contracts went on-chain, keep the record so nothing is lost:
       # download it from the run and commit it to contracts/ignition/deployments/chain-11155111.
