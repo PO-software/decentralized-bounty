@@ -1,7 +1,6 @@
-import { type Address, encodePacked, getAbiItem, type Hex, keccak256, type PublicClient } from "viem";
+import { type Address, encodePacked, type Hex, keccak256 } from "viem";
 
-import { bountyManagerAbi } from "../contracts";
-import { blockRanges, LOG_CHUNK_SIZE } from "./purchases";
+import { type EventScan, eventsNamed } from "./events";
 
 /**
  * One submission: locked by its hunter (SubmissionPreRegistered), then opened with its pull
@@ -14,39 +13,22 @@ export type SubmissionView = {
   opened?: { commitSha: Hex; prUrl: string };
 };
 
-const PRE_REGISTERED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "SubmissionPreRegistered" });
-const OPENED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "SubmissionOpened" });
-
-export type SubmissionsClient = Pick<PublicClient, "getBlockNumber" | "getLogs">;
-
 /**
  * A bounty's submissions, in id order, from its events: the contract keeps them private
  * (the pull request URL is only in the event). Each event is final: a commit is locked once,
  * and its pull request is sent once.
  */
-export async function fetchSubmissions(
-  client: SubmissionsClient,
-  p: { bountyManager: Address; bountyId: bigint; fromBlock: bigint; chunkSize?: bigint },
-): Promise<SubmissionView[]> {
-  // viem caches the block number for a few seconds: a submission just confirmed would be missed.
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
-  const byId = new Map<bigint, SubmissionView>();
-  const openedById = new Map<bigint, { commitSha: Hex; prUrl: string }>();
-
-  for (const range of blockRanges(p.fromBlock, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
-    const filter = { address: p.bountyManager, args: { bountyId: p.bountyId }, strict: true, ...range } as const;
-    const [locked, opened] = await Promise.all([
-      client.getLogs({ ...filter, event: PRE_REGISTERED_EVENT }),
-      client.getLogs({ ...filter, event: OPENED_EVENT }),
-    ]);
-    for (const { args } of locked) byId.set(args.submissionId, { id: args.submissionId, hunter: args.hunter });
-    for (const { args } of opened) openedById.set(args.submissionId, { commitSha: args.commitSha, prUrl: args.prUrl });
-  }
-
-  return [...byId.values()]
-    .map((submission) => {
-      const opened = openedById.get(submission.id);
-      return opened ? { ...submission, opened } : submission;
+export function submissionsOf(scan: Pick<EventScan, "bountyManager">, bountyId: bigint): SubmissionView[] {
+  const opened = new Map(
+    eventsNamed(scan.bountyManager, "SubmissionOpened")
+      .filter(({ args }) => args.bountyId === bountyId)
+      .map(({ args }) => [args.submissionId, { commitSha: args.commitSha, prUrl: args.prUrl }]),
+  );
+  return eventsNamed(scan.bountyManager, "SubmissionPreRegistered")
+    .filter(({ args }) => args.bountyId === bountyId)
+    .map(({ args }): SubmissionView => {
+      const pr = opened.get(args.submissionId);
+      return pr ? { id: args.submissionId, hunter: args.hunter, opened: pr } : { id: args.submissionId, hunter: args.hunter };
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

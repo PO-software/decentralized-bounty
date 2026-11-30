@@ -747,7 +747,7 @@ flowchart TB
     end
     subgraph Data["Data layer"]
         DC["contracts/ (ABIs + addresses per chain)"]
-        DE["events/ (chunked getLogs + cache)"]
+        DE["events (one shared getLogs scan + cache)"]
         DG["github/ (REST client + cache)"]
         DRep["reputation/ (pure functions, unit-tested)"]
     end
@@ -763,10 +763,16 @@ flowchart TB
 
 - **Current state** (bounties, seats, submissions, scores) is read with **view functions**
   (batched via multicall).
-- **History & reputation** come from **events** read with `getLogs` from the deployment
-  block, in chunks sized to the RPC provider's range limit, cached in memory and
-  incrementally refreshed. A hosted indexer (e.g. The Graph) is future work; the data
-  layer isolates this so it can be swapped without touching pages.
+- **History & reputation** come from **events**, read by **one shared scan**: a single
+  `getLogs` per 10,000-block slice (Infura's range limit) for the Shop and the BountyManager
+  together, from the earlier deployment block. Every page section (bounty list, reviewers,
+  submissions, shares, history) filters that scan in memory; dates come from each log's
+  `blockTimestamp`, so no block is read for them. The scan is cached by React Query and
+  refreshed incrementally after every confirmed transaction (the blocks added since, plus the
+  last 12 again, which a lagging node or a reorg could have changed).
+  This keeps a page under Infura's free rate limit (500 credits/s, 255 per `getLogs`): the
+  profile went from 34 calls (14 refused) to 5 (2026-11-30). A hosted indexer (e.g. The Graph)
+  is future work; the data layer isolates this so it can be swapped without touching pages.
 - The RPC URL (with an API key) ends up in the public bundle: use a dedicated free key
   restricted to the Vercel domain.
 

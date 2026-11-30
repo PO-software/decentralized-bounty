@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { Address } from "viem";
-import { usePublicClient } from "wagmi";
 
-import { fetchReviewers } from "../lib/reviewers";
+import { reviewerPool } from "../lib/reviewers";
+import { useEvents } from "./useEvents";
 import type { ReadChain } from "./useReadChain";
 
 export type ReviewersResult = {
@@ -12,22 +12,11 @@ export type ReviewersResult = {
   refetch: () => void;
 };
 
-/** The reviewer whitelist on the read chain, rebuilt from the bounty manager's events. */
+/** The reviewer whitelist on the read chain, rebuilt from the bounty manager's events in the shared scan. */
 export function useReviewers(read: ReadChain): ReviewersResult {
-  const { chainId, deployment } = read;
-  const client = usePublicClient({ chainId });
+  const events = useEvents(read);
+  const managerEvents = events.scan?.bountyManager;
+  const reviewers = useMemo(() => managerEvents && reviewerPool({ bountyManager: managerEvents }), [managerEvents]);
 
-  const query = useQuery({
-    queryKey: ["reviewers", chainId, deployment?.bountyManager],
-    queryFn: () =>
-      fetchReviewers(client!, { bountyManager: deployment!.bountyManager, fromBlock: deployment!.bountyManagerDeployBlock }),
-    enabled: client !== undefined && deployment !== undefined,
-  });
-
-  return {
-    reviewers: query.data,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    refetch: () => void query.refetch(),
-  };
+  return { reviewers, isLoading: events.isLoading, isError: events.isError, refetch: events.refetch };
 }

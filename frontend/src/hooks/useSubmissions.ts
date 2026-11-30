@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { usePublicClient } from "wagmi";
+import { useMemo } from "react";
 
-import { fetchSubmissions, type SubmissionView } from "../lib/submissions";
+import { submissionsOf, type SubmissionView } from "../lib/submissions";
+import { useEvents } from "./useEvents";
 import type { ReadChain } from "./useReadChain";
 
 export type SubmissionsResult = {
@@ -11,21 +11,14 @@ export type SubmissionsResult = {
   refetch: () => void;
 };
 
-/** One bounty's submissions, rebuilt from its SubmissionCreated events. */
+/** One bounty's submissions, rebuilt from its events in the shared scan. */
 export function useSubmissions(read: ReadChain, bountyId: bigint): SubmissionsResult {
-  const { chainId, deployment } = read;
-  const client = usePublicClient({ chainId });
+  const events = useEvents(read);
+  const managerEvents = events.scan?.bountyManager;
+  const submissions = useMemo(
+    () => managerEvents && submissionsOf({ bountyManager: managerEvents }, bountyId),
+    [managerEvents, bountyId],
+  );
 
-  const query = useQuery({
-    queryKey: ["submissions", chainId, deployment?.bountyManager, bountyId.toString()],
-    queryFn: () =>
-      fetchSubmissions(client!, {
-        bountyManager: deployment!.bountyManager,
-        bountyId,
-        fromBlock: deployment!.bountyManagerDeployBlock,
-      }),
-    enabled: client !== undefined && deployment !== undefined,
-  });
-
-  return { submissions: query.data, isError: query.isError, refetch: () => void query.refetch() };
+  return { submissions, isError: events.isError, refetch: events.refetch };
 }

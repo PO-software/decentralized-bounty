@@ -23,7 +23,7 @@ const IDLE = { status: "idle" } as const;
  * message and handed to `onConfirmed`; `run` also resolves to it, or to undefined when
  * the transaction didn't succeed (so a next step can wait on it). The state
  * belongs to one account on one network: switching either clears it. Once a transaction is
- * confirmed, every balance (wagmi's readContract queries) and the history are read again.
+ * confirmed, every balance (wagmi's readContract queries), the event scan and the history are read again.
  */
 export function useTx<T>(read: ReadChain) {
   const config = useConfig();
@@ -58,8 +58,9 @@ export function useTx<T>(read: ReadChain) {
       }
       const result = toResult(receipt);
       set({ status: "success", hash, result });
-      // Any confirmed transaction may move LINT: every balance and the history are read again.
-      for (const queryKey of [["readContract"], ["history"]]) void queryClient.invalidateQueries({ queryKey });
+      // Any confirmed transaction may move LINT or emit events: every balance, the shared event
+      // scan (it only reads the blocks added since) and the history are read again.
+      for (const queryKey of [["readContract"], ["events"], ["history"]]) void queryClient.invalidateQueries({ queryKey });
       onConfirmed?.(result);
       return result;
     } catch (error) {

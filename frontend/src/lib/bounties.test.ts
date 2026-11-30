@@ -1,18 +1,17 @@
 import type { Address } from "viem";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { bmEvent, blockTime, scanOf } from "../test/events";
 import {
   activeBountyFor,
-  type BountiesClient,
+  bountyCreations,
   type BountyCreation,
   type BountyView,
-  fetchBountyCreations,
   joinBounties,
   type OnchainBounty,
 } from "./bounties";
 import { parseIssueUrl } from "./issueUrl";
 
-const BOUNTY_MANAGER: Address = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const ISSUE_1 = "https://github.com/a/b/issues/1";
@@ -20,61 +19,26 @@ const ISSUE_2 = "https://github.com/a/b/issues/2";
 const LINT = 10n ** 18n;
 const LADDER = [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT] as const;
 
-type CreatedLog = { args: { owner: Address; id: bigint; issueUrl: string }; blockNumber: bigint };
-const created = (id: bigint, owner: Address, issueUrl: string, blockNumber: bigint): CreatedLog => ({
-  args: { owner, id, issueUrl },
-  blockNumber,
-});
+const created = (id: bigint, owner: Address, issueUrl: string, blockNumber: bigint) =>
+  bmEvent("BountyCreated", { owner, id, issueUrl }, blockNumber);
 
-/** A node holding `logs`, answering range queries; block N has timestamp 1_794_000_000 + N. */
-function fakeClient(logs: CreatedLog[], latest = 25_000n) {
-  return {
-    getBlockNumber: vi.fn(async () => latest),
-    getContractEvents: vi.fn(async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) =>
-      logs.filter((log) => log.blockNumber >= fromBlock && log.blockNumber <= toBlock),
-    ),
-    getBlock: vi.fn(async ({ blockNumber }: { blockNumber: bigint }) => ({ timestamp: 1_794_000_000n + blockNumber })),
-  };
-}
-
-const read = (client: ReturnType<typeof fakeClient>) =>
-  fetchBountyCreations(client as unknown as BountiesClient, { bountyManager: BOUNTY_MANAGER, fromBlock: 1n });
-
-describe("fetchBountyCreations", () => {
-  it("maps each bounty id to its owner, issue URL and creation time", async () => {
-    const creations = await read(fakeClient([created(1n, USER1, ISSUE_1, 3n), created(2n, USER2, ISSUE_2, 20_001n)]));
+describe("bountyCreations", () => {
+  it("maps each bounty id to its owner, issue URL and creation time", () => {
+    const creations = bountyCreations(
+      scanOf({
+        bountyManager: [
+          created(1n, USER1, ISSUE_1, 3n),
+          bmEvent("ReviewerAdded", { reviewer: USER2 }, 4n),
+          created(2n, USER2, ISSUE_2, 20_001n),
+        ],
+      }),
+    );
 
     expect([...creations.values()]).toEqual([
-      { id: 1n, owner: USER1, issueUrl: ISSUE_1, createdAt: 1_794_000_003n },
-      { id: 2n, owner: USER2, issueUrl: ISSUE_2, createdAt: 1_794_020_001n },
+      { id: 1n, owner: USER1, issueUrl: ISSUE_1, createdAt: blockTime(3n) },
+      { id: 2n, owner: USER2, issueUrl: ISSUE_2, createdAt: blockTime(20_001n) },
     ]);
     expect(creations.get(2n)?.issueUrl).toBe(ISSUE_2);
-  });
-
-  it("reads the bounty manager's BountyCreated events in chunks, up to a fresh block number", async () => {
-    const client = fakeClient([]);
-
-    await fetchBountyCreations(client as unknown as BountiesClient, {
-      bountyManager: BOUNTY_MANAGER,
-      fromBlock: 1n,
-      chunkSize: 10_000n,
-    });
-
-    expect(client.getBlockNumber).toHaveBeenCalledWith({ cacheTime: 0 });
-    expect(client.getContractEvents).toHaveBeenCalledTimes(3);
-    expect(client.getContractEvents).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ address: BOUNTY_MANAGER, eventName: "BountyCreated", fromBlock: 1n, toBlock: 10_000n }),
-    );
-    expect(client.getContractEvents).toHaveBeenNthCalledWith(3, expect.objectContaining({ fromBlock: 20_001n, toBlock: 25_000n }));
-  });
-
-  it("reads each creation block's timestamp once", async () => {
-    const client = fakeClient([created(1n, USER1, ISSUE_1, 3n), created(2n, USER2, ISSUE_2, 3n)]);
-
-    await read(client);
-
-    expect(client.getBlock).toHaveBeenCalledOnce();
   });
 });
 
