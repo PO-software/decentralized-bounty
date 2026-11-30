@@ -8,7 +8,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export type ChainDeployment = {
   shop: string;
@@ -101,7 +101,25 @@ export function renderDeployments(byChain: Record<number, ChainDeployment>): str
   return `${HEADER}\nexport const deployments = {\n${chains}} as const;\n`;
 }
 
-function main(): void {
+/**
+ * The chains already in the frontend's deployments file. A chain whose Ignition folder is absent
+ * (e.g. the git-ignored local chain on a CI runner) must not be dropped from the output.
+ */
+export async function readExistingDeployments(file: string): Promise<Record<number, ChainDeployment>> {
+  if (!existsSync(file)) return {};
+  const module = (await import(pathToFileURL(file).href)) as { deployments: Record<number, ChainDeployment> };
+  return Object.fromEntries(Object.entries(module.deployments).map(([chain, d]) => [Number(chain), { ...d }]));
+}
+
+/** The chains found in Ignition folders replace their old entries; the other chains are kept. */
+export function mergeDeployments(
+  existing: Record<number, ChainDeployment>,
+  found: Record<number, ChainDeployment>,
+): Record<number, ChainDeployment> {
+  return { ...existing, ...found };
+}
+
+async function main(): Promise<void> {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const artifacts = join(root, "contracts", "artifacts", "contracts");
   const deploymentsDir = join(root, "contracts", "ignition", "deployments");
@@ -138,8 +156,13 @@ function main(): void {
     join(outDir, "abis.ts"),
     renderAbis({ shopAbi: abiOf("Shop"), lintTokenAbi: abiOf("LintToken"), bountyManagerAbi: abiOf("BountyManager") }),
   );
-  writeFileSync(join(outDir, "deployments.ts"), renderDeployments(byChain));
-  console.log(`wrote ${outDir}: ABIs + deployments for chains [${Object.keys(byChain).join(", ")}]`);
+  const deploymentsFile = join(outDir, "deployments.ts");
+  const merged = mergeDeployments(await readExistingDeployments(deploymentsFile), byChain);
+  writeFileSync(deploymentsFile, renderDeployments(merged));
+  console.log(
+    `wrote ${outDir}: ABIs + deployments for chains [${Object.keys(merged).join(", ")}]` +
+      ` (from Ignition folders: [${Object.keys(byChain).join(", ")}])`,
+  );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
