@@ -2,27 +2,44 @@ import { type Address, encodePacked, type Hex, keccak256 } from "viem";
 
 import { type EventScan, eventsNamed } from "./events";
 
+/** One reviewer's score of a submission (SubmissionReviewed): 0 to 4, final. */
+export type Score = { reviewer: Address; score: number };
+
 /**
  * One submission: locked by its hunter (SubmissionPreRegistered), then opened with its pull
- * request (SubmissionOpened). Ids count from 1 per bounty, in the order the commits were locked.
+ * request (SubmissionOpened), then scored by the seats (SubmissionReviewed). Ids count from 1
+ * per bounty, in the order the commits were locked.
  */
 export type SubmissionView = {
   id: bigint;
   hunter: Address;
-  /** Set once the hunter sent the pull request; until then only a hash of the commit is on-chain. */
-  opened?: { commitSha: Hex; prUrl: string };
+  /**
+   * Set once the hunter sent the pull request; until then only a hash of the commit is on-chain.
+   * Its scores are in the order they were cast.
+   */
+  opened?: { commitSha: Hex; prUrl: string; scores: Score[] };
 };
 
 /**
  * A bounty's submissions, in id order, from its events: the contract keeps them private
- * (the pull request URL is only in the event). Each event is final: a commit is locked once,
- * and its pull request is sent once.
+ * (the pull request URL and the scores are only in the events). Each event is final: a commit
+ * is locked once, its pull request is sent once, and each seat scores it once.
  */
 export function submissionsOf(scan: Pick<EventScan, "bountyManager">, bountyId: bigint): SubmissionView[] {
+  const scores = new Map<bigint, Score[]>();
+  for (const { args } of eventsNamed(scan.bountyManager, "SubmissionReviewed")) {
+    if (args.bountyId !== bountyId) continue;
+    const list = scores.get(args.submissionId) ?? [];
+    list.push({ reviewer: args.reviewer, score: args.score });
+    scores.set(args.submissionId, list);
+  }
   const opened = new Map(
     eventsNamed(scan.bountyManager, "SubmissionOpened")
       .filter(({ args }) => args.bountyId === bountyId)
-      .map(({ args }) => [args.submissionId, { commitSha: args.commitSha, prUrl: args.prUrl }]),
+      .map(({ args }) => [
+        args.submissionId,
+        { commitSha: args.commitSha, prUrl: args.prUrl, scores: scores.get(args.submissionId) ?? [] },
+      ]),
   );
   return eventsNamed(scan.bountyManager, "SubmissionPreRegistered")
     .filter(({ args }) => args.bountyId === bountyId)
