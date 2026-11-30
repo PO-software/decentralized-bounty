@@ -69,8 +69,9 @@ labour in ARCHITECTURE.md §7). It must:
 - **Contract deploy, "fresh deployment" checkbox (chosen, author 2026-11-30):** a boolean
   input, off by default.
   - Off: Ignition reads the committed record in `ignition/deployments/chain-11155111/`. It
-    deploys the first time, resumes an unfinished deploy (e.g. verification failed), and
-    otherwise does nothing. If a contract or `sepolia.json` changed, Ignition stops with a
+    deploys the first time and otherwise does nothing. (Final review, 2026-11-30: verification
+    runs as a separate, non-blocking step, and if any step fails after contracts went on-chain
+    the record is kept as a run artifact to commit — a CI runner's record is otherwise lost.) If a contract or `sepolia.json` changed, Ignition stops with a
     "modified" error; the job then says to re-run with the box ticked.
   - On: `--reset`, a full new deployment. The previous record stays in git history.
 - **Frontend deploys through Vercel's Git integration** instead of the CLI: less YAML, but

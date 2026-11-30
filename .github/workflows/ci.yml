@@ -22,6 +22,7 @@ jobs:
       contracts: ${{ steps.filter.outputs.contracts }}
       frontend: ${{ steps.filter.outputs.frontend }}
       keeper: ${{ steps.filter.outputs.keeper }}
+      scripts: ${{ steps.filter.outputs.scripts }}
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +41,8 @@ jobs:
             keeper:
               - 'automation/keeper/**'
               - 'contracts/ignition/deployments/**'
+            scripts:
+              - 'scripts/**'
             workflows:
               - '.github/workflows/**'
 
@@ -142,3 +145,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+
+  scripts:
+    name: Scripts (export-abi tests)
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # Dependency-free: Node runs the TypeScript directly.
+      - run: node --test scripts/*.test.ts

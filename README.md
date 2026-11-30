@@ -90,8 +90,8 @@ automation/  keeper/: backup keeper that closes due bounties (KeeperHub is the p
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), backup keeper (types, tests); only the parts that changed |
-| [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy + Etherscan verification on Sepolia, then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
+| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), backup keeper (types, tests), `scripts/` tests; only the parts that changed |
+| [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy on Sepolia, verification on the block explorers (a failure there only warns), then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
 | [Deploy frontend](.github/workflows/deploy-frontend.yml) | Pull requests / push to `main` | Vercel preview (URL commented on the PR) / production |
 | [Backup keeper](.github/workflows/keeper.yml) | Every 15 min (when switched on) + by hand | Closes due bounties if KeeperHub hasn't |
 
