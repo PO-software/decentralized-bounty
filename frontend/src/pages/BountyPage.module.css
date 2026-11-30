@@ -1,0 +1,88 @@
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: var(--card-pad);
+}
+
+.back {
+  margin: 0 0 10px;
+  font-size: var(--fs-md);
+}
+
+.back a {
+  color: var(--muted);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-title);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.meta {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.address {
+  overflow-wrap: anywhere;
+}
+
+.section {
+  margin: 28px 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+/* Three columns as wide as the four-column rewards table's. */
+.threeColumns {
+  width: 75%;
+}
+
+.table th {
+  font-size: var(--fs-sm);
+  padding: 0 12px 6px 0;
+  color: var(--muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+.table td {
+  padding: 8px 12px 8px 0;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.reward {
+  color: var(--balance);
+}
+
+.alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  font-size: var(--fs-md);
+}

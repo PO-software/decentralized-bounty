@@ -1,0 +1,195 @@
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: var(--card-pad);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--fs-title);
+}
+
+.create {
+  padding: 10px 20px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.alert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error-text);
+  font-size: var(--fs-md);
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.chip:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chosen {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* id · what it is · how much it pays · go */
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "id main prize chevron";
+  gap: 6px 20px;
+  align-items: center;
+  padding: 18px 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id main chevron"
+      "id prize chevron";
+    gap: 6px 12px;
+    padding: 14px 4px;
+  }
+}
+
+.row:hover .title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.id {
+  grid-area: id;
+  color: var(--muted);
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+/* The reward is what people scan the list for: its own column, large. */
+.prize {
+  grid-area: prize;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.prizeLabel {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.prizeAmount {
+  color: var(--balance);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+@media (max-width: 640px) {
+  .prize {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .prizeAmount {
+    font-size: var(--fs-lg);
+  }
+}
+
+.reward {
+  color: var(--balance);
+}
+
+.chevron {
+  grid-area: chevron;
+  color: var(--muted);
+}
+
+.linkButton {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

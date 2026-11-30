@@ -1,0 +1,89 @@
+# Contracts
+
+Hardhat 3 project (viem, `node:test`, Ignition) for Code Enhancement Bounty. The Solidity is
+written by the project author; the tests, the deployment module and these docs by Claude.
+Rules and design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §4 (functional rules) and §6.2
+(contracts).
+
+## What's here
+
+```
+contracts/
+  token/LintToken.sol   LINT, an ERC-20 (burnable); only its owner, the shop, mints
+  token/Shop.sol        sells LINT for ETH at a fixed rate (1 ETH = 1,000 LINT); the admin withdraws the ETH
+  BountyManager.sol     the reviewer pool, the bounty rules, and each bounty's life
+  Bounty.sol            the Bounty struct and BountyState
+  Submission.sol        the Submission struct and SubmissionState
+  lib/Errors.sol        custom errors
+  lib/Events.sol        events
+test/                   TypeScript tests (node:test + viem): BountyManager, Shop, LintToken, Deployment
+ignition/
+  modules/BountyManager.ts      deploys Shop (which deploys LintToken) and BountyManager
+  parameters/localhost.json     the admin for local deployments
+```
+
+`BountyManager` today: the admin manages the reviewer pool and the bounty rules; an owner
+creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
+lock a commit then send its pull request (`preRegisterSubmission`, `submit`), reviewers score it
+(`review`, which keeps each submission's tier, the leader and the stakes to burn up to date),
+and anyone moves a bounty to review after its deadline (`openReview`) and closes it after its
+review end (`finalize`, which cancels a bounty whose seats never filled); the keeper finds
+them with `nextReviewable()` and `nextFinalizable()`.
+A submission's tier is the highest tier that more than half of the seats scored at or above;
+it only goes up, so `finalize` needs no loop. It emits the winner (the highest tier, a tie to
+the earliest submission) and burns the stakes lost: a 0 from more than half of the seats, or
+a commit locked whose pull request was never sent. Then each one claims their share
+(`submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`): the winner their tier's reward,
+every hunter not burned their stake, every seat the full fee, the owner what wasn't paid out.
+**Planned:** leaving and cancelling. There is no early close: a bounty always waits for its
+review end.
+
+## Commands
+
+npm is refused here (`devEngines`): use pnpm.
+
+```bash
+pnpm install
+pnpm hardhat build              # compile
+pnpm hardhat test               # all tests
+pnpm hardhat test --coverage    # with Solidity coverage
+pnpm exec tsc --noEmit          # typecheck the tests and the module (after a build)
+```
+
+## Deploy
+
+The module takes one required parameter, `admin`: the owner of Shop and BountyManager. The
+deployer only pays for gas. The bounty rules have defaults, set in
+`ignition/modules/BountyManager.ts`; override any of them in the parameters file (amounts in
+LINT base units as strings ending in `n`, e.g. `"100000000000000000000n"` for 100 LINT):
+
+| Parameter | Default |
+|---|---|
+| `maxReviewersCount` | 5 |
+| `maxSubmissionsCount` | 2000 per bounty (the admin can set any value from 1) |
+| `minDelayForReviewersRegistration` | 4 weeks |
+| `minDelayForOpenBounty` | 4 weeks |
+| `minDelayForBountyReview` | 4 weeks |
+| `minReviewersFees` | 100 LINT per reviewer |
+| `huntersStake` | 50 LINT |
+
+**Local chain** (the frontend README has the full walkthrough):
+
+```bash
+pnpm hardhat node
+pnpm hardhat ignition deploy --network localhost --reset --build-profile default \
+  --parameters ignition/parameters/localhost.json ignition/modules/BountyManager.ts
+node ../scripts/export-abi.ts   # ABIs + addresses for the frontend
+```
+
+Keep `--build-profile default`: the `production` profile compiles each file on its own, gives
+the struct-only files build files without contracts, and the next `pnpm hardhat node` then fails
+with *Failed to parse build info: missing field `contracts`*. The fix is
+`pnpm hardhat clean && pnpm hardhat build`.
+
+**Sepolia** needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` (the deployer) and, to verify the
+source on Etherscan, `ETHERSCAN_API_KEY`. Set them with the keystore
+(`pnpm hardhat keystore set SEPOLIA_PRIVATE_KEY`) or as environment variables, write a
+`ignition/parameters/sepolia.json` with the admin's address, then deploy with
+`--network sepolia --parameters ignition/parameters/sepolia.json`. The CI deploy workflow is
+planned (ARCHITECTURE §6.5).

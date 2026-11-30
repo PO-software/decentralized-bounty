@@ -1,0 +1,79 @@
+.bar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Lines up with the page content below. */
+.barInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 14px var(--page-pad);
+}
+
+.brand {
+  color: var(--accent);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 18px;
+}
+
+.nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.nav a:hover,
+.nav a[aria-current="page"] {
+  color: var(--text);
+}
+
+.nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.wallet {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Sized like RainbowKit's account button, next to it. */
+.balance {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--balance);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.balance:hover {
+  border-color: var(--muted);
+}
+
+.main {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 40px var(--page-pad) 72px;
+}
+
+@media (max-width: 560px) {
+  .nav {
+    order: 3;
+    width: 100%;
+  }
+}

@@ -1,0 +1,123 @@
+name: Deploy contracts
+
+on:
+  workflow_dispatch:
+    inputs:
+      fresh:
+        description: "Fresh deployment (new addresses, all bounties gone)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-contracts
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Sepolia
+    runs-on: ubuntu-latest
+    # Required reviewer (the author) and the deploy secrets live on this environment.
+    environment: sepolia
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            contracts/pnpm-lock.yaml
+            frontend/pnpm-lock.yaml
+
+      - name: Install contracts dependencies
+        working-directory: contracts
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy
+        working-directory: contracts
+        env:
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          # hardhat.config.ts reads the deployer key as SEPOLIA_PRIVATE_KEY.
+          SEPOLIA_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+          # Skip Ignition's interactive confirmations (no terminal in CI).
+          HARDHAT_IGNITION_CONFIRM_DEPLOYMENT: "true"
+          HARDHAT_IGNITION_CONFIRM_RESET: "true"
+          FRESH: ${{ inputs.fresh }}
+        run: |
+          set -o pipefail
+          reset=""
+          if [ "$FRESH" = "true" ]; then reset="--reset"; fi
+          if ! pnpm hardhat ignition deploy ignition/modules/BountyManager.ts \
+              --network sepolia --parameters ignition/parameters/sepolia.json $reset \
+              2>&1 | tee "$RUNNER_TEMP/deploy.log"; then
+            if grep -q "reconciliation failed" "$RUNNER_TEMP/deploy.log"; then
+              echo '::error::The contracts or sepolia.json changed since the last deploy. Run the workflow again with "Fresh deployment" ticked.'
+            fi
+            exit 1
+          fi
+
+      # Separate from the deploy so that a block explorer being down never loses the new record.
+      - name: Verify on the block explorers
+        working-directory: contracts
+        env:
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          SEPOLIA_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: |
+          if ! pnpm hardhat ignition verify chain-11155111 --network sepolia; then
+            echo "::warning::Verification failed on at least one block explorer (Etherscan, Blockscout or Sourcify). The deployment is fine; run 'pnpm hardhat ignition verify chain-11155111 --network sepolia' in contracts/ later."
+          fi
+
+      - name: Export addresses and ABIs to the frontend
+        run: node scripts/export-abi.ts
+
+      # A pull request opened with GITHUB_TOKEN does not start CI, so check the generated files here.
+      - name: Check the frontend with the new files
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+      - name: Read the BountyManager address
+        id: address
+        run: |
+          address=$(jq -r '."BountyManagerModule#BountyManager"' contracts/ignition/deployments/chain-11155111/deployed_addresses.json)
+          echo "bounty_manager=$address" >> "$GITHUB_OUTPUT"
+
+      - name: Open the deployment pull request
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: deploy/sepolia
+          title: Update Sepolia deployment
+          commit-message: "chore(deploy): update Sepolia deployment"
+          add-paths: |
+            contracts/ignition/deployments/chain-11155111
+            frontend/src/contracts
+          body: |
+            New Sepolia deployment from run [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) (fresh: ${{ inputs.fresh }}).
+
+            **BountyManager:** [`${{ steps.address.outputs.bounty_manager }}`](https://sepolia.etherscan.io/address/${{ steps.address.outputs.bounty_manager }})
+
+            - [ ] Point the KeeperHub workflow's 4 contract steps at this address (read `nextReviewable`, write `openReview`, read `nextFinalizable`, write `finalize`).
+
+            The backup keeper reads the address from the merged deployment file. The frontend's types and tests passed with the new files in the deploy run; this pull request does not start CI by itself.
+
+      # If any step failed after contracts went on-chain, keep the record so nothing is lost:
+      # download it from the run and commit it to contracts/ignition/deployments/chain-11155111.
+      - name: Keep the deployment record
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ignition-chain-11155111
+          path: contracts/ignition/deployments/chain-11155111/
+          if-no-files-found: ignore

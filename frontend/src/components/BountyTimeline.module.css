@@ -1,0 +1,60 @@
+.bar {
+  position: relative;
+  display: flex;
+  height: 10px;
+  margin: 8px 0 6px;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.joining {
+  flex: none;
+  background: var(--warn-border);
+  border-radius: 4px 0 0 4px;
+}
+
+.open {
+  flex: 1;
+  background: var(--success-border);
+}
+
+/* The open phase first (registration is over): round its left end. */
+.first {
+  border-radius: 4px 0 0 4px;
+}
+
+.review {
+  flex: none;
+  background: var(--info-border);
+  border-radius: 0 4px 4px 0;
+}
+
+/* The only segment (a bounty that never opened): round both ends. */
+.whole {
+  flex: 1;
+  border-radius: 4px;
+}
+
+.now {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.current {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: var(--fs-body);
+}
