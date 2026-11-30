@@ -10,6 +10,8 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/deploy-frontend.yml"
+  # By hand (Actions tab): production when run on main, a preview on any other branch.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,9 +22,11 @@ concurrency:
 
 jobs:
   deploy:
-    name: Vercel ${{ github.event_name == 'push' && 'production' || 'preview' }}
+    # Production only from main (a push, or a manual run on main); a pull request's ref is
+    # refs/pull/<n>/merge, so it always gets a preview.
+    name: Vercel ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
     # Pull requests from forks get no secrets: no preview for them.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,8 +35,8 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_ENV: ${{ github.event_name == 'push' && 'production' || 'preview' }}
-      PROD_FLAG: ${{ github.event_name == 'push' && '--prod' || '' }}
+      VERCEL_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+      PROD_FLAG: ${{ github.ref == 'refs/heads/main' && '--prod' || '' }}
     steps:
       - name: Check that Vercel is set up
         id: check
