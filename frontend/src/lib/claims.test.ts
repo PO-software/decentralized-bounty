@@ -1,25 +1,10 @@
-import {
-  type Address,
-  BaseError,
-  ContractFunctionRevertedError,
-  encodeErrorResult,
-  type Hash,
-  HttpRequestError,
-} from "viem";
+import { type Address, BaseError, ContractFunctionRevertedError, encodeErrorResult, HttpRequestError } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 import { bountyManagerAbi } from "../contracts";
+import { blockTime, bmEvent, scanOf, txOf } from "../test/events";
 import type { BountyView } from "./bounties";
-import {
-  checkShare,
-  claimableShares,
-  fetchMyShares,
-  readShare,
-  type Share,
-  shareAmount,
-  shareOf,
-  winnerReward,
-} from "./claims";
+import { checkShare, claimableShares, mySharesOf, pastClaim, type Share, shareAmount, shareOf, winnerReward } from "./claims";
 
 const BOUNTY_MANAGER: Address = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -30,7 +15,6 @@ const USER5: Address = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc";
 const USER6: Address = "0x976EA74026E726554dB657fA54763abd0C3a0aa9";
 const USER7: Address = "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955";
 const LINT = 10n ** 18n;
-const CLAIM_HASH: Hash = `0x${"cd".repeat(32)}`;
 
 const HUNTER_2: Share = { role: "hunter", submissionId: 2n };
 
@@ -166,99 +150,64 @@ describe("checkShare", () => {
   });
 });
 
-describe("readShare", () => {
-  const P = { bountyManager: BOUNTY_MANAGER, account: USER2, bountyId: 7n, share: HUNTER_2, fromBlock: 2n };
-
-  function claimedClient() {
-    return {
-      ...refusing("SubmissionAlreadyClaimed"),
-      getBlockNumber: vi.fn(async () => 50n),
-      getLogs: vi.fn(async () => [
-        {
-          args: { hunter: USER2, bountyId: 7n, submissionId: 2n, claimedAmount: 205n * LINT },
-          blockNumber: 40n,
-          transactionHash: CLAIM_HASH,
-        },
-      ]),
-      getBlock: vi.fn(async ({ blockNumber }: { blockNumber: bigint }) => ({ timestamp: 1_800_100_000n + blockNumber })),
-    };
-  }
-
-  it("reads the past claim of a claimed share: its amount, transaction and time", async () => {
-    const client = claimedClient();
-
-    expect(await readShare(client as never, P)).toEqual({
-      status: { status: "claimed" },
-      claim: { amount: 205n * LINT, txHash: CLAIM_HASH, timestamp: 1_800_100_040n },
+describe("pastClaim", () => {
+  it("finds the claim of a hunter's share: its amount, transaction and time", () => {
+    const scan = scanOf({
+      bountyManager: [
+        bmEvent("SubmissionClaimed", { hunter: USER2, bountyId: 7n, submissionId: 1n, claimedAmount: 5n * LINT }, 30n),
+        bmEvent("SubmissionClaimed", { hunter: USER2, bountyId: 7n, submissionId: 2n, claimedAmount: 205n * LINT }, 40n),
+      ],
     });
-    expect(client.getBlockNumber).toHaveBeenCalledWith({ cacheTime: 0 });
-    expect(client.getLogs).toHaveBeenCalledWith(
-      expect.objectContaining({
-        address: BOUNTY_MANAGER,
-        event: expect.objectContaining({ name: "SubmissionClaimed" }),
-        args: { hunter: USER2, bountyId: 7n, submissionId: 2n },
-      }),
-    );
+
+    expect(pastClaim(scan, { account: USER2, bountyId: 7n, share: HUNTER_2 })).toEqual({
+      amount: 205n * LINT,
+      txHash: txOf(40n),
+      timestamp: blockTime(40n),
+    });
   });
 
-  it("reads the reviewer's and the owner's claim events by their own wallet field", async () => {
-    const client = claimedClient();
-    client.simulateContract.mockRejectedValue(revertedWith("BountyAlreadyClaimed"));
-    await readShare(client as never, { ...P, share: { role: "reviewer" } });
-    await readShare(client as never, { ...P, share: { role: "owner" } });
+  it("matches the reviewer's and the owner's claims by their own wallet field", () => {
+    const scan = scanOf({
+      bountyManager: [
+        bmEvent("ReviewerBountyClaimed", { reviewer: USER3, bountyId: 7n, claimedAmount: 1n }, 30n),
+        bmEvent("ReviewerBountyClaimed", { reviewer: USER2, bountyId: 7n, claimedAmount: 5n * LINT }, 31n),
+        bmEvent("OwnerBountyClaimed", { owner: USER2, bountyId: 7n, claimedAmount: 300n * LINT }, 32n),
+      ],
+    });
 
-    expect(client.getLogs).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: expect.objectContaining({ name: "ReviewerBountyClaimed" }),
-        args: { reviewer: USER2, bountyId: 7n },
-      }),
-    );
-    expect(client.getLogs).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: expect.objectContaining({ name: "OwnerBountyClaimed" }),
-        args: { owner: USER2, bountyId: 7n },
-      }),
-    );
+    expect(pastClaim(scan, { account: USER2, bountyId: 7n, share: { role: "reviewer" } })?.amount).toBe(5n * LINT);
+    expect(pastClaim(scan, { account: USER2, bountyId: 7n, share: { role: "owner" } })?.amount).toBe(300n * LINT);
+    expect(pastClaim(scan, { account: USER3, bountyId: 7n, share: { role: "owner" } })).toBeUndefined();
   });
 
-  it("reads no event for a share still to claim", async () => {
-    const client = { ...claimedClient(), ...passing() };
-
-    expect(await readShare(client as never, P)).toEqual({ status: { status: "claimable" } });
-    expect(client.getLogs).not.toHaveBeenCalled();
+  it("finds nothing for a share not claimed yet", () => {
+    expect(pastClaim(scanOf({}), { account: USER2, bountyId: 7n, share: HUNTER_2 })).toBeUndefined();
   });
 });
 
-describe("fetchMyShares", () => {
-  it("finds the wallet's bounties from the three events, filtered by the indexed wallet", async () => {
-    const logsByEvent: Record<string, unknown[]> = {
-      BountyCreated: [{ args: { owner: USER1, id: 3n, issueUrl: "https://github.com/a/b/issues/1" } }],
-      ReviewerJoinedBounty: [{ args: { reviewer: USER1, bountyId: 5n } }],
-      SubmissionPreRegistered: [{ args: { hunter: USER1, bountyId: 6n, submissionId: 2n } }],
-    };
-    const client = {
-      getBlockNumber: vi.fn(async () => 50n),
-      getLogs: vi.fn(async ({ event }: { event: { name: string } }) => logsByEvent[event.name] ?? []),
-    };
+/** USER1 owns bounty 3, sits on 4 and 5, and locked submission #2 of 6; USER2 and USER3 act elsewhere. */
+const SHARES_SCAN = scanOf({
+  bountyManager: [
+    bmEvent("BountyCreated", { owner: USER1, id: 3n, issueUrl: "https://github.com/a/b/issues/1" }, 3n),
+    bmEvent("BountyCreated", { owner: USER2, id: 4n, issueUrl: "https://github.com/a/b/issues/2" }, 4n),
+    bmEvent("ReviewerJoinedBounty", { reviewer: USER1, bountyId: 4n }, 5n),
+    bmEvent("ReviewerJoinedBounty", { reviewer: USER1, bountyId: 5n }, 6n),
+    bmEvent("ReviewerJoinedBounty", { reviewer: USER3, bountyId: 6n }, 7n),
+    bmEvent("SubmissionPreRegistered", { hunter: USER1, bountyId: 6n, submissionId: 2n }, 8n),
+  ],
+});
 
-    const shares = await fetchMyShares(client as never, { bountyManager: BOUNTY_MANAGER, account: USER1, fromBlock: 2n });
-
-    expect(shares).toEqual(
+describe("mySharesOf", () => {
+  it("finds the wallet's bounties from the three events that name it", () => {
+    expect(mySharesOf(SHARES_SCAN, USER1)).toEqual(
       new Map<bigint, Share>([
         [3n, { role: "owner" }],
+        [4n, { role: "reviewer" }],
         [5n, { role: "reviewer" }],
         [6n, HUNTER_2],
       ]),
     );
-    for (const [name, args] of [
-      ["BountyCreated", { owner: USER1 }],
-      ["ReviewerJoinedBounty", { reviewer: USER1 }],
-      ["SubmissionPreRegistered", { hunter: USER1 }],
-    ] as const) {
-      expect(client.getLogs).toHaveBeenCalledWith(
-        expect.objectContaining({ address: BOUNTY_MANAGER, event: expect.objectContaining({ name }), args }),
-      );
-    }
+    expect(mySharesOf(SHARES_SCAN, USER3)).toEqual(new Map<bigint, Share>([[6n, { role: "reviewer" }]]));
   });
 });
 
@@ -268,17 +217,7 @@ describe("claimableShares", () => {
     const b5 = { ...CLOSED, id: 5n }; // reviewer, already claimed
     const b4 = { ...CLOSED, id: 4n, state: 1 }; // still open: no dry run
     const b3 = { ...CLOSED, id: 3n, bestScore: 4 }; // owner after a top-tier win: 0
-    const logsByEvent: Record<string, unknown[]> = {
-      BountyCreated: [{ args: { owner: USER1, id: 3n, issueUrl: "x" } }],
-      ReviewerJoinedBounty: [
-        { args: { reviewer: USER1, bountyId: 4n } },
-        { args: { reviewer: USER1, bountyId: 5n } },
-      ],
-      SubmissionPreRegistered: [{ args: { hunter: USER1, bountyId: 6n, submissionId: 2n } }],
-    };
     const client = {
-      getBlockNumber: vi.fn(async () => 50n),
-      getLogs: vi.fn(async ({ event }: { event: { name: string } }) => logsByEvent[event.name] ?? []),
       simulateContract: vi.fn(async ({ args }: { args: readonly bigint[] }) => {
         if (args[0] === 5n) throw revertedWith("BountyAlreadyClaimed");
         return { result: undefined };
@@ -286,9 +225,9 @@ describe("claimableShares", () => {
     };
 
     const rows = await claimableShares(client as never, {
+      scan: SHARES_SCAN,
       bountyManager: BOUNTY_MANAGER,
       account: USER1,
-      fromBlock: 2n,
       bounties: [b6, b5, b4, b3],
     });
 

@@ -1,9 +1,9 @@
-import { type Address, getAbiItem, type Hash, type PublicClient } from "viem";
+import { type Address, type Hash, isAddressEqual, type PublicClient } from "viem";
 
-import { bountyManagerAbi } from "../contracts";
 import type { BountyView } from "./bounties";
 import { checkShare } from "./claims";
-import { blockRanges, fetchPurchases, LOG_CHUNK_SIZE } from "./purchases";
+import type { EventScan } from "./events";
+import { purchasesOf } from "./purchases";
 
 /** What a claim paid, in the words the profile shows. */
 export type ClaimedWhat = "reward + stake" | "stake back" | "reviewer fee" | "owner refund";
@@ -19,102 +19,63 @@ export type HistoryRow = { txHash: Hash; blockNumber: bigint; logIndex: number; 
   | { kind: "claimed"; bountyId: bigint; what: ClaimedWhat }
 );
 
-type Untimed = HistoryRow extends infer R ? (R extends HistoryRow ? Omit<R, "timestamp"> : never) : never;
-
 // BountyState in the contract.
 const CLOSED = 3;
 
-const CREATED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "BountyCreated" });
-const PRE_REGISTERED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "SubmissionPreRegistered" });
-const SUBMISSION_CLAIMED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "SubmissionClaimed" });
-const REVIEWER_CLAIMED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "ReviewerBountyClaimed" });
-const OWNER_CLAIMED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "OwnerBountyClaimed" });
-
 /**
  * Every purchase, every LINT the wallet spent in the app (bounties it created, stakes it
- * locked) and every claim it made, newest first, from the events naming the wallet (indexed,
- * so the node filters them). Amounts spent come from the stored bounties, so a row whose bounty
- * isn't in `bounties` yet is left out. A stake is marked burned only when the contract's dry run
- * of its claim says so: the burn rule lives in the contract alone.
+ * locked) and every claim it made, newest first, from the scan's events that name the wallet.
+ * Amounts spent come from the stored bounties, so a row whose bounty isn't in `bounties` yet is
+ * left out. A stake is marked burned only when the contract's dry run of its claim says so: the
+ * burn rule lives in the contract alone.
  */
 export async function fetchHistory(
-  client: Pick<PublicClient, "getBlockNumber" | "getContractEvents" | "getLogs" | "getBlock" | "simulateContract">,
-  p: {
-    shop: Address;
-    bountyManager: Address;
-    account: Address;
-    shopFromBlock: bigint;
-    bountyManagerFromBlock: bigint;
-    rate: bigint;
-    bounties: readonly BountyView[];
-    chunkSize?: bigint;
-  },
+  client: Pick<PublicClient, "simulateContract">,
+  p: { scan: EventScan; bountyManager: Address; account: Address; rate: bigint; bounties: readonly BountyView[] },
 ): Promise<HistoryRow[]> {
-  const chunkSize = p.chunkSize ?? LOG_CHUNK_SIZE;
-  const purchases = await fetchPurchases(client, {
-    shop: p.shop,
-    buyer: p.account,
-    fromBlock: p.shopFromBlock,
-    rate: p.rate,
-    chunkSize,
-  });
-
-  // viem caches the block number for a few seconds: a transaction just confirmed would be missed.
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
+  const is = (address: Address) => isAddressEqual(address, p.account);
   const byId = new Map(p.bounties.map((bounty) => [bounty.id, bounty]));
-  const rows: Untimed[] = [];
+  const rows: HistoryRow[] = [];
   const claimedStakes = new Set<string>();
-  const stakes: { row: Untimed & { kind: "stake" }; bounty: BountyView }[] = [];
+  const stakes: { row: HistoryRow & { kind: "stake" }; bounty: BountyView }[] = [];
 
-  for (const range of blockRanges(p.bountyManagerFromBlock, latest, chunkSize)) {
-    const base = { address: p.bountyManager, strict: true, ...range } as const;
-    const [created, locked, hunterClaims, reviewerClaims, ownerClaims] = await Promise.all([
-      client.getLogs({ ...base, event: CREATED_EVENT, args: { owner: p.account } }),
-      client.getLogs({ ...base, event: PRE_REGISTERED_EVENT, args: { hunter: p.account } }),
-      client.getLogs({ ...base, event: SUBMISSION_CLAIMED_EVENT, args: { hunter: p.account } }),
-      client.getLogs({ ...base, event: REVIEWER_CLAIMED_EVENT, args: { reviewer: p.account } }),
-      client.getLogs({ ...base, event: OWNER_CLAIMED_EVENT, args: { owner: p.account } }),
-    ]);
-    const at = (log: { transactionHash: Hash; blockNumber: bigint; logIndex: number }) => ({
-      txHash: log.transactionHash,
-      blockNumber: log.blockNumber,
-      logIndex: log.logIndex,
-    });
-
-    for (const log of created) {
-      const bounty = byId.get(log.args.id);
+  for (const event of p.scan.bountyManager) {
+    const at = {
+      txHash: event.transactionHash,
+      blockNumber: event.blockNumber,
+      logIndex: event.logIndex,
+      timestamp: event.timestamp,
+    };
+    if (event.eventName === "BountyCreated" && is(event.args.owner)) {
+      const bounty = byId.get(event.args.id);
       if (!bounty) continue;
       const locked = bounty.rewardLadder[3] + bounty.reviewerFee * BigInt(bounty.reviewerSeats);
-      rows.push({ ...at(log), kind: "created", bountyId: bounty.id, delta: -locked });
-    }
-    for (const log of locked) {
-      const bounty = byId.get(log.args.bountyId);
+      rows.push({ ...at, kind: "created", bountyId: bounty.id, delta: -locked });
+    } else if (event.eventName === "SubmissionPreRegistered" && is(event.args.hunter)) {
+      const bounty = byId.get(event.args.bountyId);
       if (!bounty) continue;
       const row = {
-        ...at(log),
+        ...at,
         kind: "stake" as const,
         bountyId: bounty.id,
-        submissionId: log.args.submissionId,
+        submissionId: event.args.submissionId,
         delta: -bounty.hunterStake,
         burned: false,
       };
       rows.push(row);
       stakes.push({ row, bounty });
-    }
-    for (const log of hunterClaims) {
-      const bounty = byId.get(log.args.bountyId);
+    } else if (event.eventName === "SubmissionClaimed" && is(event.args.hunter)) {
+      const bounty = byId.get(event.args.bountyId);
       if (!bounty) continue;
-      claimedStakes.add(`${bounty.id}:${log.args.submissionId}`);
-      const what = log.args.submissionId === bounty.winningSubmissionId ? "reward + stake" : "stake back";
-      rows.push({ ...at(log), kind: "claimed", bountyId: bounty.id, what, delta: log.args.claimedAmount });
-    }
-    for (const log of reviewerClaims) {
-      if (!byId.has(log.args.bountyId)) continue;
-      rows.push({ ...at(log), kind: "claimed", bountyId: log.args.bountyId, what: "reviewer fee", delta: log.args.claimedAmount });
-    }
-    for (const log of ownerClaims) {
-      if (!byId.has(log.args.bountyId)) continue;
-      rows.push({ ...at(log), kind: "claimed", bountyId: log.args.bountyId, what: "owner refund", delta: log.args.claimedAmount });
+      claimedStakes.add(`${bounty.id}:${event.args.submissionId}`);
+      const what = event.args.submissionId === bounty.winningSubmissionId ? "reward + stake" : "stake back";
+      rows.push({ ...at, kind: "claimed", bountyId: bounty.id, what, delta: event.args.claimedAmount });
+    } else if (event.eventName === "ReviewerBountyClaimed" && is(event.args.reviewer)) {
+      if (!byId.has(event.args.bountyId)) continue;
+      rows.push({ ...at, kind: "claimed", bountyId: event.args.bountyId, what: "reviewer fee", delta: event.args.claimedAmount });
+    } else if (event.eventName === "OwnerBountyClaimed" && is(event.args.owner)) {
+      if (!byId.has(event.args.bountyId)) continue;
+      rows.push({ ...at, kind: "claimed", bountyId: event.args.bountyId, what: "owner refund", delta: event.args.claimedAmount });
     }
   }
 
@@ -133,16 +94,9 @@ export async function fetchHistory(
       }),
   );
 
-  const blocks = [...new Set(rows.map((row) => row.blockNumber))];
-  const timestamps = new Map(
-    await Promise.all(
-      blocks.map(async (blockNumber) => [blockNumber, (await client.getBlock({ blockNumber })).timestamp] as const),
-    ),
-  );
-
   const history: HistoryRow[] = [
-    ...rows.map((row) => ({ ...row, timestamp: timestamps.get(row.blockNumber) ?? 0n }) as HistoryRow),
-    ...purchases.map(
+    ...rows,
+    ...purchasesOf(p.scan, p.account, p.rate).map(
       (purchase): HistoryRow => ({
         kind: "bought",
         txHash: purchase.txHash,

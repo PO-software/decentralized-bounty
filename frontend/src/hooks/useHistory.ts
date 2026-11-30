@@ -3,6 +3,7 @@ import { usePublicClient } from "wagmi";
 
 import type { BountyView } from "../lib/bounties";
 import { fetchHistory, type HistoryRow } from "../lib/history";
+import { useEvents } from "./useEvents";
 import type { ReadChain } from "./useReadChain";
 
 export type HistoryResult = {
@@ -12,7 +13,10 @@ export type HistoryResult = {
   isError: boolean;
 };
 
-/** The connected wallet's LINT history on the read chain: purchases, LINT spent in the app, claims. */
+/**
+ * The connected wallet's LINT history on the read chain: purchases, LINT spent in the app,
+ * claims, from the shared event scan (only the burned-stake check asks the contract).
+ */
 export function useHistory(
   read: ReadChain,
   bounties: readonly BountyView[] | undefined,
@@ -20,6 +24,7 @@ export function useHistory(
 ): HistoryResult {
   const { chainId, deployment, account } = read;
   const client = usePublicClient({ chainId });
+  const { scan, isError: scanFailed } = useEvents(read);
 
   const query = useQuery({
     queryKey: [
@@ -28,20 +33,25 @@ export function useHistory(
       deployment?.bountyManager,
       account,
       (bounties ?? []).map((bounty) => `${bounty.id}:${bounty.state}`).join(","),
+      // A refresh that found no event changes nothing: no dry run again.
+      scan && scan.shop.length + scan.bountyManager.length,
     ],
     queryFn: () =>
       fetchHistory(client!, {
-        shop: deployment!.shop,
+        scan: scan!,
         bountyManager: deployment!.bountyManager,
         account: account!,
-        shopFromBlock: deployment!.shopDeployBlock,
-        bountyManagerFromBlock: deployment!.bountyManagerDeployBlock,
         rate: rate!,
         bounties: bounties!,
       }),
     enabled:
-      client !== undefined && deployment !== undefined && account !== undefined && rate !== undefined && bounties !== undefined,
+      client !== undefined &&
+      deployment !== undefined &&
+      account !== undefined &&
+      rate !== undefined &&
+      bounties !== undefined &&
+      scan !== undefined,
   });
 
-  return { rows: query.data, isLoading: query.isLoading, isError: query.isError };
+  return { rows: query.data, isLoading: query.isLoading, isError: query.isError || scanFailed };
 }
