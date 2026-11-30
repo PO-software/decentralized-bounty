@@ -28,6 +28,10 @@ jobs:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          # On a push, compare with the previous push to this branch (the default compares a
+          # feature branch with main, so every job would always run). Ignored on pull requests,
+          # which use the pull request's own file list.
+          base: ${{ github.ref }}
           filters: |
             contracts:
               - 'contracts/**'
