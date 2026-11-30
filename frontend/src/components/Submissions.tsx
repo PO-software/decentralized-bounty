@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { type Address, isAddressEqual } from "viem";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
@@ -22,6 +22,7 @@ import { TxStatus } from "./TxStatus";
 
 // BountyState.Open: every reviewer seat is taken, so hunters can submit.
 const OPEN = 1;
+const IDLE = { status: "idle" } as const;
 
 /**
  * A bounty's submissions (from its events, each checked against GitHub, with its scores live) and
@@ -61,8 +62,12 @@ export function Submissions({
   // review() takes scores while the bounty is open or in review on-chain, until its review end.
   const takesScores = isReviewer && (phase === "open" || phase === "review");
   const scoreBusy = scoring.state.status === "wallet" || scoring.state.status === "mining";
-  // A score just confirmed: its picker goes before the event scan has the score.
-  const justScored = scoring.state.status === "success" ? scoring.state.result.submissionId : undefined;
+  // The submission whose score was sent last: its row shows the transaction.
+  const [target, setTarget] = useState<bigint>();
+  // Scores confirmed in this visit, by wallet: their pickers go before the event scan has them
+  // (a lagging node can take a while), so a second score can't be sent and revert.
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const scoreKey = (wallet: Address | undefined, submissionId: bigint) => `${wallet ?? ""}:${submissionId}`;
 
   return (
     <>
@@ -83,7 +88,9 @@ export function Submissions({
             const yours = submission.opened?.scores.find(({ reviewer }) => is(reviewer))?.score;
             const leads = bounty.bestScore > 0 && bounty.winningSubmissionId === submission.id;
             const { opened } = submission;
-            const canScore = takesScores && opened !== undefined && yours === undefined && justScored !== submission.id;
+            const canScore =
+              takesScores && opened !== undefined && yours === undefined && !confirmed.includes(scoreKey(account, submission.id));
+            const isTarget = target === submission.id;
             return (
               <SubmissionRow
                 key={submission.id.toString()}
@@ -104,7 +111,24 @@ export function Submissions({
                       copy={copy}
                       busy={scoreBusy}
                       read={read}
-                      onSend={(score) => void scoring.send(bounty.id, submission.id, score, onScored)}
+                      onSend={(score) => {
+                        setTarget(submission.id);
+                        void scoring.send(bounty.id, submission.id, score, () => {
+                          setConfirmed((keys) => [...keys, scoreKey(account, submission.id)]);
+                          onScored();
+                        });
+                      }}
+                    />
+                  )
+                }
+                status={
+                  // Kept once done, so the proof stays on screen; rendered with the picker so it is announced.
+                  isReviewer &&
+                  (canScore || isTarget) && (
+                    <TxStatus
+                      state={isTarget ? scoring.state : IDLE}
+                      chainId={read.chainId}
+                      success={({ submissionId, score }) => `Scored #${submissionId}: ${score}.`}
                     />
                   )
                 }
@@ -125,15 +149,6 @@ export function Submissions({
       )}
 
       {/* Kept once done, so the proof stays on screen. */}
-      {isReviewer && (
-        <div>
-          <TxStatus
-            state={scoring.state}
-            chainId={read.chainId}
-            success={({ submissionId, score }) => `Scored #${submissionId}: ${score}.`}
-          />
-        </div>
-      )}
       {account !== undefined && !isOwner && !isReviewer && (
         <div>
           <TxStatus
@@ -189,6 +204,7 @@ function SubmissionRow({
   lead,
   yours,
   picker,
+  status,
 }: {
   submission: SubmissionView;
   /** The earliest submission of the same commit, when this one is a later copy. */
@@ -202,6 +218,8 @@ function SubmissionRow({
   yours?: number;
   /** The connected reviewer's score picker, when they can still score it. */
   picker?: ReactNode;
+  /** The connected reviewer's score transaction for this submission. */
+  status?: ReactNode;
 }) {
   const { opened } = submission;
   const ref = opened ? pullOnRepo(opened.prUrl, issue) : undefined;
@@ -220,6 +238,7 @@ function SubmissionRow({
           <OpenedFacts submission={{ hunter: submission.hunter, ...opened }} pullRef={ref} check={pull.check} copy={copy} issue={issue} />
           <ScoreLine scores={opened.scores} seats={seats} lead={lead} yours={yours} />
           {picker}
+          {status}
         </>
       )}
     </li>

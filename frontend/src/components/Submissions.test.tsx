@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import type { Address, Hash, Hex } from "viem";
@@ -89,6 +89,9 @@ const lock = vi.fn();
 const send = vi.fn();
 const recheck = vi.fn();
 const sendScore = vi.fn();
+/** What useScore returns from now on (the review transaction's state). */
+const scoreState = (state: TxState<{ submissionId: bigint; score: number }>) =>
+  vi.mocked(useScore).mockReturnValue({ state, send: sendScore, reset: () => {} });
 const onScored = vi.fn();
 
 function setup(
@@ -141,14 +144,19 @@ function setup(
     const ref = url === undefined ? undefined : parsePullUrl(url);
     return { ref, check: ref ? pulls[ref.url] : undefined, isChecking: false, recheck };
   });
-  vi.mocked(useScore).mockReturnValue({ state: p.score ?? { status: "idle" }, send: sendScore, reset: () => {} });
+  scoreState(p.score ?? { status: "idle" });
   vi.mocked(useCommitCheck).mockImplementation((_, check) => (check === undefined ? undefined : (p.commitCheck ?? { status: "ok" })));
-  render(
+  const ui = (r: ReadChain) => (
     <MemoryRouter>
-      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={read} onScored={onScored} />
-    </MemoryRouter>,
+      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={r} onScored={onScored} />
+    </MemoryRouter>
   );
-  return { user: userEvent.setup() };
+  const view = render(ui(read));
+  return {
+    user: userEvent.setup(),
+    /** Renders again, e.g. after scoreState() or with another account. */
+    rerender: (more: Partial<ReadChain> = {}) => view.rerender(ui({ ...read, ...more })),
+  };
 }
 
 const list = () => screen.getByRole("list", { name: "submissions" });
@@ -480,12 +488,25 @@ describe("Submissions", () => {
       opened: { ...SUBMITTED.opened!, scores: scores.map(([reviewer, score]) => ({ reviewer, score })) },
     });
     const asReviewer = { read: { account: USER2 }, seated: [USER2, USER6] };
+    const SECOND: SubmissionView = { id: 2n, hunter: USER5, opened: { commitSha: SHA_B, prUrl: MY_PR, scores: [] } };
+    /** Picks a score on a row and sends it: the score's transaction starts. */
+    const scoreRow = async (user: ReturnType<typeof userEvent.setup>, id: number, label: string, score: number) => {
+      await user.click(within(picker(id)!).getByRole("radio", { name: label }));
+      await user.click(screen.getByRole("button", { name: `Score #${id}: ${score} — final` }));
+    };
+    /** The n-th send's confirmation, as useTx calls it once the receipt holds the score. */
+    const confirm = (n: number) => act(() => (sendScore.mock.calls[n]![3] as () => void)());
     const picker = (id: number) => screen.queryByRole("group", { name: `Your score for #${id}` });
 
     it("shows each sent pull request's scores, live: scored 2/3 · 4, 3 · tier 3 · leading", () => {
-      setup({ submissions: [scored([USER2, 4], [USER6, 3])], bounty: { winningSubmissionId: 1n, bestScore: 3 } });
+      setup({
+        submissions: [scored([USER2, 4], [USER6, 3]), { ...SECOND, opened: { ...SECOND.opened!, scores: [{ reviewer: USER2, score: 1 }] } }],
+        bounty: { winningSubmissionId: 1n, bestScore: 3 },
+      });
 
       expect(rows()[0]).toHaveTextContent("scored 2/3 · 4, 3 · tier 3 · leading");
+      expect(rows()[1]).toHaveTextContent("scored 1/3 · 1 · no tier yet");
+      expect(rows()[1]).not.toHaveTextContent("leading");
     });
 
     it("says winner once the bounty is closed", () => {
@@ -562,8 +583,7 @@ describe("Submissions", () => {
 
       await user.click(screen.getByRole("radio", { name: "4 · 400 LINT · max" }));
       await user.click(screen.getByRole("button", { name: "Score #1: 4 — final" }));
-      const confirmed = sendScore.mock.calls[0]![3] as () => void;
-      confirmed();
+      confirm(0);
 
       expect(onScored).toHaveBeenCalledOnce();
     });
@@ -586,11 +606,44 @@ describe("Submissions", () => {
       expect(picker(1)).not.toHaveTextContent("Copy of");
     });
 
-    it("hides the picker of a score just confirmed, before the scan has it", () => {
-      setup({ ...asReviewer, score: { status: "success", hash: SCORE_HASH, result: { submissionId: 1n, score: 3 } } });
+    it("hides the picker of every score confirmed in this visit, before the scan has them, and only those", async () => {
+      const { user } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
 
+      await scoreRow(user, 1, "3 · 300 LINT", 3);
+      confirm(0);
       expect(picker(1)).not.toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent("Scored #1: 3.");
+      expect(picker(2)).toBeInTheDocument();
+
+      await scoreRow(user, 2, "1 · 100 LINT", 1);
+      confirm(1);
+      expect(picker(1)).not.toBeInTheDocument();
+      expect(picker(2)).not.toBeInTheDocument();
+    });
+
+    it("offers the picker again to another seated reviewer on the same page", async () => {
+      const { user, rerender } = setup(asReviewer);
+
+      await scoreRow(user, 1, "3 · 300 LINT", 3);
+      confirm(0);
+      rerender({ account: USER6 });
+
+      expect(picker(1)).toBeInTheDocument();
+    });
+
+    it("shows the score's progress under the row being scored, and its proof once done", async () => {
+      const { user, rerender } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
+
+      await scoreRow(user, 2, "1 · 100 LINT", 1);
+      scoreState({ status: "mining", hash: SCORE_HASH });
+      rerender();
+      expect(within(rows()[1]!).getByRole("status")).toHaveTextContent("transaction sent, waiting for the block");
+      expect(within(rows()[0]!).getByRole("status")).toHaveTextContent("");
+
+      scoreState({ status: "success", hash: SCORE_HASH, result: { submissionId: 2n, score: 1 } });
+      confirm(0);
+      rerender();
+      expect(picker(2)).not.toBeInTheDocument();
+      expect(within(rows()[1]!).getByRole("status")).toHaveTextContent("Scored #2: 1.");
     });
 
     it("offers to switch network instead of sending", () => {
@@ -601,10 +654,7 @@ describe("Submissions", () => {
     });
 
     it("keeps each row's pick to itself", async () => {
-      const { user } = setup({
-        ...asReviewer,
-        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_B, prUrl: MY_PR, scores: [] } }],
-      });
+      const { user } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
 
       await user.click(within(picker(1)!).getByRole("radio", { name: "2 · 200 LINT" }));
 

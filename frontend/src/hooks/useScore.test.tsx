@@ -100,6 +100,18 @@ describe("useScore", () => {
     expect(onScored).not.toHaveBeenCalled();
   });
 
+  it("counts a receipt with this wallet's score of another bounty as replaced", async () => {
+    mocks.waitForReceipt.mockResolvedValue(mined(SCORE_HASH, [reviewedLog(USER1, 8n, 2n, 3)]));
+    const { result } = renderHook(() => useScore(read));
+
+    await act(() => result.current.send(7n, 2n, 3));
+
+    expect(result.current.state).toMatchObject({
+      status: "error",
+      message: "The transaction was replaced or cancelled. Your score wasn't recorded.",
+    });
+  });
+
   it("says so when the wallet rejects", async () => {
     mocks.writeContractAsync.mockRejectedValueOnce(new UserRejectedRequestError(new Error("rejected")));
     const { result } = renderHook(() => useScore(read));

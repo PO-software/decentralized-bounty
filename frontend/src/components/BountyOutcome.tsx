@@ -43,7 +43,7 @@ export function BountyOutcome({
 
   return (
     <>
-      {step && <NextStep bounty={bounty} step={step} read={read} onChanged={onChanged} />}
+      {step && <NextStep bounty={bounty} step={step} read={read} now={now} onChanged={onChanged} />}
       {done && (
         <>
           <h2 className={styles.section}>Result</h2>
@@ -59,11 +59,13 @@ function NextStep({
   bounty,
   step,
   read,
+  now,
   onChanged,
 }: {
   bounty: BountyView;
   step: ClosingStep;
   read: ReadChain;
+  now: bigint;
   onChanged: () => void;
 }) {
   const { state, close } = useCloseBounty(read);
@@ -73,7 +75,11 @@ function NextStep({
   let why: string;
   if (step === "openReview") {
     when = `Submissions closed on ${formatDate(bounty.deadline)}.`;
-    why = "Ending the submissions starts the review: reviewers finish scoring. KeeperHub does it automatically too.";
+    // Nobody ended the submissions before the review end: the review is over too.
+    why =
+      now >= bounty.reviewEnd
+        ? `The review period ended too, on ${formatDate(bounty.reviewEnd)}: end the submissions, then close the bounty. KeeperHub does both automatically too.`
+        : "Ending the submissions starts the review: reviewers finish scoring. KeeperHub does it automatically too.";
   } else if (bounty.state === REVIEWERS_REGISTRATION) {
     when = `Registration ended on ${formatDate(bounty.registrationEnd)} with free seats: closing cancels it.`;
     why = "The owner then gets everything back. KeeperHub does it automatically too.";

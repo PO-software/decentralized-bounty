@@ -279,6 +279,18 @@ describe("BountyOutcome", () => {
       expect(onChanged).toHaveBeenCalledOnce();
     });
 
+    it("says the review is over too when an open bounty is past its review end: end the submissions, then close", () => {
+      setup({ bounty: OPEN, account: USER6, now: OPEN.reviewEnd + 1n });
+
+      expect(
+        screen.getByText(
+          `The review period ended too, on ${formatDate(OPEN.reviewEnd)}: end the submissions, then close the bounty. KeeperHub does both automatically too.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/reviewers finish scoring/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "End submissions" })).toBeInTheDocument();
+    });
+
     it("closes a bounty past its review end", async () => {
       setup({ bounty: IN_REVIEW, account: USER6, now: IN_REVIEW.reviewEnd + 1n });
 
