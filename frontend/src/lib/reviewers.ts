@@ -1,37 +1,17 @@
-import { type Address, getAbiItem, type PublicClient } from "viem";
+import type { Address } from "viem";
 
-import { bountyManagerAbi } from "../contracts";
-import { blockRanges, LOG_CHUNK_SIZE } from "./purchases";
-
-const REVIEWER_EVENTS = [
-  getAbiItem({ abi: bountyManagerAbi, name: "ReviewerAdded" }),
-  getAbiItem({ abi: bountyManagerAbi, name: "ReviewerRemoved" }),
-] as const;
-
-const JOINED_EVENT = getAbiItem({ abi: bountyManagerAbi, name: "ReviewerJoinedBounty" });
-
-export type ReviewersClient = Pick<PublicClient, "getBlockNumber" | "getLogs">;
+import { type EventScan, eventsNamed } from "./events";
 
 /**
  * The current reviewer whitelist, rebuilt from the bounty manager's ReviewerAdded /
- * ReviewerRemoved events (the contract has no getter for it), in the order the
- * reviewers were added. Chunks are read oldest first and the node returns each
- * chunk's logs in order, so the last event for an address wins.
+ * ReviewerRemoved events (the contract has no getter for it), in the order the reviewers were
+ * added. The scan holds the events oldest first, so the last event for an address wins.
  */
-export async function fetchReviewers(
-  client: ReviewersClient,
-  p: { bountyManager: Address; fromBlock: bigint; chunkSize?: bigint },
-): Promise<Address[]> {
-  // viem caches the block number for a few seconds: a just-confirmed change would be missed.
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
+export function reviewerPool(scan: Pick<EventScan, "bountyManager">): Address[] {
   const reviewers = new Set<Address>();
-
-  for (const range of blockRanges(p.fromBlock, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
-    const logs = await client.getLogs({ address: p.bountyManager, events: REVIEWER_EVENTS, strict: true, ...range });
-    for (const log of logs) {
-      if (log.eventName === "ReviewerAdded") reviewers.add(log.args.reviewer);
-      else reviewers.delete(log.args.reviewer);
-    }
+  for (const event of scan.bountyManager) {
+    if (event.eventName === "ReviewerAdded") reviewers.add(event.args.reviewer);
+    else if (event.eventName === "ReviewerRemoved") reviewers.delete(event.args.reviewer);
   }
   return [...reviewers];
 }
@@ -41,23 +21,8 @@ export async function fetchReviewers(
  * events (the contract keeps the seat list private). No one can leave a seat yet, so every
  * join counts.
  */
-export async function fetchBountyReviewers(
-  client: ReviewersClient,
-  p: { bountyManager: Address; bountyId: bigint; fromBlock: bigint; chunkSize?: bigint },
-): Promise<Address[]> {
-  // viem caches the block number for a few seconds: a join just confirmed would be missed.
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
-  const seated: Address[] = [];
-
-  for (const range of blockRanges(p.fromBlock, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
-    const logs = await client.getLogs({
-      address: p.bountyManager,
-      event: JOINED_EVENT,
-      args: { bountyId: p.bountyId },
-      strict: true,
-      ...range,
-    });
-    seated.push(...logs.map((log) => log.args.reviewer));
-  }
-  return seated;
+export function bountyReviewers(scan: Pick<EventScan, "bountyManager">, bountyId: bigint): Address[] {
+  return eventsNamed(scan.bountyManager, "ReviewerJoinedBounty")
+    .filter(({ args }) => args.bountyId === bountyId)
+    .map(({ args }) => args.reviewer);
 }
