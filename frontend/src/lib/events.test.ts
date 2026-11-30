@@ -142,16 +142,25 @@ describe("scanEvents", () => {
     expect(scan.shop[0]?.timestamp).toBe(TIME(400n));
   });
 
-  it("scans only the blocks after the previous scan, and appends what it finds", async () => {
+  it("scans only the blocks after the previous scan (and its last 12 again), and appends what it finds", async () => {
     const before = await scanOf(fakeClient(20_000n, [purchased(200n), created(300n, 1n)]));
     const client = fakeClient(20_500n, [purchased(200n), created(300n, 1n), created(20_400n, 2n)]);
     const scan = await scanOf(client, before);
 
     expect(client.getLogs.mock.calls.map(([call]) => call)).toEqual([
-      { address: [SHOP, BOUNTY_MANAGER], fromBlock: 20_001n, toBlock: 20_500n },
+      { address: [SHOP, BOUNTY_MANAGER], fromBlock: 19_989n, toBlock: 20_500n },
     ]);
     expect(scan.toBlock).toBe(20_500n);
     expect(scan.shop).toEqual(before.shop);
+    expect(eventsNamed(scan.bountyManager, "BountyCreated").map((event) => event.args.id)).toEqual([1n, 2n]);
+  });
+
+  it("reads the previous scan's last blocks again: a lagging node or a reorg can't lose or keep an event there", async () => {
+    // The node that served the first scan was a block behind: bounty 2 (block 20,000) was missing,
+    // and the event at 19,995 was reorganised away.
+    const before = await scanOf(fakeClient(20_000n, [created(300n, 1n), created(19_995n, 9n)]));
+    const scan = await scanOf(fakeClient(20_010n, [created(300n, 1n), created(20_000n, 2n)]), before);
+
     expect(eventsNamed(scan.bountyManager, "BountyCreated").map((event) => event.args.id)).toEqual([1n, 2n]);
   });
 

@@ -51,10 +51,17 @@ async function blockTimes(client: EventsClient, logs: readonly Log<bigint, numbe
 }
 
 /**
+ * Blocks of the previous scan read again on a refresh: behind one RPC URL, the node answering
+ * eth_getLogs can lag a block behind the one that gave the block number, and Sepolia can
+ * reorganise its last blocks. Their events are replaced, so none is lost or kept by mistake.
+ */
+export const RESCAN_BLOCKS = 12n;
+
+/**
  * Every event of the shop and the bounty manager since `fromBlock`, decoded: one eth_getLogs per
  * slice of LOG_CHUNK_SIZE blocks for both contracts together, so each page section filters the
- * same scan instead of asking the node again. With `previous`, only the blocks after it are read
- * and its events are kept: a refresh costs one block number and one eth_getLogs.
+ * same scan instead of asking the node again. With `previous`, only the blocks after it (and its
+ * last RESCAN_BLOCKS) are read: a refresh costs one block number and one eth_getLogs.
  */
 export async function scanEvents(
   client: EventsClient,
@@ -62,8 +69,11 @@ export async function scanEvents(
 ): Promise<EventScan> {
   // viem caches the block number for a few seconds: a transaction just confirmed would be missed.
   const latest = await client.getBlockNumber({ cacheTime: 0 });
-  const from = p.previous ? p.previous.toBlock + 1n : p.fromBlock;
-  if (p.previous && from > latest) return p.previous;
+  if (p.previous && latest <= p.previous.toBlock) return p.previous;
+  const rescanFrom = p.previous ? p.previous.toBlock + 1n - RESCAN_BLOCKS : p.fromBlock;
+  const from = rescanFrom > p.fromBlock ? rescanFrom : p.fromBlock;
+  // The previous scan's events before `from` stay; those from `from` on are read again.
+  const kept = <T extends { blockNumber: bigint }>(events: T[] = []) => events.filter((event) => event.blockNumber < from);
 
   const logs: Log<bigint, number, false>[] = [];
   for (const range of blockRanges(from, latest, p.chunkSize ?? LOG_CHUNK_SIZE)) {
@@ -77,9 +87,9 @@ export async function scanEvents(
   const logsOf = (address: Address) => logs.filter((log) => isAddressEqual(log.address, address));
   return {
     toBlock: latest >= from ? latest : from - 1n,
-    shop: [...(p.previous?.shop ?? []), ...timed(parseEventLogs({ abi: shopAbi, logs: logsOf(p.shop) }))],
+    shop: [...kept(p.previous?.shop), ...timed(parseEventLogs({ abi: shopAbi, logs: logsOf(p.shop) }))],
     bountyManager: [
-      ...(p.previous?.bountyManager ?? []),
+      ...kept(p.previous?.bountyManager),
       ...timed(parseEventLogs({ abi: bountyManagerAbi, logs: logsOf(p.bountyManager) })),
     ],
   };

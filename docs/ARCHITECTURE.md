@@ -768,7 +768,8 @@ flowchart TB
   together, from the earlier deployment block. Every page section (bounty list, reviewers,
   submissions, shares, history) filters that scan in memory; dates come from each log's
   `blockTimestamp`, so no block is read for them. The scan is cached by React Query and
-  refreshed incrementally (only the blocks added since) after every confirmed transaction.
+  refreshed incrementally after every confirmed transaction (the blocks added since, plus the
+  last 12 again, which a lagging node or a reorg could have changed).
   This keeps a page under Infura's free rate limit (500 credits/s, 255 per `getLogs`): the
   profile went from 34 calls (14 refused) to 5 (2026-11-30). A hosted indexer (e.g. The Graph)
   is future work; the data layer isolates this so it can be swapped without touching pages.
