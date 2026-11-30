@@ -124,9 +124,11 @@ labour in ARCHITECTURE.md §7). It must:
 ### `keeper.yml` and `automation/keeper/`
 
 - `schedule: */15 * * * *` + `workflow_dispatch`.
-- **Private-repo guard (Claude's call):** the job is skipped while the repository is
-  private (`github.event.repository.private`), so the schedule costs no minutes until the
-  repo goes public. A manual run is not skipped.
+- **Schedule switch (Claude's call):** scheduled runs are skipped unless the repository
+  variable `KEEPER_SCHEDULE` is `on`, so the schedule costs no minutes while the repo is
+  private; the author sets it once the repo is public. A manual run is never skipped. (A
+  variable rather than `github.event.repository.private`: the `schedule` event's payload is
+  not documented to carry the repository object.)
 - `automation/keeper/`: its own `package.json` (viem only), a TypeScript script run by
   Node natively. It reads the `BountyManager` address from the committed
   `contracts/ignition/deployments/chain-11155111/deployed_addresses.json`, and
@@ -160,6 +162,7 @@ labour in ARCHITECTURE.md §7). It must:
    vars `VITE_SEPOLIA_RPC_URL` (a key restricted to the app's domain) and
    `VITE_WALLETCONNECT_PROJECT_ID`; repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
    `VERCEL_PROJECT_ID`.
+6. Once the repo is public: repository variable `KEEPER_SCHEDULE` = `on`.
 
 ## Left to the builder
 
