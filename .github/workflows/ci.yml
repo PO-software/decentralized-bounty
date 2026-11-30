@@ -21,7 +21,6 @@ jobs:
     outputs:
       contracts: ${{ steps.filter.outputs.contracts }}
       frontend: ${{ steps.filter.outputs.frontend }}
-      keeper: ${{ steps.filter.outputs.keeper }}
       scripts: ${{ steps.filter.outputs.scripts }}
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
@@ -38,9 +37,6 @@ jobs:
               - 'contracts/**'
             frontend:
               - 'frontend/**'
-            keeper:
-              - 'automation/keeper/**'
-              - 'contracts/ignition/deployments/**'
             scripts:
               - 'scripts/**'
             workflows:
@@ -123,28 +119,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-
-  keeper:
-    name: Backup keeper (types, tests)
-    needs: changes
-    if: needs.changes.outputs.keeper == 'true' || needs.changes.outputs.workflows == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: automation/keeper
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.16.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: automation/keeper/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
 
   scripts:
     name: Scripts (export-abi tests)

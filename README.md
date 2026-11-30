@@ -63,7 +63,7 @@ flowchart LR
     FE --> SC["Smart contracts on Sepolia<br/>LintToken · Shop · BountyManager"]
     FE --> GH["GitHub API<br/>(issue & PR checks)"]
     KH["KeeperHub<br/>closing workflow"] -->|finalize expired bounties| SC
-    CI["GitHub Actions<br/>CI · deploy · backup keeper"] --> SC
+    CI["GitHub Actions<br/>CI · deploy"] --> SC
     CI --> FE
 ```
 
@@ -71,7 +71,7 @@ flowchart LR
 |---|---|
 | Smart contracts | Solidity, OpenZeppelin, Hardhat 3 (viem, node:test, Ignition) |
 | Frontend | React, TypeScript, Vite, wagmi, viem, RainbowKit, Vitest |
-| Automatic closing | Permissionless `finalize`, triggered by a KeeperHub workflow (GitHub Actions keeper as backup) |
+| Automatic closing | Permissionless `openReview` and `finalize`, called by a KeeperHub workflow (or anyone, from the app) |
 | CI/CD | GitHub Actions (tests, coverage, Slither, Sepolia deploy, Vercel deploy) |
 | Hosting | Sepolia (contracts), Vercel (frontend) |
 
@@ -82,7 +82,6 @@ contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
 docs/        Analysis & architecture, design notes
-automation/  keeper/: backup keeper that closes due bounties (KeeperHub is the primary closer)
 .github/     CI/CD workflows
 ```
 
@@ -90,25 +89,21 @@ automation/  keeper/: backup keeper that closes due bounties (KeeperHub is the p
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), backup keeper (types, tests), `scripts/` tests; only the parts that changed |
+| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed |
 | [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy on Sepolia, verification on the block explorers (a failure there only warns), then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
 | [Deploy frontend](.github/workflows/deploy-frontend.yml) | Pull requests / push to `main` | Vercel preview (URL commented on the PR) / production |
-| [Backup keeper](.github/workflows/keeper.yml) | Every 15 min (when switched on) + by hand | Closes due bounties if KeeperHub hasn't |
 
 Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:
 
-1. Make the repository public (the approval gate and the keeper's schedule need it on a free
-   account).
+1. Make the repository public (the approval gate needs it on a free account).
 2. Settings → Environments: create `sepolia` with yourself as required reviewer, and add the
-   secrets `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY`.
+   secrets `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY` (the account of the first deploy),
+   `ETHERSCAN_API_KEY`.
 3. Settings → Actions → General: allow GitHub Actions to create pull requests.
-4. A keeper wallet with a little Sepolia ETH: repository secrets `KEEPER_PRIVATE_KEY` and
-   `SEPOLIA_RPC_URL`.
-5. Vercel: a project with root directory `frontend`, its environment variables
+4. Vercel: a project with root directory `frontend`, its environment variables
    `VITE_SEPOLIA_RPC_URL` (a key restricted to the app's domain) and
    `VITE_WALLETCONNECT_PROJECT_ID`, and an access token; repository secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
-6. Once the repository is public: repository variable `KEEPER_SCHEDULE` = `on`.
 
 ## Status
 
@@ -125,7 +120,7 @@ things stand).
   on GitHub, close it once due, see the result and claim your share), bounty creation with an
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
   admin page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Closing:** a KeeperHub workflow (tested on Sepolia) and a backup keeper in GitHub Actions.
+- **Closing:** a KeeperHub workflow (tested on Sepolia), and the app's close button.
 - **CI/CD:** the workflows above; the GitHub and Vercel setup is still to do.
 - **Next:** the scoring page, leaving and cancelling, reputation, the Vercel deployment.
 
