@@ -147,7 +147,7 @@ export function BountyPage() {
       />
 
       <h2 className={styles.section}>Submissions</h2>
-      <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} />
+      <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} onScored={refetch} />
     </section>
   );
 }

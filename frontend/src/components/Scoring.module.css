@@ -1,0 +1,55 @@
+.line {
+  color: var(--muted);
+}
+
+.picker {
+  max-width: 760px;
+  margin: 8px 0 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.legend {
+  padding: 0 4px;
+  font-weight: 700;
+}
+
+.guide {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.copy {
+  margin: 0 0 8px;
+  color: var(--warn-text);
+  font-size: var(--fs-sm);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.choice {
+  cursor: pointer;
+}
+
+.button {
+  margin-top: 12px;
+  padding: 10px 20px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 0;
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

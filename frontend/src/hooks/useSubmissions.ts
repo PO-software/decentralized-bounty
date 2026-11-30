@@ -5,7 +5,7 @@ import { useEvents } from "./useEvents";
 import type { ReadChain } from "./useReadChain";
 
 export type SubmissionsResult = {
-  /** In the order they were sent. */
+  /** In id order. */
   submissions?: SubmissionView[];
   isError: boolean;
   refetch: () => void;

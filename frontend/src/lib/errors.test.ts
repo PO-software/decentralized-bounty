@@ -46,6 +46,9 @@ const contractErrorsAbi = [
   { type: "error", name: "BountyAlreadyClaimed", inputs: [] },
   { type: "error", name: "NotBountyOwner", inputs: [] },
   { type: "error", name: "NotBountyReviewer", inputs: [] },
+  { type: "error", name: "AlreadyReviewed", inputs: [] },
+  { type: "error", name: "ReviewNotOpened", inputs: [] },
+  { type: "error", name: "NotAValidScore", inputs: [] },
   { type: "error", name: "BountyNotFinalizable", inputs: [] },
   {
     type: "error",
@@ -160,7 +163,13 @@ describe("describeTxError", () => {
     ["SubmissionStakeBurned", "This stake was burned at closing: there is nothing to claim."],
     ["BountyAlreadyClaimed", "You already claimed your share of this bounty."],
     ["NotBountyOwner", "Only the bounty's owner can claim this."],
-    ["NotBountyReviewer", "Only a reviewer seated on this bounty can claim its fee."],
+    ["NotBountyReviewer", "Only a reviewer seated on this bounty can do this."],
+    ["AlreadyReviewed", "You already scored this submission: a score can't be changed."],
+    [
+      "ReviewNotOpened",
+      "This bounty doesn't take scores now: it's still waiting for reviewers, or its review period is over.",
+    ],
+    ["NotAValidScore", "Pick a score from 0 to 4."],
     ["BountyNotFinalizable", "This bounty isn't due for that step, or someone already did it: reload the page."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);

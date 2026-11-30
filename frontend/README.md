@@ -106,6 +106,15 @@ browser remembers the locked commit, to name it and to send it when GitHub can't
 A local bounty on a made-up issue can't pass the GitHub check; use a real repository where you
 can open a pull request.
 
+### Scoring a submission locally
+
+Connect one of the bounty's seated reviewers. Under each sent pull request it hasn't scored, the
+bounty page shows a picker from the moment the pull request is sent until the review end: pick a
+score from 0 to 4 (each choice shows its reward; 0 burns the hunter's stake if most seats agree),
+then **Score #n: s — final** sends `review`. A score can't be changed. Every row shows its
+scoring to everyone, live: `scored 2/3 · 4, 3 · tier 3 · leading`, where the tier is the highest
+one that more than half of the seats scored at or above.
+
 ### Seeing the bounty phases locally
 
 Each bounty stores three dates when it is created; the admin can change the rules later, but
@@ -142,8 +151,7 @@ A closed or cancelled bounty shows its result, and the connected wallet's share 
 button: the winner's reward and stake, another hunter's stake, a reviewer's fee, or what comes
 back to the owner. The app asks the contract first with a dry run, so it only offers a claim the
 contract would pay; a burned stake or a share already claimed says so instead. The profile's
-**To claim** list gathers every share left to claim across bounties. Reviewers score from a
-script for now (the scoring page isn't built yet).
+**To claim** list gathers every share left to claim across bounties.
 
 The app's "now" is the later of the browser clock and the latest block, so phases follow the
 fast-forwarded chain. Issue titles come from GitHub's public API (60 requests per hour per IP,
@@ -171,19 +179,23 @@ src/
                (issue, pull request), formatting, errors, explorer links, event reads
                (purchases, reviewers, bounties, submissions, the wallet's history), the
                commitment hash, copies, the remembered locked commit, the simulated submit,
-               the claims (amounts, dry runs) and the closing step
-  hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
+               the scores (the contract's tier and burn rules), the claims (amounts, dry runs)
+               and the closing step
+  hooks/       wagmi / TanStack Query access: useReadChain, useEvents (the shared event
+               scan), useShopReads, useBuyTokens,
                useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
-               useSubmitFix (lock, then send), useCommitCheck (simulated submit), useShare,
-               useMyShares, useClaim, useCloseBounty
+               useSubmitFix (lock, then send), useCommitCheck (simulated submit), useScore,
+               useShare, useMyShares, useClaim, useCloseBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
                IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
-               flagged), SubmitFix (step 1: lock the commit, step 2: send the pull request)
+               flagged), Scoring (a submission's score line and the reviewer's score picker),
+               SubmitFix (step 1: lock the commit, step 2: send the pull request),
+               BountyOutcome (the next closing step, the result and your share), ClaimButton
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

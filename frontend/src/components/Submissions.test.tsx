@@ -1,16 +1,18 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import type { Address, Hex } from "viem";
+import type { Address, Hash, Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
 import { useCommitCheck } from "../hooks/useCommitCheck";
 import { usePull } from "../hooks/usePull";
 import type { ReadChain } from "../hooks/useReadChain";
+import { useScore } from "../hooks/useScore";
 import { useSubmissions } from "../hooks/useSubmissions";
 import { useSubmitFix } from "../hooks/useSubmitFix";
 import { useTokenBalance } from "../hooks/useTokenBalance";
+import type { TxState } from "../hooks/useTx";
 import type { BountyView } from "../lib/bounties";
 import type { BountyPhase } from "../lib/bountyPhase";
 import type { CommitCheck } from "../lib/commitCheck";
@@ -26,12 +28,14 @@ vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useSubmitFix", () => ({ useSubmitFix: vi.fn() }));
 vi.mock("../hooks/usePull", () => ({ usePull: vi.fn() }));
 vi.mock("../hooks/useCommitCheck", () => ({ useCommitCheck: vi.fn() }));
+vi.mock("../hooks/useScore", () => ({ useScore: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // bounty owner
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // seated reviewer
 const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // hunter, connected
 const USER4: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // hunter who submitted
 const USER5: Address = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // another hunter
+const USER6: Address = "0x976EA74026E726554dB657fA54763abd0C3a0aa9"; // another seated reviewer
 const LINT = 10n ** 18n;
 const SHA_A: Hex = `0x${"a1".repeat(20)}`;
 const SHA_B: Hex = `0x${"b2".repeat(20)}`;
@@ -58,7 +62,7 @@ const BOUNTY: BountyView = {
 };
 
 const PR57 = "https://github.com/acme/vault/pull/57";
-const SUBMITTED: SubmissionView = { id: 1n, hunter: USER4, opened: { commitSha: SHA_A, prUrl: PR57 } };
+const SUBMITTED: SubmissionView = { id: 1n, hunter: USER4, opened: { commitSha: SHA_A, prUrl: PR57, scores: [] } };
 /** The connected hunter's commit, locked as submission #2, its pull request not sent yet. */
 const MINE_LOCKED: SubmissionView = { id: 2n, hunter: USER3 };
 
@@ -84,6 +88,11 @@ const found = (body: string, title = "Cut gas", headSha = HEAD): PullCheck => ({
 const lock = vi.fn();
 const send = vi.fn();
 const recheck = vi.fn();
+const sendScore = vi.fn();
+/** What useScore returns from now on (the review transaction's state). */
+const scoreState = (state: TxState<{ submissionId: bigint; score: number }>) =>
+  vi.mocked(useScore).mockReturnValue({ state, send: sendScore, reset: () => {} });
+const onScored = vi.fn();
 
 function setup(
   p: {
@@ -99,6 +108,10 @@ function setup(
     commitCheck?: CommitCheck | { status: "checking" } | { status: "unreachable"; retry: () => void };
     /** The commit this browser remembers the connected wallet locked. */
     locked?: Hex;
+    /** The seated reviewers' list is still loading. */
+    seatedLoading?: boolean;
+    /** The review transaction's state. */
+    score?: TxState<{ submissionId: bigint; score: number }>;
   } = {},
 ) {
   const pulls: Record<string, PullCheck> = {
@@ -113,7 +126,7 @@ function setup(
   }
   vi.mocked(useSubmissions).mockReturnValue({ submissions: p.submissions ?? [SUBMITTED], isError: false, refetch: () => {} });
   vi.mocked(useBountyReviewers).mockReturnValue({
-    reviewers: p.seated ?? [USER2],
+    reviewers: p.seatedLoading ? undefined : (p.seated ?? [USER2]),
     isLoading: false,
     isError: false,
     refetch: () => {},
@@ -131,13 +144,19 @@ function setup(
     const ref = url === undefined ? undefined : parsePullUrl(url);
     return { ref, check: ref ? pulls[ref.url] : undefined, isChecking: false, recheck };
   });
+  scoreState(p.score ?? { status: "idle" });
   vi.mocked(useCommitCheck).mockImplementation((_, check) => (check === undefined ? undefined : (p.commitCheck ?? { status: "ok" })));
-  render(
+  const ui = (r: ReadChain) => (
     <MemoryRouter>
-      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={read} />
-    </MemoryRouter>,
+      <Submissions bounty={{ ...BOUNTY, ...p.bounty }} phase={p.phase ?? "open"} read={r} onScored={onScored} />
+    </MemoryRouter>
   );
-  return { user: userEvent.setup() };
+  const view = render(ui(read));
+  return {
+    user: userEvent.setup(),
+    /** Renders again, e.g. after scoreState() or with another account. */
+    rerender: (more: Partial<ReadChain> = {}) => view.rerender(ui({ ...read, ...more })),
+  };
 }
 
 const list = () => screen.getByRole("list", { name: "submissions" });
@@ -173,7 +192,7 @@ describe("Submissions", () => {
 
     it("never links to an address that isn't a pull request on the bounty's repository", () => {
       // submit accepts any string when called directly.
-      setup({ submissions: [{ id: 1n, hunter: USER4, opened: { commitSha: SHA_B, prUrl: "https://evil.example/login" } }] });
+      setup({ submissions: [{ id: 1n, hunter: USER4, opened: { commitSha: SHA_B, prUrl: "https://evil.example/login", scores: [] } }] });
 
       const [row] = rows();
       expect(within(row!).queryByRole("link", { name: /evil/ })).not.toBeInTheDocument();
@@ -202,7 +221,7 @@ describe("Submissions", () => {
     it("marks a later submission of the same commit as a copy of the earliest, instead of a verdict", () => {
       const pr58 = "https://github.com/acme/vault/pull/58";
       setup({
-        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: pr58 } }],
+        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: pr58, scores: [] } }],
         pulls: { [pr58]: found(`Fixes #42\n\nwallet ${USER5}`) },
       });
 
@@ -459,6 +478,203 @@ describe("Submissions", () => {
         screen.getByText("Your commit is locked as submission #2, but its pull request wasn't sent before the deadline."),
       ).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "pull request URL" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("scoring", () => {
+    const SCORE_HASH: Hash = `0x${"56".repeat(32)}`;
+    const scored = (...scores: [Address, number][]): SubmissionView => ({
+      ...SUBMITTED,
+      opened: { ...SUBMITTED.opened!, scores: scores.map(([reviewer, score]) => ({ reviewer, score })) },
+    });
+    const asReviewer = { read: { account: USER2 }, seated: [USER2, USER6] };
+    const SECOND: SubmissionView = { id: 2n, hunter: USER5, opened: { commitSha: SHA_B, prUrl: MY_PR, scores: [] } };
+    /** Picks a score on a row and sends it: the score's transaction starts. */
+    const scoreRow = async (user: ReturnType<typeof userEvent.setup>, id: number, label: string, score: number) => {
+      await user.click(within(picker(id)!).getByRole("radio", { name: label }));
+      await user.click(screen.getByRole("button", { name: `Score #${id}: ${score} — final` }));
+    };
+    /** The n-th send's confirmation, as useTx calls it once the receipt holds the score. */
+    const confirm = (n: number) => act(() => (sendScore.mock.calls[n]![3] as () => void)());
+    const picker = (id: number) => screen.queryByRole("group", { name: `Your score for #${id}` });
+
+    it("shows each sent pull request's scores, live: scored 2/3 · 4, 3 · tier 3 · leading", () => {
+      setup({
+        submissions: [scored([USER2, 4], [USER6, 3]), { ...SECOND, opened: { ...SECOND.opened!, scores: [{ reviewer: USER2, score: 1 }] } }],
+        bounty: { winningSubmissionId: 1n, bestScore: 3 },
+      });
+
+      expect(rows()[0]).toHaveTextContent("scored 2/3 · 4, 3 · tier 3 · leading");
+      expect(rows()[1]).toHaveTextContent("scored 1/3 · 1 · no tier yet");
+      expect(rows()[1]).not.toHaveTextContent("leading");
+    });
+
+    it("says winner once the bounty is closed", () => {
+      setup({
+        submissions: [scored([USER2, 4], [USER6, 3])],
+        bounty: { state: 3, winningSubmissionId: 1n, bestScore: 3 },
+        phase: "closed",
+      });
+
+      expect(rows()[0]).toHaveTextContent("scored 2/3 · 4, 3 · tier 3 · winner");
+    });
+
+    it("says no tier yet, scored 0/3, and the burned stake", () => {
+      setup({ submissions: [scored([USER2, 4]), { ...scored(), id: 2n }, { ...scored([USER2, 0], [USER6, 0]), id: 3n }] });
+
+      expect(rows()[0]).toHaveTextContent("scored 1/3 · 4 · no tier yet");
+      expect(within(rows()[1]!).getByText("scored 0/3")).toBeInTheDocument();
+      expect(rows()[2]).toHaveTextContent("scored 2/3 · 0, 0 · scored 0 by most seats, stake burned");
+    });
+
+    it("shows no score line for a locked submission", () => {
+      setup({ submissions: [MINE_LOCKED] });
+
+      expect(rows()[0]).not.toHaveTextContent("scored");
+    });
+
+    it.each(["open", "review"] as const)("offers the picker to a seated reviewer while the bounty is %s", (phase) => {
+      setup({ ...asReviewer, phase });
+
+      expect(picker(1)).toBeInTheDocument();
+    });
+
+    it.each([
+      ["after the review end", { ...asReviewer, phase: "ended" as const }],
+      ["once closed", { ...asReviewer, bounty: { state: 3 }, phase: "closed" as const }],
+      ["to the owner", { read: { account: USER1 }, phase: "review" as const }],
+      ["to a hunter", { read: { account: USER4 }, phase: "review" as const }],
+    ])("offers no picker %s", (_, p) => {
+      setup(p);
+
+      expect(rows()[0]).toHaveTextContent("scored 0/3");
+      expect(picker(1)).not.toBeInTheDocument();
+    });
+
+    it("shows what the reviewer gave instead of the picker", () => {
+      setup({ ...asReviewer, submissions: [scored([USER2, 4])] });
+
+      expect(picker(1)).not.toBeInTheDocument();
+      expect(rows()[0]).toHaveTextContent("scored 1/3 · 4 · no tier yet · you gave 4");
+    });
+
+    it("labels the five choices with the ladder", () => {
+      setup(asReviewer);
+
+      const names = ["0 · stake burned if most agree", "1 · 100 LINT", "2 · 200 LINT", "3 · 300 LINT", "4 · 400 LINT · max"];
+      const radios = within(picker(1)!).getAllByRole("radio");
+      expect(radios).toEqual(names.map((name) => within(picker(1)!).getByRole("radio", { name })));
+    });
+
+    it("needs a pick, then a click that names the score", async () => {
+      const { user } = setup(asReviewer);
+
+      expect(screen.getByRole("button", { name: "Score #1" })).toBeDisabled();
+      await user.click(screen.getByRole("radio", { name: "3 · 300 LINT" }));
+      const send = screen.getByRole("button", { name: "Score #1: 3 — final" });
+      expect(send).toBeEnabled();
+      await user.click(send);
+
+      expect(sendScore).toHaveBeenCalledExactlyOnceWith(3n, 1n, 3, expect.any(Function));
+    });
+
+    it("re-reads the bounty once a score is confirmed, so its leader shows", async () => {
+      const { user } = setup(asReviewer);
+
+      await user.click(screen.getByRole("radio", { name: "4 · 400 LINT · max" }));
+      await user.click(screen.getByRole("button", { name: "Score #1: 4 — final" }));
+      confirm(0);
+
+      expect(onScored).toHaveBeenCalledOnce();
+    });
+
+    it("shows the reviewer guidelines on every picker: the locked commit, and what scores 0", () => {
+      setup(asReviewer);
+
+      expect(picker(1)).toHaveTextContent(
+        "Judge commit a1a1a1a, the one locked. Score 0 a copy of an earlier submission, or a pull request whose description lacks the hunter's wallet.",
+      );
+    });
+
+    it("reminds that copies get 0", () => {
+      setup({
+        ...asReviewer,
+        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: MY_PR, scores: [] } }],
+      });
+
+      expect(picker(2)).toHaveTextContent("Copy of #1: reviewers score copies 0.");
+      expect(picker(1)).not.toHaveTextContent("Copy of");
+    });
+
+    it("hides the picker of every score confirmed in this visit, before the scan has them, and only those", async () => {
+      const { user } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
+
+      await scoreRow(user, 1, "3 · 300 LINT", 3);
+      confirm(0);
+      expect(picker(1)).not.toBeInTheDocument();
+      expect(picker(2)).toBeInTheDocument();
+
+      await scoreRow(user, 2, "1 · 100 LINT", 1);
+      confirm(1);
+      expect(picker(1)).not.toBeInTheDocument();
+      expect(picker(2)).not.toBeInTheDocument();
+    });
+
+    it("offers the picker again to another seated reviewer on the same page", async () => {
+      const { user, rerender } = setup(asReviewer);
+
+      await scoreRow(user, 1, "3 · 300 LINT", 3);
+      confirm(0);
+      rerender({ account: USER6 });
+
+      expect(picker(1)).toBeInTheDocument();
+    });
+
+    it("shows the score's progress under the row being scored, and its proof once done", async () => {
+      const { user, rerender } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
+
+      await scoreRow(user, 2, "1 · 100 LINT", 1);
+      scoreState({ status: "mining", hash: SCORE_HASH });
+      rerender();
+      expect(within(rows()[1]!).getByRole("status")).toHaveTextContent("transaction sent, waiting for the block");
+      expect(within(rows()[0]!).getByRole("status")).toHaveTextContent("");
+
+      scoreState({ status: "success", hash: SCORE_HASH, result: { submissionId: 2n, score: 1 } });
+      confirm(0);
+      rerender();
+      expect(picker(2)).not.toBeInTheDocument();
+      expect(within(rows()[1]!).getByRole("status")).toHaveTextContent("Scored #2: 1.");
+    });
+
+    it("offers to switch network instead of sending", () => {
+      setup({ ...asReviewer, read: { account: USER2, isWrongNetwork: true } });
+
+      expect(within(picker(1)!).getByRole("button", { name: "switch to Hardhat" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Score #1/ })).not.toBeInTheDocument();
+    });
+
+    it("keeps each row's pick to itself", async () => {
+      const { user } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
+
+      await user.click(within(picker(1)!).getByRole("radio", { name: "2 · 200 LINT" }));
+
+      expect(within(picker(1)!).getByRole("radio", { name: "2 · 200 LINT" })).toBeChecked();
+      for (const radio of within(picker(2)!).getAllByRole("radio")) expect(radio).not.toBeChecked();
+    });
+
+    it("shows the score lines but no picker while the seated reviewers load", () => {
+      setup({ ...asReviewer, seatedLoading: true, submissions: [scored([USER6, 2])] });
+
+      expect(rows()[0]).toHaveTextContent("scored 1/3 · 2 · no tier yet");
+      expect(picker(1)).not.toBeInTheDocument();
+    });
+
+    it("disables sending while a score is on its way", async () => {
+      const { user } = setup({ ...asReviewer, score: { status: "mining", hash: SCORE_HASH } });
+
+      await user.click(screen.getByRole("radio", { name: "1 · 100 LINT" }));
+
+      expect(screen.getByRole("button", { name: "Score #1: 1 — final" })).toBeDisabled();
     });
   });
 });

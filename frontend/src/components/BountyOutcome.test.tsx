@@ -62,8 +62,8 @@ const CLOSED: BountyView = {
 const CANCELLED: BountyView = { ...CLOSED, state: 4, reviewersJoined: 1, winningSubmissionId: 0n, bestScore: 0 };
 
 const SUBMISSIONS: SubmissionView[] = [
-  { id: 1n, hunter: USER6, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/57" } },
-  { id: 2n, hunter: USER2, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/58" } },
+  { id: 1n, hunter: USER6, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/57", scores: [] } },
+  { id: 2n, hunter: USER2, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/58", scores: [] } },
   { id: 3n, hunter: USER7 },
 ];
 
@@ -277,6 +277,18 @@ describe("BountyOutcome", () => {
 
       expect(close).toHaveBeenCalledExactlyOnceWith(3n, "openReview");
       expect(onChanged).toHaveBeenCalledOnce();
+    });
+
+    it("says the review is over too when an open bounty is past its review end: end the submissions, then close", () => {
+      setup({ bounty: OPEN, account: USER6, now: OPEN.reviewEnd + 1n });
+
+      expect(
+        screen.getByText(
+          `The review period ended too, on ${formatDate(OPEN.reviewEnd)}: end the submissions, then close the bounty. KeeperHub does both automatically too.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/reviewers finish scoring/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "End submissions" })).toBeInTheDocument();
     });
 
     it("closes a bounty past its review end", async () => {

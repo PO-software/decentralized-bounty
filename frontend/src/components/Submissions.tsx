@@ -1,8 +1,10 @@
+import { type ReactNode, useState } from "react";
 import { type Address, isAddressEqual } from "viem";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
 import { usePull } from "../hooks/usePull";
 import type { ReadChain } from "../hooks/useReadChain";
+import { useScore } from "../hooks/useScore";
 import { useSubmissions } from "../hooks/useSubmissions";
 import { useSubmitFix } from "../hooks/useSubmitFix";
 import type { BountyView } from "../lib/bounties";
@@ -13,24 +15,40 @@ import { type IssueRef, parseIssueUrl } from "../lib/issueUrl";
 import { checkPull } from "../lib/pullCheck";
 import { parsePullUrl, pullLabel, type PullRef, sameRepo } from "../lib/pullUrl";
 import { copyOf, type SubmissionView } from "../lib/submissions";
+import { ScoreLine, ScorePicker } from "./Scoring";
 import styles from "./Submissions.module.css";
 import { LockStep, SendStep } from "./SubmitFix";
 import { TxStatus } from "./TxStatus";
 
 // BountyState.Open: every reviewer seat is taken, so hunters can submit.
 const OPEN = 1;
+const IDLE = { status: "idle" } as const;
 
 /**
- * A bounty's submissions (from its events, each checked against GitHub) and the two steps for
- * a hunter, while the bounty is open on-chain and before its deadline: lock a commit (a wallet
- * that isn't the owner, a reviewer, or a hunter who already locked one), then send its pull request.
+ * A bounty's submissions (from its events, each checked against GitHub, with its scores live) and
+ * the two steps for a hunter, while the bounty is open on-chain and before its deadline: lock a
+ * commit (a wallet that isn't the owner, a reviewer, or a hunter who already locked one), then
+ * send its pull request. A seated reviewer scores each sent pull request once, from the moment
+ * it is sent until the review end, as the contract allows.
  */
-export function Submissions({ bounty, phase, read }: { bounty: BountyView; phase: BountyPhase; read: ReadChain }) {
+export function Submissions({
+  bounty,
+  phase,
+  read,
+  onScored,
+}: {
+  bounty: BountyView;
+  phase: BountyPhase;
+  read: ReadChain;
+  /** After a confirmed score: the bounty's leader (getBounty) may have changed. */
+  onScored: () => void;
+}) {
   const { account } = read;
   const issue = parseIssueUrl(bounty.issueUrl);
   const { submissions, isError, refetch } = useSubmissions(read, bounty.id);
   const seated = useBountyReviewers(read, bounty.id);
   const fix = useSubmitFix(read);
+  const scoring = useScore(read);
 
   const is = (address: Address) => account !== undefined && isAddressEqual(address, account);
   const isOwner = is(bounty.owner);
@@ -41,6 +59,15 @@ export function Submissions({ bounty, phase, read }: { bounty: BountyView; phase
   const canLock =
     takesSubmissions && !isOwner && seated.reviewers !== undefined && !isReviewer && submissions !== undefined && mine === undefined;
   const unsent = mine !== undefined && mine.opened === undefined;
+  // review() takes scores while the bounty is open or in review on-chain, until its review end.
+  const takesScores = isReviewer && (phase === "open" || phase === "review");
+  const scoreBusy = scoring.state.status === "wallet" || scoring.state.status === "mining";
+  // The submission whose score was sent last: its row shows the transaction.
+  const [target, setTarget] = useState<bigint>();
+  // Scores confirmed in this visit, by wallet: their pickers go before the event scan has them
+  // (a lagging node can take a while), so a second score can't be sent and revert.
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const scoreKey = (wallet: Address | undefined, submissionId: bigint) => `${wallet ?? ""}:${submissionId}`;
 
   return (
     <>
@@ -56,15 +83,58 @@ export function Submissions({ bounty, phase, read }: { bounty: BountyView; phase
         <p className={styles.muted}>No submission yet.</p>
       ) : (
         <ul className={styles.list} aria-label="submissions">
-          {submissions.map((submission) => (
-            <SubmissionRow
-              key={submission.id.toString()}
-              submission={submission}
-              copy={copyOf(submissions, submission)}
-              issue={issue}
-              isYou={is(submission.hunter)}
-            />
-          ))}
+          {submissions.map((submission) => {
+            const copy = copyOf(submissions, submission);
+            const yours = submission.opened?.scores.find(({ reviewer }) => is(reviewer))?.score;
+            const leads = bounty.bestScore > 0 && bounty.winningSubmissionId === submission.id;
+            const { opened } = submission;
+            const canScore =
+              takesScores && opened !== undefined && yours === undefined && !confirmed.includes(scoreKey(account, submission.id));
+            const isTarget = target === submission.id;
+            return (
+              <SubmissionRow
+                key={submission.id.toString()}
+                submission={submission}
+                copy={copy}
+                issue={issue}
+                isYou={is(submission.hunter)}
+                seats={bounty.reviewerSeats}
+                lead={leads ? (phase === "closed" ? "winner" : "leading") : undefined}
+                yours={yours}
+                picker={
+                  canScore &&
+                  opened && (
+                    <ScorePicker
+                      submissionId={submission.id}
+                      commitSha={opened.commitSha}
+                      ladder={bounty.rewardLadder}
+                      copy={copy}
+                      busy={scoreBusy}
+                      read={read}
+                      onSend={(score) => {
+                        setTarget(submission.id);
+                        void scoring.send(bounty.id, submission.id, score, () => {
+                          setConfirmed((keys) => [...keys, scoreKey(account, submission.id)]);
+                          onScored();
+                        });
+                      }}
+                    />
+                  )
+                }
+                status={
+                  // Kept once done, so the proof stays on screen; rendered with the picker so it is announced.
+                  isReviewer &&
+                  (canScore || isTarget) && (
+                    <TxStatus
+                      state={isTarget ? scoring.state : IDLE}
+                      chainId={read.chainId}
+                      success={({ submissionId, score }) => `Scored #${submissionId}: ${score}.`}
+                    />
+                  )
+                }
+              />
+            );
+          })}
         </ul>
       )}
 
@@ -130,12 +200,26 @@ function SubmissionRow({
   copy,
   issue,
   isYou,
+  seats,
+  lead,
+  yours,
+  picker,
+  status,
 }: {
   submission: SubmissionView;
   /** The earliest submission of the same commit, when this one is a later copy. */
   copy?: bigint;
   issue?: IssueRef;
   isYou: boolean;
+  /** The bounty's reviewer seats: a tier needs more than half of them. */
+  seats: number;
+  lead?: "leading" | "winner";
+  /** The connected reviewer's own score of it. */
+  yours?: number;
+  /** The connected reviewer's score picker, when they can still score it. */
+  picker?: ReactNode;
+  /** The connected reviewer's score transaction for this submission. */
+  status?: ReactNode;
 }) {
   const { opened } = submission;
   const ref = opened ? pullOnRepo(opened.prUrl, issue) : undefined;
@@ -150,7 +234,12 @@ function SubmissionRow({
       {opened === undefined ? (
         <span className={styles.facts}>locked, pull request not sent yet</span>
       ) : (
-        <OpenedFacts submission={{ hunter: submission.hunter, ...opened }} pullRef={ref} check={pull.check} copy={copy} issue={issue} />
+        <>
+          <OpenedFacts submission={{ hunter: submission.hunter, ...opened }} pullRef={ref} check={pull.check} copy={copy} issue={issue} />
+          <ScoreLine scores={opened.scores} seats={seats} lead={lead} yours={yours} />
+          {picker}
+          {status}
+        </>
       )}
     </li>
   );
