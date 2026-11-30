@@ -723,9 +723,9 @@ flowchart TB
         Comp["components/* (BountyOutcome, Submissions, Scoring…)"]
     end
     subgraph Hooks["Hooks layer"]
-        HB["useBounties / useBounty"]
-        HG["useGithubPr / useGithubIssue"]
-        HW["useBountyActions (writes)"]
+        HB["useBounties / useSubmissions / useHistory…"]
+        HG["usePull / useIssue"]
+        HW["one write hook per action: useJoinBounty, useSubmitFix, useScore, useClaim… (on useTx)"]
     end
     subgraph Data["Data layer"]
         DC["contracts/ (ABIs + addresses per chain)"]
@@ -740,9 +740,9 @@ flowchart TB
     HW --> DC
 ```
 
-- **Current state** (bounties, seats, submissions, scores) is read with **view functions**
-  (batched via multicall).
-- **History and scores** come from **events**, read by **one shared scan**: a single
+- **Current state** (each bounty's state, seats taken, dates, rewards and leader) is read with
+  **view functions** (`getBounty`, batched via multicall).
+- **Who did what** (the seated reviewers, submissions, scores, history) comes from **events**, read by **one shared scan**: a single
   `getLogs` per 10,000-block slice (Infura's range limit) for the Shop and the BountyManager
   together, from the earlier deployment block. Every page section (bounty list, reviewers,
   submissions, shares, history) filters that scan in memory; dates come from each log's
@@ -1028,7 +1028,7 @@ What the contract review will look for:
 
 ## 10. Suggested schedule
 
-**Where things stand (2026-11-26).**
+**Where things stand (2026-11-30).**
 - **Done:** LintToken, Shop, the reviewer pool, the bounty rules, `createBounty`,
   `reviewerJoinBounty`, the two-step submission (`preRegisterSubmission`, `submit`) and `review`
   (the tier rule, with the winner and the stakes to burn kept at each score), the closing
@@ -1037,9 +1037,11 @@ What the contract review will look for:
   tests; the frontend's list, bounty and create pages (join, the two
   submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
   left to claim, the LINT history; the balance also in the header) and the admin page; scoring
-  on the bounty page (2026-11-30). Reputation was dropped (2026-11-30, §4.9).
-- **Next:** in the contract, leaving and cancelling. Then KeeperHub, CI/CD, and the Sepolia
-  and Vercel deployments.
+  on the bounty page. Reputation was dropped (§4.9). CI/CD (§6.5): GitHub Actions, the frontend
+  on Vercel at https://decentralized-bounty.vercel.app, deployed once CI passes on `main`. The
+  KeeperHub workflow is built and its cancel path tested on Sepolia.
+- **Next:** in the contract, leaving and cancelling. KeeperHub's full-path test and turning its
+  schedule on; a first real run of the contract deploy workflow.
 
 | Week | Project author (Solidity) | Claude |
 |---|---|---|

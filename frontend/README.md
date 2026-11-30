@@ -179,19 +179,23 @@ src/
                (issue, pull request), formatting, errors, explorer links, event reads
                (purchases, reviewers, bounties, submissions, the wallet's history), the
                commitment hash, copies, the remembered locked commit, the simulated submit,
-               the claims (amounts, dry runs) and the closing step
-  hooks/       wagmi / TanStack Query access: useReadChain, useShopReads, useBuyTokens,
+               the scores (the contract's tier and burn rules), the claims (amounts, dry runs)
+               and the closing step
+  hooks/       wagmi / TanStack Query access: useReadChain, useEvents (the shared event
+               scan), useShopReads, useBuyTokens,
                useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
-               useSubmitFix (lock, then send), useCommitCheck (simulated submit), useShare,
-               useMyShares, useClaim, useCloseBounty
+               useSubmitFix (lock, then send), useCommitCheck (simulated submit), useScore,
+               useShare, useMyShares, useClaim, useCloseBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
                IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
-               flagged), SubmitFix (step 1: lock the commit, step 2: send the pull request)
+               flagged), Scoring (a submission's score line and the reviewer's score picker),
+               SubmitFix (step 1: lock the commit, step 2: send the pull request),
+               BountyOutcome (the next closing step, the result and your share), ClaimButton
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

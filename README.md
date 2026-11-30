@@ -119,9 +119,10 @@ things stand).
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
   admin page. Run it locally with [frontend/README.md](frontend/README.md).
 - **Closing:** a KeeperHub workflow (tested on Sepolia), and the app's close button.
-- **CI/CD:** the workflows above; the GitHub and Vercel setup is still to do.
-- **Next:** leaving and cancelling, the Vercel deployment. Reviewer reputation was dropped
-  (known limit, ARCHITECTURE §9).
+- **CI/CD:** the workflows above; GitHub and Vercel are set up, and the frontend is live at
+  https://decentralized-bounty.vercel.app (deployed once CI passes on `main`).
+- **Next:** leaving and cancelling. Reviewer reputation was dropped (known limit,
+  ARCHITECTURE §9).
 
 ## License
 
