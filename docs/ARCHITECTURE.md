@@ -1047,7 +1047,7 @@ What the contract review will look for:
   (the tier rule, with the winner and the stakes to burn kept at each score), the closing
   (`openReview`, `finalize` with the result and the burn, `nextReviewable()`,
   `nextFinalizable()`), the submission cap and the three claims, the role exclusions, the
-  shop's pause and disabled renouncing (author), with 297 contract tests; the frontend's list, bounty and create pages (join, the two
+  shop's pause and disabled renouncing (author), with 300 contract tests; the frontend's list, bounty and create pages (join, the two
   submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
   left to claim, the LINT history; the balance also in the header) and the admin page; scoring
   on the bounty page. Reputation was dropped (§4.9). CI/CD (§6.5): one GitHub Actions workflow,

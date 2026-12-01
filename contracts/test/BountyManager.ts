@@ -1036,6 +1036,17 @@ describe("BountyManager", async () => {
       );
     });
 
+    it("reverts with NotAuthorizedReviewer for a reviewer removed from the pool", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithBountyAndReviewers);
+      await bountyManager.write.removeReviewerFromWhitelist([USER3], { account: admin.account });
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.reviewerJoinBounty([1n], { account: user3.account }),
+        bountyManager,
+        "NotAuthorizedReviewer",
+      );
+    });
+
     it("reverts with ReviewerAlreadyJoined for a second seat", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithBountyAndReviewers);
       await bountyManager.write.reviewerJoinBounty([1n], { account: user3.account });
@@ -1435,6 +1446,18 @@ describe("BountyManager", async () => {
   describe("review", () => {
     it("emits SubmissionReviewed with the reviewer, bounty, submission id and score", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.review([1n, 1n, 3], { account: user3.account }),
+        bountyManager,
+        "SubmissionReviewed",
+        [USER3, 1n, 1n, 3],
+      );
+    });
+
+    it("still takes the score of a seated reviewer removed from the pool since: the seat stays", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await bountyManager.write.removeReviewerFromWhitelist([USER3], { account: admin.account });
 
       await viem.assertions.emitWithArgs(
         bountyManager.write.review([1n, 1n, 3], { account: user3.account }),
@@ -2518,6 +2541,16 @@ describe("BountyManager", async () => {
       await close(bountyManager);
 
       const received = await paid(token, USER5, () => bountyManager.write.reviewerBountyClaim([1n], { account: user5.account }));
+      assert.equal(received, FEE);
+    });
+
+    it("pays the full fee to a seated reviewer removed from the pool since", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(bountyManager, 1n, [2, 2, 2]);
+      await bountyManager.write.removeReviewerFromWhitelist([USER3], { account: admin.account });
+      await close(bountyManager);
+
+      const received = await paid(token, USER3, () => bountyManager.write.reviewerBountyClaim([1n], { account: user3.account }));
       assert.equal(received, FEE);
     });
 
