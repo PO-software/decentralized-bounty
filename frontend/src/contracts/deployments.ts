@@ -9,10 +9,10 @@ export const deployments = {
     bountyManagerDeployBlock: 2n,
   },
   11155111: {
-    shop: "0x2Eb3De253ee6FE5238f2B2a11d4B6C20e4BCe8e3",
-    lintToken: "0xae019dCCA2488384F1107eC02ED79F39fA66859C",
-    bountyManager: "0x38AE7A50a434E91D62d05f31639dA8f660D3bc73",
-    shopDeployBlock: 12249755n,
-    bountyManagerDeployBlock: 12249760n,
+    shop: "0xA2b93AeAC1Dbc73EcbB9F0463c757701B43c51F1",
+    lintToken: "0xB141fA60C3202FC6d8c0b6526F047E2bE69bEA05",
+    bountyManager: "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41",
+    shopDeployBlock: 12250697n,
+    bountyManagerDeployBlock: 12250702n,
   },
 } as const;

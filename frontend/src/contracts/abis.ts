@@ -5,7 +5,7 @@ export const shopAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "owner",
+        "name": "owner_",
         "type": "address"
       }
     ],
@@ -713,7 +713,7 @@ export const bountyManagerAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "owner",
+        "name": "owner_",
         "type": "address"
       },
       {
