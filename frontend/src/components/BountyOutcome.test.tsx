@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Address, Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -172,15 +172,13 @@ describe("BountyOutcome", () => {
     expect(claimButton).not.toHaveBeenCalled();
   });
 
-  it("says no winner, and gives the owner the whole max reward back", () => {
+  it("says no winner, and gives the owner the whole max reward back", async () => {
     setup({ bounty: { ...CLOSED, winningSubmissionId: 0n, bestScore: 0 }, account: USER1 });
 
-    expect(
-      screen.getByText(
-        "No winner: no pull request had more than half of the seats score it 1 or more. The owner gets the whole max reward back.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("No winner: the owner gets the whole max reward back.")).toBeInTheDocument();
     expect(screen.getByText("back from the max reward: 400 LINT")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Why no winner" }));
+    expect(screen.getByText("No pull request had more than half of the seats score it 1 or more.")).toBeInTheDocument();
   });
 
   it("shows a claimed share with its date and proof", () => {
@@ -223,6 +221,24 @@ describe("BountyOutcome", () => {
     setup({ shares: { [USER2]: { view: { status: { status: "refused", message: "This submission doesn't exist." } } } } });
 
     expect(screen.getByRole("alert")).toHaveTextContent("This submission doesn't exist.");
+  });
+
+  it("gives the result and the share their own boxes", () => {
+    setup();
+
+    expect(within(screen.getByRole("region", { name: "Result" })).getByText("#2 by 0x3C4…3BC won tier 2 · 200 LINT")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Your share · hunter, submission #2" })).getByText(
+        "reward 200 LINT + stake back 5 LINT = 205 LINT",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("asks a visitor without a wallet to connect, in the result's box", () => {
+    setup({ account: null });
+
+    expect(within(screen.getByRole("region", { name: "Result" })).getByText("Connect your wallet to see your share.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Your share/ })).not.toBeInTheDocument();
   });
 
   it("asks a visitor without a wallet to connect, with the result above", () => {
@@ -269,6 +285,14 @@ describe("BountyOutcome", () => {
     const OPEN: BountyView = { ...CLOSED, state: 1, winningSubmissionId: 0n, bestScore: 0 };
     const IN_REVIEW: BountyView = { ...OPEN, state: 2 };
 
+    it("gives the next step its own box", () => {
+      setup({ bounty: OPEN, account: USER6, now: OPEN.deadline + 1n });
+
+      const step = screen.getByRole("region", { name: "Next step" });
+      expect(within(step).getByText(`Submissions closed on ${formatDate(OPEN.deadline)}.`)).toBeInTheDocument();
+      expect(within(step).getByRole("button", { name: "End submissions" })).toBeInTheDocument();
+    });
+
     it("ends the submissions of an open bounty past its deadline, then reads the bounties again", async () => {
       const { onChanged } = setup({ bounty: OPEN, account: USER6, now: OPEN.deadline + 1n });
 
@@ -279,9 +303,10 @@ describe("BountyOutcome", () => {
       expect(onChanged).toHaveBeenCalledOnce();
     });
 
-    it("says the review is over too when an open bounty is past its review end: end the submissions, then close", () => {
+    it("says the review is over too when an open bounty is past its review end: end the submissions, then close", async () => {
       setup({ bounty: OPEN, account: USER6, now: OPEN.reviewEnd + 1n });
 
+      await userEvent.click(screen.getByRole("button", { name: "About this step" }));
       expect(
         screen.getByText(
           `The review period ended too, on ${formatDate(OPEN.reviewEnd)}: end the submissions, then close the bounty. KeeperHub does both automatically too.`,
@@ -295,6 +320,8 @@ describe("BountyOutcome", () => {
       setup({ bounty: IN_REVIEW, account: USER6, now: IN_REVIEW.reviewEnd + 1n });
 
       expect(screen.getByText(`The review ended on ${formatDate(IN_REVIEW.reviewEnd)}.`)).toBeInTheDocument();
+      expect(screen.queryByText(/Closing makes the result final/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "About this step" }));
       expect(
         screen.getByText("Closing makes the result final and burns the lost stakes. KeeperHub does it automatically too."),
       ).toBeInTheDocument();
@@ -337,7 +364,7 @@ describe("BountyOutcome", () => {
 
       setup({ bounty: IN_REVIEW, account: null, now: IN_REVIEW.reviewEnd + 1n });
       expect(screen.getByText(`The review ended on ${formatDate(IN_REVIEW.reviewEnd)}.`)).toBeInTheDocument();
-      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Close this bounty" })).not.toBeInTheDocument();
     });
   });
 });

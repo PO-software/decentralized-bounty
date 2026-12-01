@@ -5,6 +5,7 @@ import { BountyTimeline } from "../components/BountyTimeline";
 import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
 import { ReviewerSeats } from "../components/ReviewerSeats";
+import { Section } from "../components/Section";
 import { Submissions } from "../components/Submissions";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
@@ -60,94 +61,100 @@ export function BountyPage() {
   const ref = parseIssueUrl(bounty.issueUrl);
 
   return (
-    <section className={styles.card}>
-      <p className={styles.back}>
-        <Link to="/">← Bounties</Link>
-      </p>
-      <h1 className={styles.title}>
-        <span className={styles.muted}>#{bounty.id.toString()}</span> <IssueTitle url={bounty.issueUrl} />{" "}
-        <PhaseBadge phase={phase} />
-      </h1>
-      <p className={styles.meta}>
-        {/* Anyone can store any string through the contract: link only to a real GitHub issue. */}
-        {ref ? (
-          <a href={ref.url} target="_blank" rel="noreferrer">
-            {issueLabel(ref)} ↗
-          </a>
-        ) : (
-          <span className={styles.address}>{bounty.issueUrl}</span>
-        )}
-        {" · by "}
-        <span className={styles.address}>{bounty.owner}</span>
-        {" · "}
-        <span>created {formatDateTime(bounty.createdAt)}</span>
-      </p>
+    <div className={styles.stack}>
+      <section className={`${styles.card} ${styles.header}`} data-phase={phase}>
+        <p className={styles.back}>
+          <Link to="/">← Bounties</Link>
+        </p>
+        <h1 className={styles.title}>
+          <span className={styles.muted}>#{bounty.id.toString()}</span> <IssueTitle url={bounty.issueUrl} />{" "}
+          <PhaseBadge phase={phase} />
+        </h1>
+        <p className={styles.meta}>
+          {/* Anyone can store any string through the contract: link only to a real GitHub issue. */}
+          {ref ? (
+            <a href={ref.url} target="_blank" rel="noreferrer">
+              {issueLabel(ref)} ↗
+            </a>
+          ) : (
+            <span className={styles.address}>{bounty.issueUrl}</span>
+          )}
+          {" · by "}
+          <span className={styles.address}>{bounty.owner}</span>
+          {" · "}
+          <span>created {formatDateTime(bounty.createdAt)}</span>
+        </p>
+      </section>
 
       {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
       <BountyOutcome key={`outcome-${bounty.id}`} bounty={bounty} phase={phase} read={read} now={now} onChanged={refetch} />
 
-      <h2 className={styles.section}>Rewards</h2>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              {TIER_NAMES.map((name) => (
-                <th key={name} scope="col">
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              {bounty.rewardLadder.map((reward, i) => (
-                <td key={TIER_NAMES[i]} className={styles.reward}>
-                  {formatToken(reward)} LINT
+      <Section title="Rewards">
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                {TIER_NAMES.map((name) => (
+                  <th key={name} scope="col">
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                {bounty.rewardLadder.map((reward, i) => (
+                  <td key={TIER_NAMES[i]} className={styles.reward}>
+                    {formatToken(reward)} LINT
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Reviewers">
+        <div className={styles.tableWrap}>
+          {/* Three of the rewards table's four column widths, so they line up under its tiers. */}
+          <table className={`${styles.table} ${styles.threeColumns}`}>
+            <thead>
+              <tr>
+                <th scope="col">joined</th>
+                <th scope="col">fee per reviewer</th>
+                <th scope="col">fees in total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  {bounty.reviewersJoined} / {bounty.reviewerSeats}
                 </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                <td className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</td>
+                <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewerSeats))} LINT</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
+        <ReviewerSeats key={`seats-${bounty.id}`} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
+      </Section>
 
-      <h2 className={styles.section}>Reviewers</h2>
-      <div className={styles.tableWrap}>
-        {/* Three of the rewards table's four column widths, so they line up under its tiers. */}
-        <table className={`${styles.table} ${styles.threeColumns}`}>
-          <thead>
-            <tr>
-              <th scope="col">joined</th>
-              <th scope="col">fee per reviewer</th>
-              <th scope="col">fees in total</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                {bounty.reviewersJoined} / {bounty.reviewerSeats}
-              </td>
-              <td className={styles.reward}>{formatToken(bounty.reviewerFee)} LINT</td>
-              <td className={styles.reward}>{formatToken(bounty.reviewerFee * BigInt(bounty.reviewerSeats))} LINT</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      {/* Keyed by bounty: moving to another bounty starts with fresh transaction states. */}
-      <ReviewerSeats key={`seats-${bounty.id}`} bounty={bounty} phase={phase} read={read} onJoined={refetch} />
+      <Section title="Timeline">
+        <BountyTimeline
+          createdAt={bounty.createdAt}
+          registrationEnd={bounty.registrationEnd}
+          deadline={bounty.deadline}
+          reviewEnd={bounty.reviewEnd}
+          now={now}
+          phase={phase}
+          seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
+        />
+      </Section>
 
-      <h2 className={styles.section}>Timeline</h2>
-      <BountyTimeline
-        createdAt={bounty.createdAt}
-        registrationEnd={bounty.registrationEnd}
-        deadline={bounty.deadline}
-        reviewEnd={bounty.reviewEnd}
-        now={now}
-        phase={phase}
-        seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
-      />
-
-      <h2 className={styles.section}>Submissions</h2>
-      <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} onScored={refetch} />
-    </section>
+      <Section title="Submissions">
+        <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} onScored={refetch} />
+      </Section>
+    </div>
   );
 }

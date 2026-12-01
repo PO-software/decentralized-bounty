@@ -1,0 +1,41 @@
+/*
+ * A bounty's status colors, set on any element that carries its phase (data-phase): the badge,
+ * a bounty list row, the bounty page's top box. --phase-ink also draws the rows' and box's stripe.
+ */
+[data-phase="reviewers-join"] {
+  --phase-ink: var(--warn-text);
+  --phase-border: var(--warn-border);
+  --phase-bg: var(--warn-bg);
+}
+
+[data-phase="open"] {
+  --phase-ink: var(--success-text);
+  --phase-border: var(--success-border);
+  --phase-bg: var(--success-bg);
+}
+
+[data-phase="review"] {
+  --phase-ink: var(--info-text);
+  --phase-border: var(--info-border);
+  --phase-bg: var(--info-bg);
+}
+
+/* Over, waiting for someone to close it: white. */
+[data-phase="ended"] {
+  --phase-ink: var(--text);
+  --phase-border: var(--field-border);
+  --phase-bg: transparent;
+}
+
+/* Finished: grey, so it reads as done. */
+[data-phase="closed"] {
+  --phase-ink: var(--muted);
+  --phase-border: var(--field-border);
+  --phase-bg: transparent;
+}
+
+[data-phase="cancelled"] {
+  --phase-ink: var(--error-text);
+  --phase-border: var(--error-border);
+  --phase-bg: var(--error-bg);
+}

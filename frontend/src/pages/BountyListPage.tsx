@@ -93,13 +93,12 @@ export function BountyListPage() {
               const when = timing(row, now);
               return (
                 <li key={bounty.id.toString()}>
-                  <Link to={`/bounties/${bounty.id}`} className={styles.row}>
+                  <Link to={`/bounties/${bounty.id}`} className={styles.row} data-phase={row.phase}>
                     <span className={styles.id}>#{bounty.id.toString()}</span>
                     <span className={styles.main}>
                       <span className={styles.title}>
                         <IssueTitle url={bounty.issueUrl} />
-                      </span>{" "}
-                      <PhaseBadge phase={row.phase} />
+                      </span>
                       <span className={styles.facts}>
                         {ref ? issueLabel(ref) : bounty.issueUrl}
                         {` · ${bounty.reviewersJoined}/${bounty.reviewerSeats} reviewers · fee `}
@@ -108,7 +107,11 @@ export function BountyListPage() {
                         {when && ` · ${when}`}
                       </span>
                     </span>
+                    {/* The status on top of the right column, where the eye lands first after the title. */}
                     <span className={styles.prize}>
+                      <span className={styles.status}>
+                        <PhaseBadge phase={row.phase} />
+                      </span>
                       <span className={styles.prizeLabel}>up to </span>
                       <span className={styles.prizeAmount}>{formatToken(bounty.rewardLadder[3])} LINT</span>
                     </span>

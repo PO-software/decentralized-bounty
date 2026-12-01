@@ -8,6 +8,7 @@ import type { BountyView } from "../lib/bounties";
 import type { BountyPhase } from "../lib/bountyPhase";
 import { formatToken } from "../lib/format";
 import { TxStatus } from "./TxStatus";
+import { Info } from "./Info";
 import styles from "./ReviewerSeats.module.css";
 
 /**
@@ -70,8 +71,8 @@ export function ReviewerSeats({
       {canOffer && (
         <div className={styles.join}>
           <p className={styles.offer}>
-            Take one of the {freeSeats} free seats: joining locks no LINT. You earn the {formatToken(bounty.reviewerFee)}{" "}
-            LINT fee for scoring the submissions.
+            Take one of the {freeSeats} free seats and earn the {formatToken(bounty.reviewerFee)} LINT fee.
+            <Info label="About reviewer seats">Joining locks no LINT: you earn the fee for scoring the submissions.</Info>
           </p>
           {read.isWrongNetwork ? (
             <button type="button" className={styles.button} onClick={read.switchToDefault}>

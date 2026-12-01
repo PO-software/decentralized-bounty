@@ -20,6 +20,7 @@ import type { PullCheck } from "../lib/github";
 import { rememberLockedCommit } from "../lib/lockedCommit";
 import { parsePullUrl } from "../lib/pullUrl";
 import type { SubmissionView } from "../lib/submissions";
+import { shortAddress } from "../lib/format";
 import { Submissions } from "./Submissions";
 
 vi.mock("../hooks/useSubmissions", () => ({ useSubmissions: vi.fn() }));
@@ -160,7 +161,15 @@ function setup(
 }
 
 const list = () => screen.getByRole("list", { name: "submissions" });
-const rows = () => within(list()).getAllByRole("listitem");
+/** The submissions themselves, not the score boxes listed inside each. */
+const rows = () => within(list()).getAllByRole("listitem").filter((item) => item.parentElement === list());
+/** What a row's scoring block says under a label ("Reviewer scores", "Tier"). */
+const stat = (row: HTMLElement, term: string) => within(row).getByText(term, { selector: "dt" }).nextElementSibling?.textContent;
+/** A row's score boxes, one per seat in the order the scores came, "" for a seat yet to score. */
+const boxes = (row: HTMLElement) =>
+  within(within(row).getByRole("list", { name: /^scores/ }))
+    .getAllByRole("listitem")
+    .map((box) => box.textContent);
 const hashField = () => screen.getByRole("textbox", { name: "commit hash" });
 const lockButton = () => screen.getByRole("button", { name: "lock my commit" });
 const prField = () => screen.getByRole("textbox", { name: "pull request URL" });
@@ -175,12 +184,13 @@ describe("Submissions", () => {
   });
 
   describe("list", () => {
-    it("shows each submission's id, hunter, pull request, commit and check result", () => {
+    it("shows each submission's id, pull request title, hunter, links and check result", () => {
       setup();
 
       const [row] = rows();
       expect(row).toHaveTextContent("#1");
-      expect(row).toHaveTextContent(USER4);
+      expect(within(row!).getByText("Cut gas")).toBeInTheDocument();
+      expect(within(row!).getByTitle(USER4)).toHaveTextContent(shortAddress(USER4));
       expect(within(row!).getByRole("link", { name: "acme/vault#57 ↗" })).toHaveAttribute("href", PR57);
       expect(within(row!).getByRole("link", { name: "a1a1a1a" })).toHaveAttribute(
         "href",
@@ -215,7 +225,8 @@ describe("Submissions", () => {
       setup({ submissions: [SUBMITTED, { id: 2n, hunter: USER5 }] });
 
       expect(rows()[1]).toHaveTextContent("#2");
-      expect(rows()[1]).toHaveTextContent("locked, pull request not sent yet");
+      expect(within(rows()[1]!).getByText("locked")).toBeInTheDocument();
+      expect(rows()[1]).toHaveTextContent("pull request not sent yet");
     });
 
     it("marks a later submission of the same commit as a copy of the earliest, instead of a verdict", () => {
@@ -233,7 +244,7 @@ describe("Submissions", () => {
     it("marks the connected wallet's submission", () => {
       setup({ read: { account: USER4 } });
 
-      expect(rows()[0]).toHaveTextContent(`${USER4} (you)`);
+      expect(rows()[0]).toHaveTextContent(`${shortAddress(USER4)} (you)`);
     });
 
     it("says when no fix is submitted yet", () => {
@@ -266,18 +277,38 @@ describe("Submissions", () => {
       );
     });
 
-    it("warns, before anything is locked, that the commit is final and the stake comes back only once the pull request is sent", () => {
-      setup();
+    it("warns, before anything is locked, that the commit is final, and keeps the stake's rule in a bubble", async () => {
+      const { user } = setup();
+
+      expect(screen.getByRole("note")).toHaveTextContent(
+        "This commit is final: your pull request's latest commit must be this one. If it's already public, make a new commit first.",
+      );
+      expect(screen.getByText(/^Lock 5 LINT as your stake/)).toBeInTheDocument();
+      expect(screen.queryByText(/unless reviewers score your fix 0/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "About the stake" }));
 
       expect(
         screen.getByText(
-          "This commit is final: your pull request's latest commit must be this one. If it's already public, make a new commit first.",
+          "You get it back when the bounty closes, once your pull request is sent, unless reviewers score your fix 0.",
         ),
       ).toBeInTheDocument();
+    });
+
+    it("keeps how to lock a commit, and the wallet's two prompts, in bubbles", async () => {
+      const { user } = setup();
+
+      expect(screen.queryByText(/git rev-parse HEAD/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/approve the 5 LINT/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "How to lock your commit" }));
+      expect(screen.getByText(/Commit your fix but don't push it yet\. Paste the commit's hash/)).toHaveTextContent(
+        "Commit your fix but don't push it yet. Paste the commit's hash (git rev-parse HEAD). Only a fingerprint of it and your wallet goes on-chain: nobody can take your fix once it's locked.",
+      );
+
+      await user.click(screen.getByRole("button", { name: "About the wallet prompts" }));
       expect(
-        screen.getByText(
-          "Lock 5 LINT as your stake. You get it back when the bounty closes, once your pull request is sent, unless reviewers score your fix 0.",
-        ),
+        screen.getByText("Your wallet asks you to approve the 5 LINT first (unless you already did), then to lock your commit."),
       ).toBeInTheDocument();
     });
 
@@ -321,11 +352,20 @@ describe("Submissions", () => {
     it("offers step 2 from the events alone, with nothing remembered", () => {
       setup(withMine);
 
-      expect(screen.getByText("Send it here before pushing anything else to it.")).toBeInTheDocument();
+      expect(screen.getByRole("note")).toHaveTextContent("Send it here before pushing anything else to it.");
 
       expect(screen.getByText("step 2 of 2")).toBeInTheDocument();
       expect(screen.getByText("Your commit is locked as submission #2.")).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the cost of sending in a bubble", async () => {
+      const { user } = setup(withMine);
+
+      expect(screen.queryByText(/One transaction, no stake/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "About sending" }));
+
+      expect(screen.getByText("One transaction, no stake: you locked it in step 1.")).toBeInTheDocument();
     });
 
     it("checks the pull request and the commit, then sends it", async () => {
@@ -384,7 +424,7 @@ describe("Submissions", () => {
       const retry = vi.fn();
       const { user } = setup({ ...withMine, commitCheck: { status: "unreachable", retry } });
       await user.type(prField(), MY_PR);
-      expect(screen.getByText(/Couldn't ask the contract about this commit/)).toBeInTheDocument();
+      expect(screen.getByText(/Couldn't ask the contract about this commit/).closest("[role=note]")).not.toBeNull();
       expect(sendButton()).toBeDisabled();
 
       await user.click(screen.getByRole("button", { name: "try again" }));
@@ -406,7 +446,7 @@ describe("Submissions", () => {
 
       await user.type(prField(), MY_PR);
 
-      expect(screen.getByText(/Couldn't check the pull request on GitHub/)).toBeInTheDocument();
+      expect(screen.getByText(/Couldn't check the pull request on GitHub/).closest("[role=note]")).not.toBeNull();
       expect(screen.queryByRole("textbox", { name: "commit to judge" })).not.toBeInTheDocument();
       expect(useCommitCheck).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ commitSha: SHA_D }));
       await user.click(sendButton());
@@ -491,22 +531,47 @@ describe("Submissions", () => {
     const SECOND: SubmissionView = { id: 2n, hunter: USER5, opened: { commitSha: SHA_B, prUrl: MY_PR, scores: [] } };
     /** Picks a score on a row and sends it: the score's transaction starts. */
     const scoreRow = async (user: ReturnType<typeof userEvent.setup>, id: number, label: string, score: number) => {
-      await user.click(within(picker(id)!).getByRole("radio", { name: label }));
+      await user.selectOptions(scoreSelect(id), label);
       await user.click(screen.getByRole("button", { name: `Score #${id}: ${score} — final` }));
     };
     /** The n-th send's confirmation, as useTx calls it once the receipt holds the score. */
     const confirm = (n: number) => act(() => (sendScore.mock.calls[n]![3] as () => void)());
     const picker = (id: number) => screen.queryByRole("group", { name: `Your score for #${id}` });
+    const scoreSelect = (id: number) => within(picker(id)!).getByRole("combobox", { name: `Your score for #${id}` });
 
-    it("shows each sent pull request's scores, live: scored 2/3 · 4, 3 · tier 3 · leading", () => {
+    it("shows each sent pull request's scores, live: a box per seat, its tier, and the leader with its reward", () => {
       setup({
         submissions: [scored([USER2, 4], [USER6, 3]), { ...SECOND, opened: { ...SECOND.opened!, scores: [{ reviewer: USER2, score: 1 }] } }],
         bounty: { winningSubmissionId: 1n, bestScore: 3 },
       });
 
-      expect(rows()[0]).toHaveTextContent("scored 2/3 · 4, 3 · tier 3 · leading");
-      expect(rows()[1]).toHaveTextContent("scored 1/3 · 1 · no tier yet");
+      expect(within(rows()[0]!).getByRole("list", { name: "scores: 2 of 3 seats" })).toBeInTheDocument();
+      expect(boxes(rows()[0]!)).toEqual(["4", "3", ""]);
+      expect(stat(rows()[0]!, "Reviewer scores")).toContain("2 of 3 scored");
+      expect(stat(rows()[0]!, "Tier")).toBe("3");
+      expect(rows()[0]).toHaveTextContent("leading · 300 LINT");
+      expect(boxes(rows()[1]!)).toEqual(["1", "", ""]);
+      expect(stat(rows()[1]!, "Tier")).toBe("none yet");
       expect(rows()[1]).not.toHaveTextContent("leading");
+    });
+
+    it("puts the lead under the submission's status, above its scores", () => {
+      setup({ submissions: [scored([USER2, 4], [USER6, 3])], bounty: { winningSubmissionId: 1n, bestScore: 3 } });
+
+      const row = rows()[0]!;
+      const status = within(row).getByText("verified");
+      const lead = within(row).getByText("leading · 300 LINT");
+      const scores = within(row).getByText("Reviewer scores", { selector: "dt" });
+      expect(status.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(lead.compareDocumentPosition(scores) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("explains tiers in a bubble", async () => {
+      const { user } = setup({ submissions: [scored([USER2, 4])] });
+
+      await user.click(within(rows()[0]!).getByRole("button", { name: "How tiers work" }));
+
+      expect(rows()[0]).toHaveTextContent("more than half of the reviewer seats");
     });
 
     it("says winner once the bounty is closed", () => {
@@ -516,20 +581,24 @@ describe("Submissions", () => {
         phase: "closed",
       });
 
-      expect(rows()[0]).toHaveTextContent("scored 2/3 · 4, 3 · tier 3 · winner");
+      expect(rows()[0]).toHaveTextContent("winner · 300 LINT");
+      expect(rows()[0]).not.toHaveTextContent("leading");
     });
 
-    it("says no tier yet, scored 0/3, and the burned stake", () => {
+    it("says no tier yet, nobody scored yet, and the burned stake", () => {
       setup({ submissions: [scored([USER2, 4]), { ...scored(), id: 2n }, { ...scored([USER2, 0], [USER6, 0]), id: 3n }] });
 
-      expect(rows()[0]).toHaveTextContent("scored 1/3 · 4 · no tier yet");
-      expect(within(rows()[1]!).getByText("scored 0/3")).toBeInTheDocument();
-      expect(rows()[2]).toHaveTextContent("scored 2/3 · 0, 0 · scored 0 by most seats, stake burned");
+      expect(stat(rows()[0]!, "Tier")).toBe("none yet");
+      expect(boxes(rows()[1]!)).toEqual(["", "", ""]);
+      expect(stat(rows()[1]!, "Reviewer scores")).toContain("0 of 3 scored");
+      expect(boxes(rows()[2]!)).toEqual(["0", "0", ""]);
+      expect(stat(rows()[2]!, "Tier")).toBe("stake burned");
     });
 
-    it("shows no score line for a locked submission", () => {
+    it("shows no scores for a locked submission", () => {
       setup({ submissions: [MINE_LOCKED] });
 
+      expect(within(rows()[0]!).queryByRole("list", { name: /^scores/ })).not.toBeInTheDocument();
       expect(rows()[0]).not.toHaveTextContent("scored");
     });
 
@@ -547,7 +616,7 @@ describe("Submissions", () => {
     ])("offers no picker %s", (_, p) => {
       setup(p);
 
-      expect(rows()[0]).toHaveTextContent("scored 0/3");
+      expect(stat(rows()[0]!, "Reviewer scores")).toContain("0 of 3 scored");
       expect(picker(1)).not.toBeInTheDocument();
     });
 
@@ -555,22 +624,25 @@ describe("Submissions", () => {
       setup({ ...asReviewer, submissions: [scored([USER2, 4])] });
 
       expect(picker(1)).not.toBeInTheDocument();
-      expect(rows()[0]).toHaveTextContent("scored 1/3 · 4 · no tier yet · you gave 4");
+      expect(boxes(rows()[0]!)).toEqual(["4", "", ""]);
+      expect(stat(rows()[0]!, "Reviewer scores")).toContain("1 of 3 scored · you gave 4");
     });
 
-    it("labels the five choices with the ladder", () => {
+    it("offers the five scores in a select, labelled with the ladder, none picked", () => {
       setup(asReviewer);
 
       const names = ["0 · stake burned if most agree", "1 · 100 LINT", "2 · 200 LINT", "3 · 300 LINT", "4 · 400 LINT · max"];
-      const radios = within(picker(1)!).getAllByRole("radio");
-      expect(radios).toEqual(names.map((name) => within(picker(1)!).getByRole("radio", { name })));
+      const options = within(scoreSelect(1)).getAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual(["pick a score", ...names]);
+      expect(within(scoreSelect(1)).getByRole("option", { name: "pick a score" })).toBeDisabled();
+      expect(scoreSelect(1)).toHaveValue("");
     });
 
     it("needs a pick, then a click that names the score", async () => {
       const { user } = setup(asReviewer);
 
       expect(screen.getByRole("button", { name: "Score #1" })).toBeDisabled();
-      await user.click(screen.getByRole("radio", { name: "3 · 300 LINT" }));
+      await user.selectOptions(scoreSelect(1), "3 · 300 LINT");
       const send = screen.getByRole("button", { name: "Score #1: 3 — final" });
       expect(send).toBeEnabled();
       await user.click(send);
@@ -581,15 +653,18 @@ describe("Submissions", () => {
     it("re-reads the bounty once a score is confirmed, so its leader shows", async () => {
       const { user } = setup(asReviewer);
 
-      await user.click(screen.getByRole("radio", { name: "4 · 400 LINT · max" }));
+      await user.selectOptions(scoreSelect(1), "4 · 400 LINT · max");
       await user.click(screen.getByRole("button", { name: "Score #1: 4 — final" }));
       confirm(0);
 
       expect(onScored).toHaveBeenCalledOnce();
     });
 
-    it("shows the reviewer guidelines on every picker: the locked commit, and what scores 0", () => {
-      setup(asReviewer);
+    it("keeps the reviewer guidelines in a bubble on every picker: the locked commit, and what scores 0", async () => {
+      const { user } = setup(asReviewer);
+
+      expect(picker(1)).not.toHaveTextContent("Judge commit");
+      await user.click(within(picker(1)!).getByRole("button", { name: "How to score #1" }));
 
       expect(picker(1)).toHaveTextContent(
         "Judge commit a1a1a1a, the one locked. Score 0 a copy of an earlier submission, or a pull request whose description lacks the hunter's wallet.",
@@ -602,7 +677,7 @@ describe("Submissions", () => {
         submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: MY_PR, scores: [] } }],
       });
 
-      expect(picker(2)).toHaveTextContent("Copy of #1: reviewers score copies 0.");
+      expect(within(picker(2)!).getByRole("note")).toHaveTextContent("Copy of #1: reviewers score copies 0.");
       expect(picker(1)).not.toHaveTextContent("Copy of");
     });
 
@@ -656,23 +731,24 @@ describe("Submissions", () => {
     it("keeps each row's pick to itself", async () => {
       const { user } = setup({ ...asReviewer, submissions: [SUBMITTED, SECOND] });
 
-      await user.click(within(picker(1)!).getByRole("radio", { name: "2 · 200 LINT" }));
+      await user.selectOptions(scoreSelect(1), "2 · 200 LINT");
 
-      expect(within(picker(1)!).getByRole("radio", { name: "2 · 200 LINT" })).toBeChecked();
-      for (const radio of within(picker(2)!).getAllByRole("radio")) expect(radio).not.toBeChecked();
+      expect(scoreSelect(1)).toHaveValue("2");
+      expect(scoreSelect(2)).toHaveValue("");
     });
 
     it("shows the score lines but no picker while the seated reviewers load", () => {
       setup({ ...asReviewer, seatedLoading: true, submissions: [scored([USER6, 2])] });
 
-      expect(rows()[0]).toHaveTextContent("scored 1/3 · 2 · no tier yet");
+      expect(boxes(rows()[0]!)).toEqual(["2", "", ""]);
+      expect(stat(rows()[0]!, "Tier")).toBe("none yet");
       expect(picker(1)).not.toBeInTheDocument();
     });
 
     it("disables sending while a score is on its way", async () => {
       const { user } = setup({ ...asReviewer, score: { status: "mining", hash: SCORE_HASH } });
 
-      await user.click(screen.getByRole("radio", { name: "1 · 100 LINT" }));
+      await user.selectOptions(scoreSelect(1), "1 · 100 LINT");
 
       expect(screen.getByRole("button", { name: "Score #1: 1 — final" })).toBeDisabled();
     });

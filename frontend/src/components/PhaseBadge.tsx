@@ -1,15 +1,11 @@
 import { type BountyPhase, PHASE_LABELS } from "../lib/bountyPhase";
 import styles from "./PhaseBadge.module.css";
 
-const tone: Record<BountyPhase, string> = {
-  "reviewers-join": styles.joining,
-  open: styles.open,
-  review: styles.review,
-  ended: styles.ended,
-  closed: styles.closed,
-  cancelled: styles.cancelled,
-};
-
+/** A bounty's status, in the colors of its phase (styles/phases.css). */
 export function PhaseBadge({ phase }: { phase: BountyPhase }) {
-  return <span className={`${styles.badge} ${tone[phase]}`}>{PHASE_LABELS[phase]}</span>;
+  return (
+    <span className={styles.badge} data-phase={phase}>
+      {PHASE_LABELS[phase]}
+    </span>
+  );
 }

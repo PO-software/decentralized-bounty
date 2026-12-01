@@ -77,15 +77,16 @@
   list-style: none;
 }
 
-/* id · what it is · how much it pays · go */
+/* id · what it is · how much it pays · go, with a stripe in its status color (styles/phases.css) on the left. */
 .row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "id main prize chevron";
   gap: 6px 20px;
   align-items: center;
-  padding: 18px 8px;
+  padding: 18px 8px 18px 20px;
   border-top: 1px solid var(--border);
+  box-shadow: inset 5px 0 0 var(--phase-ink, transparent);
   color: var(--text);
   text-decoration: none;
 }
@@ -97,7 +98,7 @@
       "id main chevron"
       "id prize chevron";
     gap: 6px 12px;
-    padding: 14px 4px;
+    padding: 14px 4px 14px 14px;
   }
 }
 
@@ -141,6 +142,10 @@
   white-space: nowrap;
 }
 
+.status {
+  margin-bottom: 8px;
+}
+
 .prizeLabel {
   color: var(--muted);
   font-size: var(--fs-sm);
@@ -157,8 +162,14 @@
 @media (max-width: 640px) {
   .prize {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 6px;
+  }
+
+  .status {
+    flex-basis: 100%;
+    margin-bottom: 2px;
   }
 
   .prizeAmount {

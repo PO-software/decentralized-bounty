@@ -1,8 +1,20 @@
+/* The header box, then one box per section (Section). */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: var(--card-pad);
+}
+
+/* The top box, with a stripe in the bounty's status color (styles/phases.css) on the left. */
+.header {
+  box-shadow: inset 5px 0 0 var(--phase-ink, transparent);
 }
 
 .back {
@@ -32,14 +44,6 @@
 
 .address {
   overflow-wrap: anywhere;
-}
-
-.section {
-  margin: 28px 0 8px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  letter-spacing: 0.06em;
 }
 
 .tableWrap {

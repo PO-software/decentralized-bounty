@@ -129,6 +129,21 @@ describe("BountyListPage", () => {
     for (const id of [3, 2, 1]) expect(rowOf(id)).toHaveTextContent("up to 400 LINT");
   });
 
+  it("marks each row with its bounty's status, for the stripe in the status color", () => {
+    setup();
+
+    expect(within(rowOf(3)).getByRole("link")).toHaveAttribute("data-phase", "open");
+    expect(within(rowOf(2)).getByRole("link")).toHaveAttribute("data-phase", "reviewers-join");
+  });
+
+  it("puts each bounty's status above its max reward, out of the title line", () => {
+    setup();
+
+    expect(rowOf(3)).toHaveTextContent(/41 days left\s*open\s*up to 400 LINT/);
+    expect(rowOf(2)).toHaveTextContent(/until Dec 8\s*reviewers join\s*up to 400 LINT/);
+    expect(rowOf(3)).not.toHaveTextContent(/buy\s*open/);
+  });
+
   it("shows until when a bounty in review is scored, and a bounty that never got its reviewers", () => {
     const review = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3 });
     const unfilled = bounty(2n, NOW - 5n * WEEK, NOW + 3n * WEEK, { reviewersJoined: 2 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Hex } from "viem";
 
 import type { ReadChain } from "../hooks/useReadChain";
@@ -6,41 +6,69 @@ import { formatToken } from "../lib/format";
 import type { Ladder } from "../lib/ladder";
 import { mostScoredZero, tierOf } from "../lib/scoring";
 import type { Score } from "../lib/submissions";
+import { Info } from "./Info";
+import { Warning } from "./Warning";
 import styles from "./Scoring.module.css";
 
 /**
- * How far a sent pull request's scoring got, live and for everyone: `scored 2/3 · 4, 3 · tier 3 · leading`.
- * The scores come in the order they were cast; the tier follows the contract's rule.
+ * How far a sent pull request's scoring got, live and for everyone, in two labelled blocks: the
+ * reviewer scores (a box per seat, in the order they came, empty until that seat scores) and the
+ * tier they reach by the contract's rule.
  */
-export function ScoreLine({
+export function ScoreBoard({
   scores,
   seats,
-  lead,
   yours,
 }: {
   scores: readonly Score[];
   seats: number;
-  /** The contract's current leader ("leading"), or its winner once the bounty is closed. */
-  lead?: "leading" | "winner";
   /** The connected reviewer's own score of it. */
   yours?: number;
 }) {
   const values = scores.map(({ score }) => score);
   const tier = tierOf(values, seats);
-  const parts = [`scored ${values.length}/${seats}`];
-  if (values.length > 0) parts.push(values.join(", "));
-  if (mostScoredZero(values, seats)) parts.push("scored 0 by most seats, stake burned");
-  else if (tier > 0) parts.push(`tier ${tier}`);
-  else if (values.length > 0) parts.push("no tier yet");
-  if (lead) parts.push(lead);
-  if (yours !== undefined) parts.push(`you gave ${yours}`);
+  const burned = mostScoredZero(values, seats);
+  let reached = "none yet";
+  if (burned) reached = "stake burned";
+  else if (tier > 0) reached = String(tier);
 
-  return <span className={styles.line}>{parts.join(" · ")}</span>;
+  return (
+    <dl className={styles.board}>
+      <div className={styles.stat}>
+        <dt className={styles.term}>Reviewer scores</dt>
+        <dd className={styles.value}>
+          <ol className={styles.boxes} aria-label={`scores: ${values.length} of ${seats} seats`}>
+            {values.map((value, i) => (
+              <li key={i} className={`${styles.box} ${value === 0 ? styles.zero : ""}`}>
+                {value}
+              </li>
+            ))}
+            {Array.from({ length: Math.max(seats - values.length, 0) }, (_, i) => (
+              <li key={`seat-${i}`} className={`${styles.box} ${styles.empty}`} aria-label="not scored yet" />
+            ))}
+          </ol>
+          <span className={styles.count}>
+            {values.length} of {seats} scored{yours !== undefined && ` · you gave ${yours}`}
+          </span>
+        </dd>
+      </div>
+      <div className={styles.stat}>
+        <dt className={styles.term}>
+          Tier
+          <Info label="How tiers work">
+            A submission reaches tier N when more than half of the reviewer seats score it N or more. The highest tier
+            wins; a 0 from more than half of the seats burns the hunter's stake.
+          </Info>
+        </dt>
+        <dd className={`${styles.value} ${burned ? styles.burned : tier > 0 ? styles.tier : styles.none}`}>{reached}</dd>
+      </div>
+    </dl>
+  );
 }
 
 /**
- * A seated reviewer's score for one sent pull request: pick 0 to 4, then send it with a button
- * that names the score, since the contract keeps the first one for good.
+ * A seated reviewer's score for one sent pull request: pick 0 to 4 in a select, then send it with
+ * a button that names the score, since the contract keeps the first one for good.
  */
 export function ScorePicker({
   submissionId,
@@ -63,6 +91,7 @@ export function ScorePicker({
   onSend: (score: number) => void;
 }) {
   const [picked, setPicked] = useState<number>();
+  const legend = useId();
   const id = submissionId.toString();
   const choices = [
     "0 · stake burned if most agree",
@@ -70,42 +99,48 @@ export function ScorePicker({
   ];
 
   return (
-    <fieldset className={styles.picker}>
-      <legend className={styles.legend}>Your score for #{id}</legend>
-      {/* The reviewer guidelines (ARCHITECTURE §4.6). */}
-      <p className={styles.guide}>
-        Judge commit {commitSha.slice(2, 9)}, the one locked. Score 0 a copy of an earlier submission, or a pull request
-        whose description lacks the hunter's wallet.
-      </p>
-      {copy !== undefined && <p className={styles.copy}>Copy of #{copy.toString()}: reviewers score copies 0.</p>}
-      <div className={styles.choices}>
-        {choices.map((label, score) => (
-          <label key={label} className={styles.choice}>
-            <input
-              type="radio"
-              name={`score-${id}`}
-              value={score}
-              checked={picked === score}
-              onChange={() => setPicked(score)}
-            />{" "}
-            {label}
-          </label>
-        ))}
-      </div>
-      {read.isWrongNetwork ? (
-        <button type="button" className={styles.button} onClick={read.switchToDefault}>
-          switch to {read.defaultChainName}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={styles.button}
-          disabled={picked === undefined || busy}
-          onClick={() => picked !== undefined && onSend(picked)}
+    <fieldset className={styles.picker} aria-labelledby={legend}>
+      <legend className={styles.legend}>
+        <span id={legend}>Your score for #{id}</span>
+        {/* The reviewer guidelines (ARCHITECTURE §4.6). */}
+        <Info label={`How to score #${id}`}>
+          Judge commit {commitSha.slice(2, 9)}, the one locked. Score 0 a copy of an earlier submission, or a pull request
+          whose description lacks the hunter's wallet.
+        </Info>
+      </legend>
+      {/* A warning, so on screen: copying is what scores 0 most often. */}
+      {copy !== undefined && <Warning>Copy of #{copy.toString()}: reviewers score copies 0.</Warning>}
+      <div className={styles.row}>
+        <select
+          className={styles.select}
+          aria-labelledby={legend}
+          value={picked ?? ""}
+          onChange={(event) => setPicked(Number(event.target.value))}
         >
-          {picked === undefined ? `Score #${id}` : `Score #${id}: ${picked} — final`}
-        </button>
-      )}
+          <option value="" disabled>
+            pick a score
+          </option>
+          {choices.map((label, score) => (
+            <option key={label} value={score}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {read.isWrongNetwork ? (
+          <button type="button" className={styles.button} onClick={read.switchToDefault}>
+            switch to {read.defaultChainName}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.button}
+            disabled={picked === undefined || busy}
+            onClick={() => picked !== undefined && onSend(picked)}
+          >
+            {picked === undefined ? `Score #${id}` : `Score #${id}: ${picked} — final`}
+          </button>
+        )}
+      </div>
     </fieldset>
   );
 }

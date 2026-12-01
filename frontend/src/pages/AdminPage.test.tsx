@@ -184,6 +184,15 @@ describe("AdminPage", () => {
       expect(mocks.removeReviewer).toHaveBeenCalledWith(USER3);
     });
 
+    it("keeps what a reviewer is in a bubble", async () => {
+      const { user } = setup({ reviewers: { reviewers: [] } });
+
+      expect(within(reviewersCard()).queryByText(/Wallets allowed/)).not.toBeInTheDocument();
+      await user.click(within(reviewersCard()).getByRole("button", { name: "About reviewers" }));
+
+      expect(within(reviewersCard()).getByText("Wallets allowed to take a reviewer seat on a bounty.")).toBeInTheDocument();
+    });
+
     it("says when there are no reviewers yet", () => {
       setup({ reviewers: { reviewers: [] } });
 
@@ -327,19 +336,22 @@ describe("AdminPage", () => {
       expect(within(rulesCard()).queryByRole("textbox", { name: "new reviewer stake" })).not.toBeInTheDocument();
     });
 
-    it("says the minimum seat count is fixed and that only new bounties follow a change", () => {
-      setup();
+    it("keeps in a bubble that the minimum seat count is fixed and that only new bounties follow a change", async () => {
+      const { user } = setup();
+
+      expect(within(rulesCard()).queryByText(/Only bounties created after a change follow it/)).not.toBeInTheDocument();
+      await user.click(within(rulesCard()).getByRole("button", { name: "About the bounty rules" }));
 
       expect(within(rulesCard()).getByText(/Seats start at 3, fixed in the contract\./)).toBeInTheDocument();
       expect(within(rulesCard()).getByText(/Only bounties created after a change follow it/)).toBeInTheDocument();
     });
 
-    it("says the submission cap applies to every bounty at once, open ones included", () => {
+    it("warns, on its row, that the submission cap applies to open bounties too", () => {
       setup();
 
-      expect(
-        within(rulesCard()).getByText(/The submission cap is the exception: it applies at once to every bounty, open ones included\./),
-      ).toBeInTheDocument();
+      expect(within(rulesCard()).getByRole("form", { name: "max submissions" })).toHaveTextContent(
+        "most submissions a bounty takes · open bounties too",
+      );
     });
 
     it("explains a submission cap of 0 and doesn't send it", async () => {

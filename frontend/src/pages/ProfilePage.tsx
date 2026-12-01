@@ -2,6 +2,7 @@ import { Link } from "react-router";
 
 import { ClaimButton } from "../components/ClaimButton";
 import { IssueTitle } from "../components/IssueTitle";
+import { Section } from "../components/Section";
 import { useBounties } from "../hooks/useBounties";
 import { useMyShares } from "../hooks/useMyShares";
 import { useHistory } from "../hooks/useHistory";
@@ -141,22 +142,18 @@ export function ProfilePage() {
   }
 
   return (
-    <section className={styles.card}>
-      <h1 className={styles.title}>Your profile</h1>
-      <p className={styles.who}>{owner}</p>
-      <p className={styles.balanceLine}>
-        <span className={styles.muted}>balance</span>{" "}
-        <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} ${unit}`}</span>
-      </p>
-      {toClaim && (
-        <>
-          <h2 className={styles.section}>To claim</h2>
-          {toClaim}
-        </>
-      )}
-      <h2 className={styles.section}>History</h2>
-      {body}
-    </section>
+    <div className={styles.stack}>
+      <section className={styles.card}>
+        <h1 className={styles.title}>Your profile</h1>
+        <p className={styles.who}>{owner}</p>
+        <p className={styles.balanceLine}>
+          <span className={styles.muted}>balance</span>{" "}
+          <span className={styles.balance}>{balance === undefined ? "—" : `${formatToken(balance)} ${unit}`}</span>
+        </p>
+      </section>
+      {toClaim && <Section title="To claim">{toClaim}</Section>}
+      <Section title="History">{body}</Section>
+    </div>
   );
 }
 

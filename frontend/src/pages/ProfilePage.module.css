@@ -1,3 +1,10 @@
+/* The profile's box, then one box per section (Section). */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -69,8 +76,9 @@
 }
 
 
+/* The last line of the profile's box: the box's padding is the space below. */
 .balanceLine {
-  margin: 0 0 18px;
+  margin: 0;
 }
 
 .balance {
@@ -78,14 +86,6 @@
   font-size: var(--fs-xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.section {
-  margin: 28px 0 8px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  letter-spacing: 0.06em;
 }
 
 .bounty {
