@@ -245,6 +245,17 @@ describe("BountyManager", async () => {
       assert.equal(await bountyManager.read.owner(), USER1);
       assert.equal(await bountyManager.read.pendingOwner(), zeroAddress);
     });
+
+    it("reverts with RenounceOwnershipDisabled, so the reviewer pool and the rules always keep an admin", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.read.renounceOwnership({ account: admin.account.address }),
+        bountyManager,
+        "RenounceOwnershipDisabled",
+      );
+      assert.equal(await bountyManager.read.owner(), ADMIN);
+    });
   });
 
   describe("reviewer whitelist", () => {
@@ -303,6 +314,34 @@ describe("BountyManager", async () => {
         bountyManager,
         "OwnableUnauthorizedAccount",
         [DEPLOYER],
+      );
+    });
+
+    it("reverts with AdminCannotReview when the owner adds itself", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.addReviewerToWhitelist([ADMIN], { account: admin.account }),
+        bountyManager,
+        "AdminCannotReview",
+      );
+    });
+
+    it("refuses the current owner after a transfer, and accepts the previous one", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployBountyManager);
+      await bountyManager.write.transferOwnership([USER1], { account: admin.account });
+      await bountyManager.write.acceptOwnership({ account: user1.account });
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.addReviewerToWhitelist([USER1], { account: user1.account }),
+        bountyManager,
+        "AdminCannotReview",
+      );
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.addReviewerToWhitelist([ADMIN], { account: user1.account }),
+        bountyManager,
+        "ReviewerAdded",
+        [ADMIN],
       );
     });
   });
@@ -643,6 +682,43 @@ describe("BountyManager", async () => {
         3n,
         ISSUE,
       ]);
+    });
+
+    describe("who can create", () => {
+      it("reverts with PrivilegedUserNotAllowed for the admin", async () => {
+        const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+
+        await viem.assertions.revertWithCustomError(
+          createBounty(bountyManager, admin.account),
+          bountyManager,
+          "PrivilegedUserNotAllowed",
+        );
+      });
+
+      it("reverts with PrivilegedUserNotAllowed for a reviewer in the pool, before taking any LINT", async () => {
+        const { token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        await bountyManager.write.addReviewerToWhitelist([USER1], { account: admin.account });
+        const before = await token.read.balanceOf([USER1]);
+
+        await viem.assertions.revertWithCustomError(
+          createBounty(bountyManager, user1.account),
+          bountyManager,
+          "PrivilegedUserNotAllowed",
+        );
+        assert.equal(await token.read.balanceOf([USER1]), before);
+      });
+
+      it("accepts a reviewer once removed from the pool", async () => {
+        const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        await bountyManager.write.addReviewerToWhitelist([USER1], { account: admin.account });
+        await bountyManager.write.removeReviewerFromWhitelist([USER1], { account: admin.account });
+
+        await viem.assertions.emitWithArgs(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated", [
+          USER1,
+          1n,
+          ISSUE,
+        ]);
+      });
     });
 
     describe("escrow", () => {
@@ -1117,13 +1193,45 @@ describe("BountyManager", async () => {
       );
     });
 
-    it("reverts with ReviewerCannotSubmit for one of its reviewers", async () => {
+    it("reverts with PrivilegedUserNotAllowed for one of its reviewers, still in the pool", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
 
       await viem.assertions.revertWithCustomError(
         bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER3)], { account: user3.account }),
         bountyManager,
+        "PrivilegedUserNotAllowed",
+      );
+    });
+
+    it("reverts with ReviewerCannotSubmit for one of its reviewers, removed from the pool since: the seat stays", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      await bountyManager.write.removeReviewerFromWhitelist([USER3], { account: admin.account });
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER3)], { account: user3.account }),
+        bountyManager,
         "ReviewerCannotSubmit",
+      );
+    });
+
+    it("reverts with PrivilegedUserNotAllowed for a pool reviewer without a seat on it", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      await bountyManager.write.addReviewerToWhitelist([USER6], { account: admin.account });
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER6)], { account: user6.account }),
+        bountyManager,
+        "PrivilegedUserNotAllowed",
+      );
+    });
+
+    it("reverts with PrivilegedUserNotAllowed for the admin", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, ADMIN)], { account: admin.account }),
+        bountyManager,
+        "PrivilegedUserNotAllowed",
       );
     });
 
@@ -1185,6 +1293,17 @@ describe("BountyManager", async () => {
 
       // The stake was taken at pre-registration.
       assert.equal(await token.read.balanceOf([bountyManager.address]), managerBefore);
+    });
+
+    it("still takes the pull request of a hunter added to the reviewer pool after locking, so the stake isn't lost", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      await bountyManager.write.addReviewerToWhitelist([USER2], { account: admin.account });
+
+      await viem.assertions.emit(
+        bountyManager.write.submit([1n, 1n, SHA1, PR], { account: user2.account }),
+        bountyManager,
+        "SubmissionOpened",
+      );
     });
 
     it("accepts the pull request at the exact submission deadline", async () => {
