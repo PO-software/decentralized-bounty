@@ -14,6 +14,16 @@ export const shopAbi = [
   },
   {
     "inputs": [],
+    "name": "EnforcedPause",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ExpectedPause",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "MinimalAmountRequired",
     "type": "error"
   },
@@ -42,6 +52,11 @@ export const shopAbi = [
       }
     ],
     "name": "OwnableUnauthorizedAccount",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "RenounceOwnershipDisabled",
     "type": "error"
   },
   {
@@ -91,6 +106,19 @@ export const shopAbi = [
     "anonymous": false,
     "inputs": [
       {
+        "indexed": false,
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "Paused",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": true,
         "internalType": "address",
         "name": "buyer",
@@ -104,6 +132,19 @@ export const shopAbi = [
       }
     ],
     "name": "TokenPurchased",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "Unpaused",
     "type": "event"
   },
   {
@@ -148,6 +189,26 @@ export const shopAbi = [
   },
   {
     "inputs": [],
+    "name": "pause",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "paused",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "pendingOwner",
     "outputs": [
       {
@@ -163,7 +224,7 @@ export const shopAbi = [
     "inputs": [],
     "name": "renounceOwnership",
     "outputs": [],
-    "stateMutability": "nonpayable",
+    "stateMutability": "pure",
     "type": "function"
   },
   {
@@ -188,6 +249,13 @@ export const shopAbi = [
       }
     ],
     "name": "transferOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "unpause",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -694,6 +762,11 @@ export const bountyManagerAbi = [
   },
   {
     "inputs": [],
+    "name": "AdminCannotReview",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "AlreadyReviewed",
     "type": "error"
   },
@@ -827,6 +900,16 @@ export const bountyManagerAbi = [
   {
     "inputs": [],
     "name": "PrUrlRequired",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "PrivilegedUserNotAllowed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "RenounceOwnershipDisabled",
     "type": "error"
   },
   {
@@ -1732,7 +1815,7 @@ export const bountyManagerAbi = [
     "inputs": [],
     "name": "renounceOwnership",
     "outputs": [],
-    "stateMutability": "nonpayable",
+    "stateMutability": "pure",
     "type": "function"
   },
   {

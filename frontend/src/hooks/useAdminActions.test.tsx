@@ -100,6 +100,18 @@ describe("useAdminActions", () => {
     expect(onReviewersChanged).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [true, "pause"],
+    [false, "unpause"],
+  ] as const)("sets sales paused: %s on the shop with %s, and keeps it for the message", async (paused, functionName) => {
+    const { result } = setup();
+
+    await act(() => result.current.setSalesPaused(paused));
+
+    expect(mocks.writeContractAsync).toHaveBeenCalledWith({ address: SHOP, abi: shopAbi, functionName, chainId: 31337 });
+    expect(result.current.pauseTx).toEqual({ status: "success", hash: HASH, result: { paused } });
+  });
+
   it("tracks the reviewer and withdrawal transactions separately", async () => {
     const { result } = setup();
 

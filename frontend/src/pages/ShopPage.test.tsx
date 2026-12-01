@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBuyTokens, type BuyState } from "../hooks/useBuyTokens";
 import { useReadChain, type ReadChain } from "../hooks/useReadChain";
+import { useSalesPaused } from "../hooks/useSalesPaused";
 import { useShopReads, type ShopReads } from "../hooks/useShopReads";
 import { ShopPage } from "./ShopPage";
 
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useShopReads", () => ({ useShopReads: vi.fn() }));
 vi.mock("../hooks/useBuyTokens", () => ({ useBuyTokens: vi.fn() }));
+vi.mock("../hooks/useSalesPaused", () => ({ useSalesPaused: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
@@ -50,8 +52,9 @@ const balances: ShopReads = {
 const HASH = `0x${"ab".repeat(32)}` as const;
 
 function setup(
-  overrides: { read?: Partial<ReadChain>; reads?: Partial<ShopReads>; buy?: BuyState } = {},
+  overrides: { read?: Partial<ReadChain>; reads?: Partial<ShopReads>; buy?: BuyState; paused?: boolean } = {},
 ) {
+  vi.mocked(useSalesPaused).mockReturnValue(overrides.paused ?? false);
   vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
   vi.mocked(useShopReads).mockReturnValue({ ...balances, ...overrides.reads });
   vi.mocked(useBuyTokens).mockReturnValue({
@@ -115,6 +118,17 @@ describe("ShopPage", () => {
 
     expect(screen.getByText("0.5 ETH → 500 LINT")).toBeInTheDocument();
     expect(buyButton()).toBeEnabled();
+  });
+
+  it("paused: says sales are paused and keeps the form disabled, balances still shown", async () => {
+    const { user } = setup({ paused: true });
+
+    expect(screen.getByText("Sales are paused: LINT can't be bought right now.")).toBeInTheDocument();
+    expect(screen.getByText("250 LINT")).toBeInTheDocument();
+    expect(amountField()).toBeDisabled();
+    expect(buyButton()).toBeDisabled();
+    await user.type(amountField(), "1{Enter}");
+    expect(mocks.buy).not.toHaveBeenCalled();
   });
 
   it("names the token with the symbol read from the contract", async () => {

@@ -4,6 +4,7 @@ import { IssueTitle } from "../components/IssueTitle";
 import { PhaseBadge } from "../components/PhaseBadge";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { useReadChain } from "../hooks/useReadChain";
 import type { BountyView } from "../lib/bounties";
 import { type BountyPhase, bountyPhase, isBountyPhase, PHASE_LABELS, PHASES } from "../lib/bountyPhase";
@@ -30,6 +31,8 @@ export function BountyListPage() {
   const read = useReadChain();
   const { bounties, isLoading, isError } = useBounties(read);
   const now = useChainNow(read);
+  // The contract refuses the admin and the pool's reviewers a bounty: no link for them.
+  const canCreate = usePrivileged(read).role === undefined;
   const [params, setParams] = useSearchParams();
   const requested = params.get("state");
   const filter: BountyPhase | "all" = isBountyPhase(requested) ? requested : "all";
@@ -52,7 +55,13 @@ export function BountyListPage() {
   } else if (rows.length === 0) {
     body = (
       <p className={styles.muted}>
-        <span>no bounties yet</span> · <Link to="/bounties/new">create the first one</Link>
+        <span>no bounties yet</span>
+        {canCreate && (
+          <>
+            {" · "}
+            <Link to="/bounties/new">create the first one</Link>
+          </>
+        )}
       </p>
     );
   } else {
@@ -135,9 +144,11 @@ export function BountyListPage() {
           Bounties{rows && " "}
           {rows && <span className={styles.muted}>· {rows.length}</span>}
         </h1>
-        <Link to="/bounties/new" className={styles.create}>
-          create a bounty
-        </Link>
+        {canCreate && (
+          <Link to="/bounties/new" className={styles.create}>
+            create a bounty
+          </Link>
+        )}
       </div>
       {body}
     </section>

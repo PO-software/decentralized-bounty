@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Address, Hash } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { useBalance } from "wagmi";
 import { type AdminRights, useAdmin } from "../hooks/useAdmin";
 import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
 import { useBountyRules } from "../hooks/useBountyRules";
+import { useSalesPaused } from "../hooks/useSalesPaused";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import { type ReviewersResult, useReviewers } from "../hooks/useReviewers";
 import type { TxState } from "../hooks/useTx";
@@ -24,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   setRule: vi.fn(),
   resetRuleTx: vi.fn(),
   refetchRules: vi.fn(),
+  setSalesPaused: vi.fn(),
+  resetPauseTx: vi.fn(),
 }));
 
 vi.mock("wagmi", () => ({ useBalance: vi.fn() }));
@@ -32,6 +35,7 @@ vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
 vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
 vi.mock("../hooks/useAdminActions", () => ({ useAdminActions: vi.fn() }));
 vi.mock("../hooks/useBountyRules", () => ({ useBountyRules: vi.fn() }));
+vi.mock("../hooks/useSalesPaused", () => ({ useSalesPaused: vi.fn() }));
 
 const ADMIN: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -68,6 +72,9 @@ type Overrides = {
   reviewerTx?: TxState<{ reviewer: Address; added: boolean }>;
   withdrawTx?: TxState<{ amount: bigint }>;
   ruleTx?: TxState<{ rule: RuleKey; value: bigint }>;
+  pauseTx?: TxState<{ paused: boolean }>;
+  /** What Shop.paused() answers: undefined while unknown, or on a shop deployed without the pause. */
+  paused?: boolean;
 };
 
 function setup(overrides: Overrides = {}) {
@@ -95,7 +102,11 @@ function setup(overrides: Overrides = {}) {
     ruleTx: overrides.ruleTx ?? { status: "idle" },
     setRule: mocks.setRule,
     resetRuleTx: mocks.resetRuleTx,
+    pauseTx: overrides.pauseTx ?? { status: "idle" },
+    setSalesPaused: mocks.setSalesPaused,
+    resetPauseTx: mocks.resetPauseTx,
   });
+  vi.mocked(useSalesPaused).mockReturnValue("paused" in overrides ? overrides.paused : false);
   vi.mocked(useBountyRules).mockReturnValue({
     registrationDelay: FOUR_WEEKS,
     openDelay: FOUR_WEEKS,
@@ -229,6 +240,15 @@ describe("AdminPage", () => {
       expect(addButton()).toBeDisabled();
     });
 
+    it("refuses the admin's own wallet: the contract keeps the admin out of the pool", async () => {
+      const { user } = setup();
+
+      await user.type(addressField(), ADMIN.toLowerCase());
+
+      expect(addButton()).toBeDisabled();
+      expect(screen.getByText("The admin wallet can't be a reviewer.")).toBeInTheDocument();
+    });
+
     it("refuses someone who is already a reviewer", async () => {
       const { user } = setup({ reviewers: { reviewers: [USER2] } });
 
@@ -303,14 +323,58 @@ describe("AdminPage", () => {
     it("confirms the withdrawal with the amount sent", () => {
       setup({ withdrawTx: { status: "success", hash: HASH, result: { amount: ONE_AND_A_HALF_ETH } } });
 
-      expect(within(shopCard()).getByRole("status")).toHaveTextContent("✓ Withdrew 1.5 ETH to the admin wallet.");
+      expect(within(shopCard()).getByText("✓ Withdrew 1.5 ETH to the admin wallet.")).toBeInTheDocument();
     });
 
     it("asks to confirm in the wallet while the withdrawal waits for it", () => {
       setup({ withdrawTx: { status: "wallet" } });
 
-      expect(within(shopCard()).getByRole("status")).toHaveTextContent("confirm in your wallet…");
+      expect(within(shopCard()).getByText("confirm in your wallet…")).toBeInTheDocument();
       expect(withdrawButton()).toBeDisabled();
+    });
+  });
+
+  describe("sales", () => {
+    it("says sales are open and pauses them", async () => {
+      const { user } = setup({ paused: false });
+
+      expect(within(shopCard()).getByText("open")).toBeInTheDocument();
+      await user.click(within(shopCard()).getByRole("button", { name: "pause sales" }));
+
+      expect(mocks.setSalesPaused).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it("says sales are paused and resumes them", async () => {
+      const { user } = setup({ paused: true });
+
+      expect(within(shopCard()).getByText("paused")).toBeInTheDocument();
+      await user.click(within(shopCard()).getByRole("button", { name: "resume sales" }));
+
+      expect(mocks.setSalesPaused).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it("offers neither while the state is unknown", () => {
+      setup({ paused: undefined });
+
+      expect(within(shopCard()).queryByRole("button", { name: "pause sales" })).not.toBeInTheDocument();
+      expect(within(shopCard()).queryByRole("button", { name: "resume sales" })).not.toBeInTheDocument();
+    });
+
+    it("keeps what a pause stops in a bubble", async () => {
+      const { user } = setup();
+
+      await user.click(within(shopCard()).getByRole("button", { name: "About pausing sales" }));
+
+      expect(within(shopCard()).getByText(/Pausing stops LINT purchases only/)).toBeInTheDocument();
+    });
+
+    it("confirms the change and disables the button while it's pending", () => {
+      setup({ pauseTx: { status: "success", hash: HASH, result: { paused: true } }, paused: true });
+      expect(within(shopCard()).getByText("✓ Sales are paused.")).toBeInTheDocument();
+
+      cleanup();
+      setup({ pauseTx: { status: "wallet" } });
+      expect(within(shopCard()).getByRole("button", { name: "pause sales" })).toBeDisabled();
     });
   });
 

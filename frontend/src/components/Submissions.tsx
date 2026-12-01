@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { type Address, isAddressEqual } from "viem";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { usePull } from "../hooks/usePull";
 import type { ReadChain } from "../hooks/useReadChain";
 import { useScore } from "../hooks/useScore";
@@ -27,8 +28,9 @@ const IDLE = { status: "idle" } as const;
 /**
  * A bounty's submissions (from its events, each checked against GitHub, with its scores live) and
  * the two steps for a hunter, while the bounty is open on-chain and before its deadline: lock a
- * commit (a wallet that isn't the owner, a reviewer, or a hunter who already locked one), then
- * send its pull request. A seated reviewer scores each sent pull request once, from the moment
+ * commit (a wallet that isn't the owner, a reviewer, the admin, in the reviewer pool, or a hunter
+ * who already locked one), then send its pull request: that step stays open to a hunter added to
+ * the pool after locking, as the contract allows. A seated reviewer scores each sent pull request once, from the moment
  * it is sent until the review end, as the contract allows.
  */
 export function Submissions({
@@ -47,6 +49,7 @@ export function Submissions({
   const issue = parseIssueUrl(bounty.issueUrl);
   const { submissions, isError, refetch } = useSubmissions(read, bounty.id);
   const seated = useBountyReviewers(read, bounty.id);
+  const privileged = usePrivileged(read);
   const fix = useSubmitFix(read);
   const scoring = useScore(read);
 
@@ -56,8 +59,10 @@ export function Submissions({
   // The contract takes one submission per wallet.
   const mine = submissions?.find((submission) => is(submission.hunter));
   const takesSubmissions = bounty.state === OPEN && phase === "open" && issue !== undefined && account !== undefined;
-  const canLock =
+  const mayLock =
     takesSubmissions && !isOwner && seated.reviewers !== undefined && !isReviewer && submissions !== undefined && mine === undefined;
+  // The contract refuses the admin and the pool's reviewers a submission (PrivilegedUserNotAllowed).
+  const canLock = mayLock && !privileged.isLoading && privileged.role === undefined;
   const unsent = mine !== undefined && mine.opened === undefined;
   // review() takes scores while the bounty is open or in review on-chain, until its review end.
   const takesScores = isReviewer && (phase === "open" || phase === "review");
@@ -140,6 +145,13 @@ export function Submissions({
       )}
 
       {canLock && <LockStep bounty={bounty} read={read} fix={fix} onLocked={refetch} />}
+      {mayLock && privileged.role !== undefined && (
+        <p className={styles.muted}>
+          {privileged.role === "admin"
+            ? "The admin wallet can't submit fixes."
+            : "Wallets in the reviewer pool can't submit fixes, even on bounties they don't review."}
+        </p>
+      )}
       {unsent && takesSubmissions && (
         <SendStep bounty={bounty} read={read} issue={issue} submissionId={mine.id} fix={fix} onSent={refetch} />
       )}

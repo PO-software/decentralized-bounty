@@ -3,7 +3,8 @@
 React single-page app for Code Enhancement Bounty: the bounty list (phase filter), a page per
 bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
 schedule), the LINT shop, the profile (balance, what's left to claim, the LINT history; the balance also in the header) and the admin page (reviewers,
-bounty rules, shop withdrawal).
+bounty rules, shop withdrawal and pausing sales). The admin and the reviewer pool's wallets can't
+create bounties or submit fixes: the app hides those actions from them and says why.
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
 Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3,
@@ -127,7 +128,8 @@ can't take a seat. When the last seat is taken, the bounty opens right away.
 ### Submitting a fix locally
 
 Once every reviewer seat is taken, the bounty is open and a hunter (not its owner, not one of
-its reviewers) submits a fix in two steps, both before the deadline:
+its reviewers, not the admin, not in the reviewer pool) submits a fix in two steps, both before
+the deadline:
 
 1. **Lock the commit.** Commit the fix but don't push it yet, and paste its hash
    (`git rev-parse HEAD`). The app sends only a hash of the commit and the wallet, and locks the
@@ -222,7 +224,8 @@ src/
                the scores (the contract's tier and burn rules), the claims (amounts, dry runs)
                and the closing step
   hooks/       wagmi / TanStack Query access: useReadChain, useEvents (the shared event
-               scan), useShopReads, useBuyTokens,
+               scan), useShopReads, useSalesPaused, useBuyTokens, usePrivileged (admin or
+               pool reviewer: no bounty, no fix),
                useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,

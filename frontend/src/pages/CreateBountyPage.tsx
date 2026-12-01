@@ -11,6 +11,7 @@ import { useBountyRules } from "../hooks/useBountyRules";
 import { useChainNow } from "../hooks/useChainNow";
 import { useCreateBounty } from "../hooks/useCreateBounty";
 import { useIssue } from "../hooks/useIssue";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { useReadChain } from "../hooks/useReadChain";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import { formatToken } from "../lib/format";
@@ -29,7 +30,8 @@ type Hint = { text: string; tone: "ok" | "error" | "warn" | "muted" };
  * `/bounties/new` (wallet-only): a GitHub-checked issue, 4 reward tiers, the reviewers
  * (how many, and the fee each earns) and the schedule (how long submissions and the review
  * last, the admin's minimums by default). Creating it locks the max reward plus the fees in
- * the bounty manager: approve, then create.
+ * the bounty manager: approve, then create. The admin and the reviewer pool's wallets get the
+ * reason they can't, instead of the form (the contract refuses them: PrivilegedUserNotAllowed).
  */
 export function CreateBountyPage() {
   const read = useReadChain();
@@ -40,6 +42,7 @@ export function CreateBountyPage() {
   const balance = useTokenBalance(read, read.account);
   const existing = useBounties(read);
   const { approval, state, create, reset } = useCreateBounty(read);
+  const privileged = usePrivileged(read);
 
   const [url, setUrl] = useState("");
   const [tiers, setTiers] = useState<[string, string, string, string]>(["", "", "", ""]);
@@ -126,6 +129,20 @@ export function CreateBountyPage() {
       <section className={styles.card}>
         <p className={styles.muted}>The contracts aren't deployed on {read.chainName} yet.</p>
       </section>
+    );
+  }
+  if (privileged.role !== undefined) {
+    return (
+      <div className={styles.stack}>
+        <h1 className={styles.title}>Create a bounty</h1>
+        <section className={styles.card}>
+          <p className={styles.muted}>
+            {privileged.role === "admin"
+              ? "The admin wallet can't create bounties."
+              : "Wallets in the reviewer pool can't create bounties."}
+          </p>
+        </section>
+      </div>
     );
   }
 

@@ -15,7 +15,7 @@ export type RuleKey =
   | "minFee"
   | "hunterStake";
 
-/** Admin writes: the reviewer whitelist and bounty rules (bounty manager), and the shop's ETH. */
+/** Admin writes: the reviewer whitelist and bounty rules (bounty manager), and the shop's ETH and sales. */
 export function useAdminActions(
   read: ReadChain,
   on: { onReviewersChanged: () => void; onWithdrawn: () => void; onRuleChanged: (rule: RuleKey) => void },
@@ -24,6 +24,7 @@ export function useAdminActions(
   const reviewer = useTx<{ reviewer: Address; added: boolean }>(read);
   const withdrawal = useTx<{ amount: bigint }>(read);
   const rule = useTx<{ rule: RuleKey; value: bigint }>(read);
+  const pause = useTx<{ paused: boolean }>(read);
   const { chainId, deployment } = read;
 
   async function setReviewer(address: Address, added: boolean): Promise<void> {
@@ -48,6 +49,16 @@ export function useAdminActions(
       () => writeContractAsync({ address: deployment.shop, abi: shopAbi, functionName: "withdraw", chainId }),
       () => ({ amount }),
       on.onWithdrawn,
+    );
+  }
+
+  /** Pauses or resumes the shop's sales; the confirmed transaction re-reads paused() with every contract read. */
+  async function setSalesPaused(paused: boolean): Promise<void> {
+    if (!deployment) return;
+    await pause.run(
+      () =>
+        writeContractAsync({ address: deployment.shop, abi: shopAbi, functionName: paused ? "pause" : "unpause", chainId }),
+      () => ({ paused }),
     );
   }
 
@@ -87,5 +98,8 @@ export function useAdminActions(
     ruleTx: rule.state,
     setRule,
     resetRuleTx: rule.reset,
+    pauseTx: pause.state,
+    setSalesPaused,
+    resetPauseTx: pause.reset,
   };
 }

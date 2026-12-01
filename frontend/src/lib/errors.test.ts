@@ -50,6 +50,11 @@ const contractErrorsAbi = [
   { type: "error", name: "ReviewNotOpened", inputs: [] },
   { type: "error", name: "NotAValidScore", inputs: [] },
   { type: "error", name: "BountyNotFinalizable", inputs: [] },
+  { type: "error", name: "PrivilegedUserNotAllowed", inputs: [] },
+  { type: "error", name: "AdminCannotReview", inputs: [] },
+  { type: "error", name: "RenounceOwnershipDisabled", inputs: [] },
+  { type: "error", name: "EnforcedPause", inputs: [] },
+  { type: "error", name: "ExpectedPause", inputs: [] },
   {
     type: "error",
     name: "ERC20InsufficientBalance",
@@ -171,7 +176,17 @@ describe("describeTxError", () => {
     ],
     ["NotAValidScore", "Pick a score from 0 to 4."],
     ["BountyNotFinalizable", "This bounty isn't due for that step, or someone already did it: reload the page."],
+    ["PrivilegedUserNotAllowed", "The admin and the reviewer pool's wallets can't create bounties or submit fixes."],
+    ["AdminCannotReview", "The admin wallet can't be a reviewer."],
   ] as const)("explains the bounty manager's %s revert", (name, sentence) => {
+    expect(describeTxError(revertedWith(name))).toBe(sentence);
+  });
+
+  it.each([
+    ["EnforcedPause", "Sales are paused: LINT can't be bought right now."],
+    ["ExpectedPause", "Sales are already open."],
+    ["RenounceOwnershipDisabled", "The admin role can't be given up, only handed over to another wallet."],
+  ] as const)("explains the shop's %s revert", (name, sentence) => {
     expect(describeTxError(revertedWith(name))).toBe(sentence);
   });
 

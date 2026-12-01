@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type { Address } from "viem";
@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type BountiesResult, useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { useIssue } from "../hooks/useIssue";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import type { BountyView } from "../lib/bounties";
 import type { IssueCheck } from "../lib/github";
@@ -17,6 +18,7 @@ vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useBounties", () => ({ useBounties: vi.fn() }));
 vi.mock("../hooks/useChainNow", () => ({ useChainNow: vi.fn() }));
 vi.mock("../hooks/useIssue", () => ({ useIssue: vi.fn() }));
+vi.mock("../hooks/usePrivileged", () => ({ usePrivileged: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const DAY = 86400n;
@@ -76,9 +78,15 @@ const hardhat: ReadChain = {
 
 function setup(
   path = "/",
-  overrides: { read?: Partial<ReadChain>; bounties?: Partial<BountiesResult>; github?: IssueCheck["status"] } = {},
+  overrides: {
+    read?: Partial<ReadChain>;
+    bounties?: Partial<BountiesResult>;
+    github?: IssueCheck["status"];
+    privileged?: "admin" | "reviewer";
+  } = {},
 ) {
   vi.mocked(useReadChain).mockReturnValue({ ...hardhat, ...overrides.read });
+  vi.mocked(usePrivileged).mockReturnValue({ role: overrides.privileged, isLoading: false });
   vi.mocked(useBounties).mockReturnValue({
     bounties: [OPEN, JOINING, ENDED],
     isLoading: false,
@@ -198,6 +206,16 @@ describe("BountyListPage", () => {
 
     expect(screen.getByText("no bounties yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "create the first one" })).toHaveAttribute("href", "/bounties/new");
+  });
+
+  it.each(["admin", "reviewer"] as const)("offers the %s no link to create a bounty: the contract refuses it one", (privileged) => {
+    setup("/", { privileged });
+    expect(screen.queryByRole("link", { name: "create a bounty" })).not.toBeInTheDocument();
+
+    cleanup();
+    setup("/", { privileged, bounties: { bounties: [] } });
+    expect(screen.getByText("no bounties yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "create the first one" })).not.toBeInTheDocument();
   });
 
   it("says when no bounty matches the filter, with a way to show all", async () => {

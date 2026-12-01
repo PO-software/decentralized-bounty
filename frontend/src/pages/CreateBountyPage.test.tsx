@@ -10,6 +10,7 @@ import { useBountyRules } from "../hooks/useBountyRules";
 import { useChainNow } from "../hooks/useChainNow";
 import { useCreateBounty } from "../hooks/useCreateBounty";
 import { useIssue } from "../hooks/useIssue";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import { useTokenBalance } from "../hooks/useTokenBalance";
 import type { TxState } from "../hooks/useTx";
@@ -28,6 +29,7 @@ vi.mock("../hooks/useBounties", () => ({ useBounties: vi.fn() }));
 vi.mock("../hooks/useChainNow", () => ({ useChainNow: vi.fn() }));
 vi.mock("../hooks/useCreateBounty", () => ({ useCreateBounty: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
+vi.mock("../hooks/usePrivileged", () => ({ usePrivileged: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const WEEK = 7n * 86400n;
@@ -81,6 +83,8 @@ type Overrides = {
   tx?: TxState<{ id: bigint }>;
   bounties?: Partial<BountiesResult>;
   rules?: Partial<BountyRules>;
+  /** The connected wallet's role that bars it from creating: the admin, or a reviewer in the pool. */
+  privileged?: "admin" | "reviewer";
 };
 
 /** An existing bounty on the issue the tests type (stored in another form of its URL), open at NOW. */
@@ -118,6 +122,7 @@ function setup(overrides: Overrides = {}) {
   clock.now = NOW;
   vi.mocked(useChainNow).mockImplementation(() => useSyncExternalStore(subscribe, () => clock.now));
   vi.mocked(useTokenBalance).mockReturnValue(overrides.balance ?? 1000n * LINT);
+  vi.mocked(usePrivileged).mockReturnValue({ role: overrides.privileged, isLoading: false });
   vi.mocked(useBounties).mockReturnValue({
     bounties: [],
     isLoading: false,
@@ -194,6 +199,18 @@ describe("CreateBountyPage", () => {
       },
       expect.any(Function),
     );
+  });
+
+  it.each([
+    ["admin", "The admin wallet can't create bounties."],
+    ["reviewer", "Wallets in the reviewer pool can't create bounties."],
+  ] as const)("turns the %s away with the reason, instead of the form", (privileged, reason) => {
+    setup({ privileged });
+
+    expect(screen.getByRole("heading", { level: 1, name: "Create a bounty" })).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "GitHub issue URL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "create bounty" })).not.toBeInTheDocument();
   });
 
   it("splits the form into boxes: Issue, Rewards, Reviewers, Schedule", () => {

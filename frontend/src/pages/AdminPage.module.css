@@ -61,6 +61,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The shop's sales state under its ETH, set apart by a rule. */
+.sales {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.sales .heading {
+  margin: 0;
+}
+
 .list {
   margin: 0 0 14px;
   padding: 0;
