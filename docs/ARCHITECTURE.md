@@ -865,9 +865,10 @@ no longer due):
      setup. Check too whether the account bills runs over the cap.
    - **Configuration as code:** KeeperHub has no version history, so the workflow is
      exported as JSON (`GET /api/workflows/{id}/download`) and committed in
-     `automation/keeperhub/`. **After each Sepolia redeploy** the workflow must be pointed
-     at the new `BountyManager` address (§6.5). Read Contract fetches the ABI from
-     Etherscan, which works because the deploy verifies the contracts.
+     `automation/keeperhub/` (`bounty-closer.json`, with setup notes in its README).
+     **After each Sepolia redeploy** the workflow must be pointed at the new
+     `BountyManager` address (§6.5). Read Contract fetches the ABI from Etherscan, which
+     works because the deploy verifies the contracts.
    - Fast enough to close a bounty **live during the jury demo** (one-minute schedule). If
      KeeperHub is down on demo day, the demo uses the Finalize button.
 

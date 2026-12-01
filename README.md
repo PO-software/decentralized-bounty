@@ -78,6 +78,7 @@ flowchart LR
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
+automation/  keeperhub/: the KeeperHub workflow that closes bounties, and its setup notes
 docs/        Analysis & architecture, design notes
 .github/     CI/CD workflows
 ```
@@ -109,16 +110,21 @@ things stand).
   bounty, taking a reviewer seat, submitting a fix in two steps (lock the commit, then send the
   pull request), scoring it (the tier more than half of the seats back, with the winner kept at
   each score), the closing (`openReview`, `finalize`, with the result and the burned stakes),
-  a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. 276
-  tests. See [contracts/README.md](contracts/README.md).
+  a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. The admin
+  and the pool's reviewers can't create bounties or submit fixes, the admin can pause LINT
+  sales, and neither contract can lose its admin. 300 tests (100% of lines), NatSpec on every
+  contract. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
   on GitHub, score it as a seated reviewer with every score shown live, close it once due, see
   the result and claim your share), bounty creation with an
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
-  admin page. Run it locally with [frontend/README.md](frontend/README.md).
-- **Closing:** a KeeperHub workflow (tested on Sepolia), and the app's close button.
-- **CI/CD:** the workflows above; GitHub and Vercel are set up, and the frontend is live at
-  https://decentralized-bounty.vercel.app (deployed once CI passes on `main`).
+  admin page (reviewers, bounty rules, the shop's ETH and pause). Actions a wallet's role rules
+  out are hidden, with the reason. Run it locally with [frontend/README.md](frontend/README.md).
+- **Closing:** a KeeperHub workflow (its definition in
+  [automation/keeperhub/](automation/keeperhub/)), and the app's close button.
+- **CI/CD:** one workflow: the checks on every push and pull request; deploys by hand from
+  `main` (the contracts on Sepolia if ticked, then the frontend, live at
+  https://decentralized-bounty.vercel.app).
 - **Next:** leaving and cancelling. Reviewer reputation was dropped (known limit,
   ARCHITECTURE §9).
 
