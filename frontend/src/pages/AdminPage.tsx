@@ -9,6 +9,7 @@ import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
 import { type BountyRules, useBountyRules } from "../hooks/useBountyRules";
 import { useReadChain } from "../hooks/useReadChain";
 import { useReviewers } from "../hooks/useReviewers";
+import { useSalesPaused } from "../hooks/useSalesPaused";
 import type { TxState } from "../hooks/useTx";
 import { formatDays, parseRuleInput, type RuleKind } from "../lib/bountyRules";
 import { formatToken, shortAddress } from "../lib/format";
@@ -46,7 +47,7 @@ const ruleOf = (key: RuleKey) => RULES.find((rule) => rule.key === key)!;
 
 /**
  * /admin: the reviewer whitelist and the bounty rules (bounty manager owner), and the
- * shop's ETH (shop owner).
+ * shop's ETH and sales (shop owner).
  * Reached through RequireWallet; the contracts enforce the rights, the page only hides
  * what the wallet can't do.
  */
@@ -60,6 +61,7 @@ export function AdminPage() {
     query: { enabled: read.deployment !== undefined },
   });
   const rules = useBountyRules(read);
+  const paused = useSalesPaused(read);
   const [input, setInput] = useState("");
   const [ruleInputs, setRuleInputs] = useState<Partial<Record<RuleKey, string>>>({});
   const actions = useAdminActions(read, {
@@ -98,14 +100,18 @@ export function AdminPage() {
   const trimmed = input.trim();
   const candidate = isAddress(trimmed, { strict: false }) ? getAddress(trimmed) : undefined;
   const already = candidate !== undefined && list.some((reviewer) => isAddressEqual(reviewer, candidate));
+  // The reviewers card is the bounty manager owner's: the connected wallet is the admin the contract refuses.
+  const isAdminWallet = candidate !== undefined && read.account !== undefined && isAddressEqual(candidate, read.account);
   const reviewerBusy = busy(actions.reviewerTx);
-  const canAdd = candidate !== undefined && !already && !reviewerBusy && canWrite;
+  const canAdd = candidate !== undefined && !already && !isAdminWallet && !reviewerBusy && canWrite;
   let hint = "";
   if (trimmed !== "" && candidate === undefined) hint = "Enter a wallet address: 0x followed by 40 hex characters.";
+  else if (isAdminWallet) hint = "The admin wallet can't be a reviewer.";
   else if (already) hint = "Already a reviewer.";
 
   const eth = shopEth.data?.value;
   const canWithdraw = eth !== undefined && eth > 0n && !busy(actions.withdrawTx) && canWrite;
+  const canPause = paused !== undefined && !busy(actions.pauseTx) && canWrite;
 
   const current: Partial<Record<RuleKey, bigint | number>> = rules satisfies BountyRules;
   const minSeats = rules.minReviewers;
@@ -225,6 +231,34 @@ export function AdminPage() {
             chainId={read.chainId}
             success={({ amount }) => `Withdrew ${formatToken(amount)} ETH to the admin wallet.`}
           />
+
+          <div className={styles.sales}>
+            <div className={styles.heading}>
+              <p className={styles.label}>sales</p>
+              <Info label="About pausing sales">
+                Pausing stops LINT purchases only: the LINT already bought keeps working in bounties, and the ETH can
+                still be withdrawn.
+              </Info>
+            </div>
+            <p className={styles.balance}>{paused === undefined ? "—" : paused ? "paused" : "open"}</p>
+            {paused !== undefined && (
+              <button
+                type="button"
+                className={paused ? styles.button : styles.secondary}
+                disabled={!canPause}
+                onClick={() => {
+                  if (canPause) void actions.setSalesPaused(!paused);
+                }}
+              >
+                {paused ? "resume sales" : "pause sales"}
+              </button>
+            )}
+            <TxStatus
+              state={actions.pauseTx}
+              chainId={read.chainId}
+              success={({ paused: now }) => (now ? "Sales are paused." : "Sales are open again.")}
+            />
+          </div>
         </section>
       )}
 

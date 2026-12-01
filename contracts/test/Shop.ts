@@ -399,5 +399,115 @@ describe("Shop", async () => {
         [USER2],
       );
     });
+
+    it("reverts with RenounceOwnershipDisabled, so the ETH can always be withdrawn", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShopWithSales);
+
+      await viem.assertions.revertWithCustomError(
+        shop.read.renounceOwnership({ account: admin.account.address }),
+        shop,
+        "RenounceOwnershipDisabled",
+      );
+      assert.equal(await shop.read.owner(), ADMIN);
+      await viem.assertions.balancesHaveChanged(shop.write.withdraw({ account: admin.account }), [
+        { address: ADMIN, amount: parseEther("1.5") },
+      ]);
+    });
+  });
+
+  describe("pause", () => {
+    async function deployPausedShop() {
+      const { shop, token } = await deployShopWithSales();
+      await shop.write.pause({ account: admin.account });
+      return { shop, token };
+    }
+
+    it("starts with sales open", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShop);
+
+      assert.equal(await shop.read.paused(), false);
+    });
+
+    it("lets the owner pause sales and emits Paused with the owner", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShop);
+
+      await viem.assertions.emitWithArgs(shop.write.pause({ account: admin.account }), shop, "Paused", [ADMIN]);
+      assert.equal(await shop.read.paused(), true);
+    });
+
+    it("reverts with EnforcedPause for a purchase while paused: no LINT minted, no ETH taken", async () => {
+      const { shop, token } = await networkHelpers.loadFixture(deployPausedShop);
+      const supplyBefore = await token.read.totalSupply();
+
+      await viem.assertions.revertWithCustomError(
+        shop.write.buy({ account: user1.account, value: parseEther("1") }),
+        shop,
+        "EnforcedPause",
+      );
+      assert.equal(await token.read.totalSupply(), supplyBefore);
+      assert.equal(await shopBalance(shop.address), parseEther("1.5"));
+    });
+
+    it("lets the owner resume sales and emits Unpaused with the owner", async () => {
+      const { shop, token } = await networkHelpers.loadFixture(deployPausedShop);
+
+      await viem.assertions.emitWithArgs(shop.write.unpause({ account: admin.account }), shop, "Unpaused", [ADMIN]);
+      assert.equal(await shop.read.paused(), false);
+      await shop.write.buy({ account: user1.account, value: parseEther("1") });
+      assert.equal(await token.read.balanceOf([USER1]), parseEther("2") * RATE);
+    });
+
+    it("still lets the owner withdraw while paused", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployPausedShop);
+
+      await viem.assertions.balancesHaveChanged(shop.write.withdraw({ account: admin.account }), [
+        { address: ADMIN, amount: parseEther("1.5") },
+      ]);
+    });
+
+    it("reverts with EnforcedPause when pausing a paused shop", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployPausedShop);
+
+      await viem.assertions.revertWithCustomError(shop.write.pause({ account: admin.account }), shop, "EnforcedPause");
+    });
+
+    it("reverts with ExpectedPause when resuming an open shop", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShop);
+
+      await viem.assertions.revertWithCustomError(shop.write.unpause({ account: admin.account }), shop, "ExpectedPause");
+    });
+
+    it("reverts with OwnableUnauthorizedAccount when anyone else pauses", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShop);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        shop.write.pause({ account: user1.account }),
+        shop,
+        "OwnableUnauthorizedAccount",
+        [USER1],
+      );
+    });
+
+    it("reverts with OwnableUnauthorizedAccount when anyone else resumes", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployPausedShop);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        shop.write.unpause({ account: user1.account }),
+        shop,
+        "OwnableUnauthorizedAccount",
+        [USER1],
+      );
+    });
+
+    it("gives the deployer no rights", async () => {
+      const { shop } = await networkHelpers.loadFixture(deployShop);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        shop.write.pause({ account: deployer.account }),
+        shop,
+        "OwnableUnauthorizedAccount",
+        [DEPLOYER],
+      );
+    });
   });
 });

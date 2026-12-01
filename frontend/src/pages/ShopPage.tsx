@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useBuyTokens } from "../hooks/useBuyTokens";
 import { useReadChain } from "../hooks/useReadChain";
+import { useSalesPaused } from "../hooks/useSalesPaused";
 import { useShopReads } from "../hooks/useShopReads";
 import { parseAmountInput, previewTokens, type AmountResult } from "../lib/amount";
 import { txUrl } from "../lib/explorer";
@@ -20,6 +21,8 @@ const invalidMessages: Record<Exclude<Invalid, "empty">, string> = {
 export function ShopPage() {
   const read = useReadChain();
   const { rate, symbol, tokenBalance, ethBalance, refetchBalances } = useShopReads(read);
+  // Unknown (loading, or a shop without the pause) counts as open: the contract has the last word.
+  const paused = useSalesPaused(read) === true;
   const unit = symbol ?? "…";
   const { openConnectModal } = useConnectModal();
   const [input, setInput] = useState("");
@@ -35,7 +38,7 @@ export function ShopPage() {
   const tooMuch = amount.ok && showBalances && ethBalance !== undefined && amount.units > ethBalance;
   // Never send before the user has seen the tokens they'll get (needs the rate), and only
   // from a supported network.
-  const canBuy = amount.ok && !tooMuch && !busy && rate !== undefined && showBalances;
+  const canBuy = amount.ok && !tooMuch && !busy && !paused && rate !== undefined && showBalances;
 
   let hint = "";
   if (!amount.ok && amount.reason !== "empty") hint = invalidMessages[amount.reason];
@@ -63,6 +66,10 @@ export function ShopPage() {
           </p>
         )}
 
+        {paused && (
+          <p className={`${styles.notice} ${styles.warn}`}>Sales are paused: LINT can't be bought right now.</p>
+        )}
+
         {read.deployment === undefined && !read.isWrongNetwork ? (
           <p className={`${styles.notice} ${styles.warn}`}>The shop isn't deployed on {read.chainName} yet.</p>
         ) : (
@@ -81,7 +88,7 @@ export function ShopPage() {
                   setInput(event.target.value);
                   if (state.status === "success" || state.status === "error") reset();
                 }}
-                disabled={busy}
+                disabled={busy || paused}
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.0"

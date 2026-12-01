@@ -39,4 +39,7 @@ library Errors {
     error BountyAlreadyClaimed();
     error NotBountyOwner();
     error NotBountyReviewer();
+    error PrivilegedUserNotAllowed();
+    error AdminCannotReview();
+    error RenounceOwnershipDisabled();
 }

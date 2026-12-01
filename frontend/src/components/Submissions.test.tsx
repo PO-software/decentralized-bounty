@@ -5,6 +5,7 @@ import type { Address, Hash, Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBountyReviewers } from "../hooks/useBountyReviewers";
+import { usePrivileged } from "../hooks/usePrivileged";
 import { useCommitCheck } from "../hooks/useCommitCheck";
 import { usePull } from "../hooks/usePull";
 import type { ReadChain } from "../hooks/useReadChain";
@@ -30,6 +31,7 @@ vi.mock("../hooks/useSubmitFix", () => ({ useSubmitFix: vi.fn() }));
 vi.mock("../hooks/usePull", () => ({ usePull: vi.fn() }));
 vi.mock("../hooks/useCommitCheck", () => ({ useCommitCheck: vi.fn() }));
 vi.mock("../hooks/useScore", () => ({ useScore: vi.fn() }));
+vi.mock("../hooks/usePrivileged", () => ({ usePrivileged: vi.fn() }));
 
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // bounty owner
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // seated reviewer
@@ -113,6 +115,8 @@ function setup(
     seatedLoading?: boolean;
     /** The review transaction's state. */
     score?: TxState<{ submissionId: bigint; score: number }>;
+    /** The connected wallet's role that bars it from submitting: the admin, or a reviewer in the pool. */
+    privileged?: "admin" | "reviewer" | "loading";
   } = {},
 ) {
   const pulls: Record<string, PullCheck> = {
@@ -133,6 +137,9 @@ function setup(
     refetch: () => {},
   });
   vi.mocked(useTokenBalance).mockReturnValue(p.balance ?? 100n * LINT);
+  vi.mocked(usePrivileged).mockReturnValue(
+    p.privileged === "loading" ? { isLoading: true } : { role: p.privileged, isLoading: false },
+  );
   vi.mocked(useSubmitFix).mockReturnValue({
     approval: { status: "idle" },
     lockState: { status: "idle" },
@@ -262,6 +269,22 @@ describe("Submissions", () => {
   });
 
   describe("step 1: lock the commit", () => {
+    it.each([
+      ["admin", "The admin wallet can't submit fixes."],
+      ["reviewer", "Wallets in the reviewer pool can't submit fixes, even on bounties they don't review."],
+    ] as const)("offers no lock to the %s, and says why", (privileged, reason) => {
+      setup({ privileged });
+
+      expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    });
+
+    it("waits for the wallet's roles before offering the lock", () => {
+      setup({ privileged: "loading" });
+
+      expect(screen.queryByRole("textbox", { name: "commit hash" })).not.toBeInTheDocument();
+    });
+
     it("locks the pasted commit, whatever its case, prefix or spaces", async () => {
       const { user } = setup();
 
@@ -348,6 +371,13 @@ describe("Submissions", () => {
 
   describe("step 2: send the pull request", () => {
     const withMine = { submissions: [SUBMITTED, MINE_LOCKED] };
+
+    it("still offers step 2 to a hunter added to the reviewer pool after locking, as the contract does", () => {
+      setup({ ...withMine, privileged: "reviewer" });
+
+      expect(screen.getByText("step 2 of 2")).toBeInTheDocument();
+      expect(screen.queryByText(/can't submit fixes/)).not.toBeInTheDocument();
+    });
 
     it("offers step 2 from the events alone, with nothing remembered", () => {
       setup(withMine);

@@ -47,9 +47,9 @@ submit until the deadline, then reviewers finish scoring.
 
 | Role | Does |
 |---|---|
-| **Admin** | Manages the global reviewer pool and the LINT shop |
-| **Bounty owner** | Buys LINT, creates bounties linked to GitHub issues |
-| **Reviewer** | Vetted by the admin; takes a seat on a bounty (no LINT locked), scores PRs, earns a fee |
+| **Admin** | Manages the global reviewer pool and the LINT shop (withdraws its ETH, can pause sales); can't be a reviewer, create bounties or submit fixes |
+| **Bounty owner** | Buys LINT, creates bounties linked to GitHub issues (any wallet outside the admin's and the reviewer pool) |
+| **Reviewer** | Vetted by the admin; takes a seat on a bounty (no LINT locked), scores PRs, earns a fee; can't create bounties or submit fixes while in the pool |
 | **Hunter** | Stakes a little LINT and submits a PR; the best PR earns the reward of its tier. The stake comes back at closing, unless more than half of the seats score the PR 0 or the PR is never sent (then it is burned) |
 
 ## Architecture at a glance

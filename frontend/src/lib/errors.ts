@@ -48,6 +48,12 @@ const contractErrors: Partial<Record<string, string>> = {
   ReviewNotOpened: "This bounty doesn't take scores now: it's still waiting for reviewers, or its review period is over.",
   NotAValidScore: "Pick a score from 0 to 4.",
   BountyNotFinalizable: "This bounty isn't due for that step, or someone already did it: reload the page.",
+  PrivilegedUserNotAllowed: "The admin and the reviewer pool's wallets can't create bounties or submit fixes.",
+  AdminCannotReview: "The admin wallet can't be a reviewer.",
+  // Raised by the shop (OpenZeppelin Pausable), and by renounceOwnership on both contracts.
+  EnforcedPause: "Sales are paused: LINT can't be bought right now.",
+  ExpectedPause: "Sales are already open.",
+  RenounceOwnershipDisabled: "The admin role can't be given up, only handed over to another wallet.",
   // Raised by the token, inside createBounty, reviewerJoinBounty and preRegisterSubmission.
   ERC20InsufficientBalance: "You don't have enough LINT for this. Buy more in the shop.",
   ERC20InsufficientAllowance: "The bounty manager isn't allowed to take this much LINT yet: try again to approve it first.",

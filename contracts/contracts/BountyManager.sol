@@ -55,6 +55,11 @@ contract BountyManager is Ownable2Step {
 
     /* MODIFIERS */
 
+    modifier notPrivilegedUser() {
+        require(msg.sender != owner() && !_reviewersWhitelist[msg.sender], Errors.PrivilegedUserNotAllowed());
+        _;
+    }
+
     modifier onlyReviewer() {
         require(_reviewersWhitelist[msg.sender], Errors.NotAuthorizedReviewer());
         _;
@@ -242,10 +247,19 @@ contract BountyManager is Ownable2Step {
             submission.state == SubmissionState.PreRegistered || submission.tierScore[0] > bounty.reviewersMaxCount / 2;
     }
 
+    /* PUBLIC FUNCTIONS */
+
+    function renounceOwnership() public pure override {
+        revert Errors.RenounceOwnershipDisabled();
+    }
+
     /* EXTERNAL FUNCTIONS */
 
     function addReviewerToWhitelist(address reviewer) external onlyOwner {
+        require(reviewer != owner(), Errors.AdminCannotReview());
+
         _reviewersWhitelist[reviewer] = true;
+
         emit Events.ReviewerAdded(reviewer);
     }
 
@@ -261,7 +275,7 @@ contract BountyManager is Ownable2Step {
         uint reviewDelay,
         uint reviewersFees,
         uint[4] memory rewardLadder
-    ) external {
+    ) external notPrivilegedUser {
         require(bytes(issueUrl).length > 0, Errors.IssueUrlRequired());
         require(
             rewardLadder[0] > 0 &&
@@ -318,7 +332,7 @@ contract BountyManager is Ownable2Step {
     function preRegisterSubmission(
         uint bountyId,
         bytes32 commitShaAddressHash
-    ) external validBountyId(bountyId) submissionsOpened(_bounties[bountyId]) returns (uint) {
+    ) external notPrivilegedUser validBountyId(bountyId) submissionsOpened(_bounties[bountyId]) returns (uint) {
         require(commitShaAddressHash != bytes32(0), Errors.CommitShaAddressHashRequired());
 
         Bounty storage bounty = _bounties[bountyId];

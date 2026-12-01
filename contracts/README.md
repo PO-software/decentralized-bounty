@@ -11,6 +11,7 @@ Rules and design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §4 (functiona
 contracts/
   token/LintToken.sol   LINT, an ERC-20 (burnable); only its owner, the shop, mints
   token/Shop.sol        sells LINT for ETH at a fixed rate (1 ETH = 1,000 LINT); the admin withdraws the ETH
+                        and can pause sales (OpenZeppelin Pausable)
   BountyManager.sol     the reviewer pool, the bounty rules, and each bounty's life
   Bounty.sol            the Bounty struct and BountyState
   Submission.sol        the Submission struct and SubmissionState
@@ -22,8 +23,9 @@ ignition/
   parameters/localhost.json     the admin for local deployments
 ```
 
-`BountyManager` today: the admin manages the reviewer pool and the bounty rules; an owner
-creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
+`BountyManager` today: the admin manages the reviewer pool and the bounty rules; neither the
+admin nor a pool reviewer can create a bounty or lock a commit, and the admin can't join the
+pool; an owner creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
 lock a commit then send its pull request (`preRegisterSubmission`, `submit`), reviewers score it
 (`review`, which keeps each submission's tier, the leader and the stakes to burn up to date),
 and anyone moves a bounty to review after its deadline (`openReview`) and closes it after its
@@ -35,6 +37,7 @@ the earliest submission) and burns the stakes lost: a 0 from more than half of t
 a commit locked whose pull request was never sent. Then each one claims their share
 (`submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`): the winner their tier's reward,
 every hunter not burned their stake, every seat the full fee, the owner what wasn't paid out.
+Neither contract can be left without an admin: `renounceOwnership` reverts.
 **Planned:** leaving and cancelling. There is no early close: a bounty always waits for its
 review end.
 
