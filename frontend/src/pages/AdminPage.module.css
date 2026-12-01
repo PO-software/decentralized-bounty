@@ -134,8 +134,7 @@
 }
 
 .button,
-.danger,
-.secondary {
+.danger {
   padding: 10px 20px;
   border-radius: var(--radius);
   font-weight: 700;
@@ -148,25 +147,18 @@
   border: 0;
 }
 
-/* Solid red: pausing sales stops every purchase. */
+/* Solid red, for what stops or takes away: pausing sales, removing a reviewer. */
 .danger {
+  flex: none;
+  /* The same size everywhere, even inside the smaller text of the reviewer list. */
+  font-size: var(--fs-body);
   background: var(--danger);
   color: var(--danger-ink);
   border: 0;
 }
 
-.secondary {
-  flex: none;
-  padding: 4px 12px;
-  background: none;
-  color: var(--error-text);
-  border: 1px solid var(--error-border);
-  font-weight: 400;
-}
-
 .button:disabled,
-.danger:disabled,
-.secondary:disabled {
+.danger:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }

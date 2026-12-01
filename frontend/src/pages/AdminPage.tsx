@@ -156,7 +156,7 @@ export function AdminPage() {
                   <span className={styles.address}>{reviewer}</span>
                   <button
                     type="button"
-                    className={styles.secondary}
+                    className={styles.danger}
                     disabled={reviewerBusy || !canWrite}
                     onClick={() => void actions.removeReviewer(reviewer)}
                   >

@@ -150,8 +150,8 @@ can open a pull request.
 Connect one of the bounty's seated reviewers. Under each sent pull request it hasn't scored, the
 bounty page shows a picker from the moment the pull request is sent until the review end: pick a
 score from 0 to 4 in its select (each option shows its reward; 0 burns the hunter's stake if most
-seats agree; the reviewer guidelines sit behind the ⓘ next to its title), then **Score #n: s —
-final** sends `review`. A score can't be changed. Every submission is a card that shows everyone,
+seats agree; the reviewer guidelines sit behind the ⓘ next to its title), then **Score: s**
+sends `review`. A score can't be changed (the ⓘ says so). Every submission is a card that shows everyone,
 live: its pull request's title, its status (VERIFIED, UNVERIFIED with the reason, COPY OF #n,
 LOCKED) with LEADING or WINNER and the reward under it, then **Reviewer scores** (a box per seat,
 empty until that seat scores, "2 of 3 scored") and the **Tier** reached: the highest one that more
