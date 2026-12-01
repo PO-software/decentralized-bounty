@@ -31,8 +31,9 @@ admin nor a pool reviewer can create a bounty or lock a commit, and the admin ca
 pool; an owner creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
 lock a commit then send its pull request (`preRegisterSubmission`, `submit`), reviewers score it
 (`review`, which keeps each submission's tier, the leader and the stakes to burn up to date),
-and anyone moves a bounty to review after its deadline (`openReview`) and closes it after its
-review end (`finalize`, which cancels a bounty whose seats never filled); the keeper finds
+and anyone moves a bounty to review after its deadline (`openReview`, which cancels it when no
+commit was locked) and closes it after its review end (`finalize`, which cancels a bounty whose
+seats never filled); the keeper finds
 them with `nextReviewable()` and `nextFinalizable()`.
 A submission's tier is the highest tier that more than half of the seats scored at or above;
 it only goes up, so `finalize` needs no loop. It emits the winner (the highest tier, a tie to

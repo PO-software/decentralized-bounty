@@ -114,7 +114,7 @@ things stand).
   each score), the closing (`openReview`, `finalize`, with the result and the burned stakes),
   a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. The admin
   and the pool's reviewers can't create bounties or submit fixes, the admin can pause LINT
-  sales, and neither contract can lose its admin. 303 tests (100% of lines), NatSpec on every
+  sales, and neither contract can lose its admin. 308 tests (100% of lines), NatSpec on every
   contract. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
   on GitHub, score it as a seated reviewer with every score shown live, close it once due, see

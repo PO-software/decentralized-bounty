@@ -254,7 +254,10 @@ automatically:
 
 - `openReview(bountyId)`, once the submission deadline has passed: the bounty goes from
   `Open` to `ReviewInProgress` (`BountyStatusUpdate`). Reviewers can score from the moment a
-  PR is sent, so this only records that submissions are over.
+  PR is sent, so this only records that submissions are over. If no commit was locked, there
+  is nothing to review: the bounty goes to `Cancelled` instead (author, 2026-12-01), the owner
+  takes back the max reward and every fee, and the seats get no fee. A commit locked but never
+  sent still counts: that bounty goes to review, and the stake is burned at closing.
 - `finalize(bountyId)`, once the review end has passed: the bounty goes from
   `ReviewInProgress` to `Closed`. For a bounty whose seats never filled, right after its
   registration end, it goes to `Cancelled` instead (§4.4). Otherwise it reverts
@@ -314,7 +317,8 @@ receives the full fee (§4.7).
 |---|---|---|---|
 | Deadline, winner at tier *k* | Winner: reward(*k*) | Max − reward(*k*) | The full fee each |
 | Deadline, submissions but no winner | — | Max reward | The full fee each |
-| Deadline, no submissions | — | Max reward | The full fee each |
+| Deadline, commits locked but no pull request sent | Stakes burned | Max reward | The full fee each |
+| Deadline, no commit locked: cancelled by `openReview` (author, 2026-12-01) | — | Max reward + fee × seats | — |
 | Cancelled (owner, or seats not filled at the registration end) | — (cannot submit yet) | Max reward + fee × seats | — |
 
 ### 4.9 Reputation (dropped)
@@ -440,7 +444,8 @@ stateDiagram-v2
     ReviewersRegistration --> Open: last seat taken (reviewerJoinBounty)
     ReviewersRegistration --> Cancelled: owner cancels (planned)
     ReviewersRegistration --> Cancelled: finalize after the registration end, seats not filled
-    Open --> ReviewInProgress: openReview after the deadline (anyone, KeeperHub)
+    Open --> ReviewInProgress: openReview after the deadline, commits locked (anyone, KeeperHub)
+    Open --> Cancelled: openReview after the deadline, no commit locked
     ReviewInProgress --> Closed: finalize after the review end (anyone, KeeperHub)
     Closed --> [*]
     Cancelled --> [*]
@@ -449,7 +454,8 @@ stateDiagram-v2
 The app shows a **phase** worked out from the stored state and the dates, so it is right even
 before KeeperHub has run: *reviewers join* → *open* → *in review* (deadline passed) → *ended*
 (review over, waiting to be closed) → *closed* or *cancelled*. A bounty still waiting for
-reviewers past its registration end shows as *ended*.
+reviewers past its registration end shows as *ended*, and so does an open bounty past its
+deadline with no commit locked: the next call cancels it instead of starting a review.
 
 ### 5.3 From GitHub PR to contract calls (happy path)
 
@@ -518,7 +524,7 @@ sequenceDiagram
     K->>RPC: nextReviewable(): an open bounty past its deadline?
     RPC-->>K: 5 (0 = none)
     K->>BM: openReview(5)
-    BM-->>K: event BountyStatusUpdate(5, ReviewInProgress)
+    BM-->>K: event BountyStatusUpdate(5, ReviewInProgress, or Cancelled when no commit was locked)
     K->>RPC: nextFinalizable(): a bounty past its review end, or unfilled past its registration end?
     RPC-->>K: 7 (0 = none)
     K->>BM: finalize(7)
@@ -640,7 +646,7 @@ they can be filtered):
 | `ReviewerAdded` / `ReviewerRemoved` | `reviewer` (indexed) |
 | `MaxReviewersCountChanged`, `MaxSubmissionsCountChanged`, `MinDelayForReviewersRegistrationChanged`, `MinDelayForOpenBountyChanged`, `MinDelayForBountyReviewChanged`, `MinReviewersFeesChanged`, `HuntersStakeChanged` | the new value |
 | `BountyCreated` | `owner` (indexed), `id` (indexed), `issueUrl` |
-| `BountyStatusUpdate` | `id` (indexed), `state`: `Open` when the last seat is taken, `ReviewInProgress` (`openReview`), `Closed` or `Cancelled` (`finalize`) |
+| `BountyStatusUpdate` | `id` (indexed), `state`: `Open` when the last seat is taken, `ReviewInProgress` (`openReview`), `Closed` (`finalize`), `Cancelled` (`finalize` for unfilled seats, `openReview` when no commit was locked) |
 | `ReviewerJoinedBounty` | `reviewer` (indexed), `bountyId` (indexed) |
 | `SubmissionPreRegistered` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed): the commit is locked |
 | `SubmissionOpened` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed), `commitSha`, `prUrl` |
@@ -684,7 +690,8 @@ they can be filtered):
   are `uint256` (author, 2026-11-20): no casts to get wrong, at the cost of three more
   storage slots per bounty: `createBounty` costs about 69,000 more gas (+22%, measured
   2026-11-20 with `--gas-stats`), `reviewerJoinBounty` and `submit` about 1,900 more.
-- Due for `openReview`: `Open && now > openBountyDeadline`. Due for `finalize`:
+- Due for `openReview`: `Open && now > openBountyDeadline` (it cancels the bounty when
+  `submissionCount == 0`). Due for `finalize`:
   `ReviewersRegistration && now > reviewersRegistrationDeadline` (cancelled) or
   `ReviewInProgress && now > reviewDeadline` (closed). An `Open` bounty past its review end
   needs `openReview` first; both are permissionless, so it can't get stuck.
@@ -726,7 +733,7 @@ change the export is re-run, and the contract tests and the frontend follow the 
 |---|---|---|
 | `/` | Bounty list (public) | **Built:** newest first, filter by phase (reviewers join · open · in review · ended · closed · cancelled, §5.2) kept in the URL; each row shows the max reward, reviewers joined / seats, the fee each and the timing ("41 days left", "in review until Jan 28", "not enough reviewers by Nov 24"); no create link for the admin and the pool's reviewers. Later: sort by reward / deadline |
 | `/bounties/new` | Create bounty (wallet only) | **Built:** the admin and the pool's reviewers get the reason they can't instead of the form; for everyone else, one column. GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, a check that no active bounty (not closed or cancelled) already covers the issue, and the **schedule**: a timeline shown from the start with the admin's minimums, scaled to the whole span, dates with their year; for submissions and for the review, length buttons (the minimum, then the next usual lengths above it) and a date picker, whole days, no time of day. Under the form, a bar with the total to lock (with a balance check) and the button: `approve` (when the allowance is short) then `createBounty` with the two lengths. |
-| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left): one `reviewerJoinBounty`, no LINT locked; timeline (reviewers join → open → review, with the registration end, the deadline and the review end; once registration is over, from the open phase on, "open since every seat was filled" when the last seat opened it; a bounty that never filled its seats shows only its registration); **submissions** (from `SubmissionPreRegistered` + `SubmissionOpened` events, by id: hunter, "locked, pull request not sent yet" or the pull request, commit and verified / unverified / not checked against GitHub, or *copy of #n* for a later submission of the same commit; each one a card titled with its pull request's title from GitHub, its status chip, and under it LEADING (from `getBounty`'s leader) or WINNER once closed, with the reward; under each sent pull request its **scoring**, live and for everyone, from `SubmissionReviewed` events: **Reviewer scores**, a box per seat, empty until that seat scores, "2 of 3 scored", "you gave n" for the reviewer who did, and the **Tier** reached by the contract's rule, or "stake burned"), the **score picker** for a seated reviewer on each sent pull request they haven't scored, while the bounty is open or in review and before its review end: pick 0–4 in a select (each option with its reward; the reviewer guidelines behind an ⓘ), then **Score: s** sends `review` (that a score is final is in the ⓘ), and the **two steps** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, not the admin or a pool reviewer, who are told why; one submission each; step 2 stays open to a hunter added to the pool after locking): **1.** paste the commit hash, `approve` the hunter stake then `preRegisterSubmission`; **2.** paste the pull request, checked on GitHub then by a simulated `submit` (§6.3.4), then `submit`; at the top, while the bounty is due, its **next step** for anyone (**End submissions** = `openReview`, **Close this bounty** = `finalize`), then, once closed or cancelled, the **result** (the winner, or no winner, or cancelled) and the connected wallet's **share** with its **Claim** button, the amount worked out from `getBounty` and the claim checked first by a dry run of `submissionClaim` / `reviewerBountyClaim` / `ownerBountyClaim` (a burned stake, a share already claimed with its date and proof, a reviewer of a cancelled bounty: no fee) |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left): one `reviewerJoinBounty`, no LINT locked; timeline (reviewers join → open → review, with the registration end, the deadline and the review end; once registration is over, from the open phase on, "open since every seat was filled" when the last seat opened it; a bounty that never filled its seats shows only its registration); **submissions** (from `SubmissionPreRegistered` + `SubmissionOpened` events, by id: hunter, "locked, pull request not sent yet" or the pull request, commit and verified / unverified / not checked against GitHub, or *copy of #n* for a later submission of the same commit; each one a card titled with its pull request's title from GitHub, its status chip, and under it LEADING (from `getBounty`'s leader) or WINNER once closed, with the reward; under each sent pull request its **scoring**, live and for everyone, from `SubmissionReviewed` events: **Reviewer scores**, a box per seat, empty until that seat scores, "2 of 3 scored", "you gave n" for the reviewer who did, and the **Tier** reached by the contract's rule, or "stake burned"), the **score picker** for a seated reviewer on each sent pull request they haven't scored, while the bounty is open or in review and before its review end: pick 0–4 in a select (each option with its reward; the reviewer guidelines behind an ⓘ), then **Score: s** sends `review` (that a score is final is in the ⓘ), and the **two steps** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, not the admin or a pool reviewer, who are told why; one submission each; step 2 stays open to a hunter added to the pool after locking): **1.** paste the commit hash, `approve` the hunter stake then `preRegisterSubmission`; **2.** paste the pull request, checked on GitHub then by a simulated `submit` (§6.3.4), then `submit`; at the top, while the bounty is due, its **next step** for anyone (**End submissions** = `openReview`, **Close this bounty** = `finalize`, or `openReview` when no commit was locked, which cancels the bounty), then, once closed or cancelled, the **result** (the winner, or no winner, or cancelled, with why: free seats or no submission) and the connected wallet's **share** with its **Claim** button, the amount worked out from `getBounty` and the claim checked first by a dry run of `submissionClaim` / `reviewerBountyClaim` / `ownerBountyClaim` (a burned stake, a share already claimed with its date and proof, a reviewer of a cancelled bounty: no fee) |
 | `/shop` | Buy LINT | Rate, balance, `buy`; while sales are paused, says so and disables the form |
 | `/profile` | Profile (connected wallet; no address in the URL) | **Built:** the LINT balance, **To claim** (every share the wallet can claim now across bounties, found from `BountyCreated` / `ReviewerJoinedBounty` / `SubmissionPreRegistered` filtered by the wallet, each checked by a dry run, with its Claim button), the **History** (every purchase, every LINT spent in the app — bounties created, stakes — and every claim, newest first, with its bounty and proof; a stake the contract burned says so, asked by the same dry run). The header shows the wallet's LINT balance next to the wallet buttons, linking here. Later: bounties as owner / reviewer / hunter, "my pending reviews" |
 | `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, the three minimum durations in days, minimum fee and the hunter stake, each sent with its setter; the admin's own wallet is refused as a reviewer), withdraw the shop's ETH, pause or resume sales (`pause` / `unpause`, the pause's scope behind an ⓘ) |
@@ -1040,6 +1047,7 @@ What the contract review will look for:
 | A hunter who locks a commit but doesn't send the PR before the deadline loses their stake (author, 2026-11-25) | The app shows the lock as "pull request not sent yet" with the second step next to it | — |
 | The minimum fee per reviewer is a flat amount (100 LINT at deployment): on a small bounty the fees can exceed the reward (a 100 LINT bounty pays at least 300 in fees) | The admin can lower it (§4.11) | A minimum proportional to the max reward |
 | Payouts are claimed, not sent: every participant must come back to collect their share | The app lists what each wallet can claim | — |
+| Seated reviewers earn nothing when nobody locks a commit: `openReview` cancels the bounty and the owner gets the fees back (author, 2026-12-01) | Seats lock no LINT, and there is nothing to score | A smaller fee for an empty bounty |
 
 ## 10. Suggested schedule
 
@@ -1049,7 +1057,7 @@ What the contract review will look for:
   (the tier rule, with the winner and the stakes to burn kept at each score), the closing
   (`openReview`, `finalize` with the result and the burn, `nextReviewable()`,
   `nextFinalizable()`), the submission cap and the three claims, the role exclusions, the
-  shop's pause and disabled renouncing (author), with NatSpec on every contract and 303 contract
+  shop's pause and disabled renouncing (author), with NatSpec on every contract and 308 contract
   tests covering every line; the frontend's list, bounty and create pages (join, the two
   submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
   left to claim, the LINT history; the balance also in the header) and the admin page; scoring
@@ -1147,6 +1155,9 @@ What the contract review will look for:
 - **One workflow** (2026-12-01): the checks run by themselves on every push and pull request;
   deploying is a manual run of the same workflow on `main`, with a box to deploy the contracts
   too (after approval), then the frontend. A merge alone deploys nothing (§6.5).
+- **No submission, no review** (2026-12-01): an open bounty with no commit locked at its
+  deadline is cancelled by `openReview`; the owner takes everything back, fees included, so the
+  seats get no fee in that case. A locked commit, sent or not, still sends the bounty to review.
 - **Pausable sales** (2026-12-01): the shop's admin can pause and resume `buy`; `withdraw` and
   LINT itself keep working. **`renounceOwnership` reverts** on the shop and the bounty manager
   (2026-12-01; postponed since 2026-11-08). Handing the bounty manager to a pool member is

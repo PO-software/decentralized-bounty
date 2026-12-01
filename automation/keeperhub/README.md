@@ -10,7 +10,7 @@ KeeperHub has no version history. Account identifiers (user, organization) are l
 On every run (every 15 minutes, UTC), two independent branches:
 
 1. `nextReviewable()` → if the id isn't 0, `openReview(id)`: an open bounty past its deadline
-   moves to review.
+   moves to review, or is cancelled when nobody locked a commit.
 2. `nextFinalizable()` → if the id isn't 0, `finalize(id)`: a bounty past its review end closes,
    and one whose registration ended with free seats is cancelled.
 
