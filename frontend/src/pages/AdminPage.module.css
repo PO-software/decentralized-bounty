@@ -70,6 +70,17 @@
 .sales .heading {
   margin: 0;
 }
+.salesRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+.salesRow .balance {
+  margin: 0;
+}
 
 .list {
   margin: 0 0 14px;
@@ -123,6 +134,7 @@
 }
 
 .button,
+.danger,
 .secondary {
   padding: 10px 20px;
   border-radius: var(--radius);
@@ -136,6 +148,13 @@
   border: 0;
 }
 
+/* Solid red: pausing sales stops every purchase. */
+.danger {
+  background: var(--danger);
+  color: var(--danger-ink);
+  border: 0;
+}
+
 .secondary {
   flex: none;
   padding: 4px 12px;
@@ -146,6 +165,7 @@
 }
 
 .button:disabled,
+.danger:disabled,
 .secondary:disabled {
   opacity: 0.45;
   cursor: not-allowed;

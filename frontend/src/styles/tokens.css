@@ -10,6 +10,8 @@
   --muted: #7d8796;
   --accent: #7ee2a8; /* actions, success */
   --accent-ink: #0e1116;
+  --danger: #f2545b; /* actions that stop something */
+  --danger-ink: #0e1116;
   --balance: #f2c46d;
 
   --success-bg: #122319;

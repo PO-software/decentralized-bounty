@@ -240,19 +240,22 @@ export function AdminPage() {
                 still be withdrawn.
               </Info>
             </div>
-            <p className={styles.balance}>{paused === undefined ? "—" : paused ? "paused" : "open"}</p>
-            {paused !== undefined && (
-              <button
-                type="button"
-                className={paused ? styles.button : styles.secondary}
-                disabled={!canPause}
-                onClick={() => {
-                  if (canPause) void actions.setSalesPaused(!paused);
-                }}
-              >
-                {paused ? "resume sales" : "pause sales"}
-              </button>
-            )}
+            {/* The state on the left, the button that changes it on the right. */}
+            <div className={styles.salesRow}>
+              <p className={styles.balance}>{paused === undefined ? "—" : paused ? "paused" : "open"}</p>
+              {paused !== undefined && (
+                <button
+                  type="button"
+                  className={paused ? styles.button : styles.danger}
+                  disabled={!canPause}
+                  onClick={() => {
+                    if (canPause) void actions.setSalesPaused(!paused);
+                  }}
+                >
+                  {paused ? "resume sales" : "pause sales"}
+                </button>
+              )}
+            </div>
             <TxStatus
               state={actions.pauseTx}
               chainId={read.chainId}
