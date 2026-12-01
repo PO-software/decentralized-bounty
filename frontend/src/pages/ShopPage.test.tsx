@@ -54,7 +54,7 @@ const HASH = `0x${"ab".repeat(32)}` as const;
 function setup(
   overrides: { read?: Partial<ReadChain>; reads?: Partial<ShopReads>; buy?: BuyState; paused?: boolean } = {},
 ) {
-  vi.mocked(useSalesPaused).mockReturnValue(overrides.paused ?? false);
+  vi.mocked(useSalesPaused).mockReturnValue("paused" in overrides ? overrides.paused : false);
   vi.mocked(useReadChain).mockReturnValue({ ...connectedOnSepolia, ...overrides.read });
   vi.mocked(useShopReads).mockReturnValue({ ...balances, ...overrides.reads });
   vi.mocked(useBuyTokens).mockReturnValue({
@@ -129,6 +129,16 @@ describe("ShopPage", () => {
     expect(buyButton()).toBeDisabled();
     await user.type(amountField(), "1{Enter}");
     expect(mocks.buy).not.toHaveBeenCalled();
+  });
+
+  it("unknown pause state (still loading, or a shop deployed before the pause): sells as usual", async () => {
+    const { user } = setup({ paused: undefined });
+
+    expect(screen.queryByText(/Sales are paused/)).not.toBeInTheDocument();
+    await user.type(amountField(), "0.5");
+    await user.click(buyButton());
+
+    expect(mocks.buy).toHaveBeenCalledExactlyOnceWith(5n * 10n ** 17n);
   });
 
   it("names the token with the symbol read from the contract", async () => {

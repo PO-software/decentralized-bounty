@@ -708,6 +708,25 @@ describe("BountyManager", async () => {
         assert.equal(await token.read.balanceOf([USER1]), before);
       });
 
+      it("follows a change of admin: the new admin can't create, the previous one can", async () => {
+        const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        await bountyManager.write.transferOwnership([USER1], { account: admin.account });
+        await bountyManager.write.acceptOwnership({ account: user1.account });
+
+        await viem.assertions.revertWithCustomError(
+          createBounty(bountyManager, user1.account),
+          bountyManager,
+          "PrivilegedUserNotAllowed",
+        );
+        await shop.write.buy({ account: admin.account, value: parseEther("1") });
+        await token.write.approve([bountyManager.address, LOCKED], { account: admin.account });
+        await viem.assertions.emitWithArgs(createBounty(bountyManager, admin.account), bountyManager, "BountyCreated", [
+          ADMIN,
+          1n,
+          ISSUE,
+        ]);
+      });
+
       it("accepts a reviewer once removed from the pool", async () => {
         const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
         await bountyManager.write.addReviewerToWhitelist([USER1], { account: admin.account });
@@ -2645,6 +2664,16 @@ describe("BountyManager", async () => {
       assert.equal(received, LADDER[3]);
     });
 
+    it("pays an owner added to the reviewer pool since: the role rule only applies to creating", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await scoreBy(bountyManager, 1n, [0, 0, 0]);
+      await bountyManager.write.addReviewerToWhitelist([USER1], { account: admin.account });
+      await close(bountyManager);
+
+      const received = await paid(token, USER1, () => bountyManager.write.ownerBountyClaim([1n], { account: user1.account }));
+      assert.equal(received, LADDER[3]);
+    });
+
     it("gives the owner nothing after a top-tier win, but still records the claim", async () => {
       const { token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
       await scoreBy(bountyManager, 1n, [4, 4, 4]);
@@ -2816,6 +2845,30 @@ describe("BountyManager", async () => {
         { winner: LADDER[2] + HUNTERS_STAKE, fees: 5n * FEE, owner: LADDER[3] - LADDER[2], burned: HUNTERS_STAKE },
       );
       assert.equal(await token.read.balanceOf([bountyManager.address]), 0n);
+    });
+  });
+
+  describe("while the shop's sales are paused", () => {
+    it("still creates bounties, takes stakes and pays claims with the LINT bought before: the pause only stops buy", async () => {
+      const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithSubmission);
+      await shop.write.pause({ account: admin.account });
+
+      await viem.assertions.emit(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated");
+      await viem.assertions.emit(
+        bountyManager.write.preRegisterSubmission([1n, commitment(SHA2, USER6)], { account: user6.account }),
+        bountyManager,
+        "SubmissionPreRegistered",
+      );
+      await scoreBy(bountyManager, 1n, [4, 4, 4]);
+      await close(bountyManager);
+
+      const received = await paid(token, USER2, () => bountyManager.write.submissionClaim([1n, 1n], { account: user2.account }));
+      assert.equal(received, HUNTERS_STAKE + LADDER[3]);
+      await viem.assertions.revertWithCustomError(
+        shop.write.buy({ account: user2.account, value: parseEther("1") }),
+        shop,
+        "EnforcedPause",
+      );
     });
   });
 });

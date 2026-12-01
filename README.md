@@ -77,9 +77,10 @@ flowchart LR
 ```
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
-scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
+scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts;
+             gas-report.ts: the tests' gas per function → the CI run's summary
 automation/  keeperhub/: the KeeperHub workflow that closes bounties, and its setup notes
-docs/        Analysis & architecture, design notes
+docs/        Analysis & architecture
 .github/     CI/CD workflows
 ```
 
@@ -87,7 +88,7 @@ docs/        Analysis & architecture, design notes
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request | The checks: contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. Nothing is deployed |
+| [CI](.github/workflows/ci.yml) | Every push and pull request | The checks: contracts (build, tests, coverage, gas per function in the run's summary), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. Nothing is deployed |
 | [CI](.github/workflows/ci.yml), by hand on `main` (Actions → CI → Run workflow) | When you choose | Every check, then, if **Deploy the contracts too** is ticked, a fresh Ignition deploy on Sepolia after your approval (verified on the block explorers; the new addresses committed to `main` by the run), then the frontend's production deploy on Vercel. No previews |
 
 Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:
@@ -112,7 +113,7 @@ things stand).
   each score), the closing (`openReview`, `finalize`, with the result and the burned stakes),
   a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. The admin
   and the pool's reviewers can't create bounties or submit fixes, the admin can pause LINT
-  sales, and neither contract can lose its admin. 300 tests (100% of lines), NatSpec on every
+  sales, and neither contract can lose its admin. 303 tests (100% of lines), NatSpec on every
   contract. See [contracts/README.md](contracts/README.md).
 - **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
   on GitHub, score it as a seated reviewer with every score shown live, close it once due, see

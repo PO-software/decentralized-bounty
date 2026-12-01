@@ -7,10 +7,7 @@ bounty rules, shop withdrawal and pausing sales). The admin and the reviewer poo
 create bounties or submit fixes: the app hides those actions from them and says why.
 
 Stack: Vite, React, TypeScript, wagmi 2 + viem, RainbowKit, TanStack Query, React Router,
-Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3,
-[the shop page design](../docs/superpowers/specs/2026-11-08-shop-page-design.md) and
-[the bounty pages design](../docs/superpowers/specs/2026-11-10-bounty-pages-design.md) and
-[the schedule design](../docs/superpowers/specs/2026-11-19-bounty-schedule-design.md).
+Vitest + React Testing Library. Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §6.3.
 
 ## Prerequisites
 
@@ -210,7 +207,7 @@ no token); when it can't be reached, the app shows `owner/repo#number` instead.
 | `pnpm lint` | oxlint |
 | `pnpm build` | Typecheck + production build into `dist/` (Sepolia only) |
 
-From the repo root, `node --test scripts/` runs the export script's tests.
+From the repo root, `node --test scripts/` runs the tests of the export and gas report scripts.
 
 ## Layout
 
@@ -237,11 +234,12 @@ src/
   components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge (the
                status in caps, in its phase's colors from styles/phases.css),
                Info (an ⓘ that opens an explanation bubble: explanations only, warnings,
-               amounts and errors stay on screen), Section (one box per section of a
-               page, titled), IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
+               amounts and errors stay on screen), Warning (a warning that stays on screen,
+               in a yellow box with a ⚠), Section (one box per section of a page, titled), IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
-               flagged), Scoring (a submission's score line and the reviewer's score picker),
+               flagged), Scoring (a submission's scores, a box per seat, its tier, and the reviewer's score
+               picker),
                SubmitFix (step 1: lock the commit, step 2: send the pull request),
                BountyOutcome (the next closing step, the result and your share), ClaimButton
   styles/      design tokens + global styles (dark "dev terminal" look)
