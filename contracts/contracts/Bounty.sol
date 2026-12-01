@@ -42,6 +42,7 @@ enum BountyState {
     ReviewInProgress,
     /// The review is over: the result is final and everyone claims their share.
     Closed,
-    /// The registration ended with free seats: the owner takes everything back.
+    /// The registration ended with free seats, or the deadline passed with no commit locked: the owner
+    /// takes everything back, the reviewers' fees included.
     Cancelled
 }
