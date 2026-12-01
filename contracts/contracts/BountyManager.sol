@@ -33,7 +33,7 @@ contract BountyManager is Ownable2Step {
     /* CONSTRUCTOR */
 
     constructor(
-        address owner,
+        address owner_,
         uint16 maxReviewersCount_,
         uint maxSubmissionsCount_,
         uint minDelayForReviewersRegistration_,
@@ -42,7 +42,7 @@ contract BountyManager is Ownable2Step {
         uint minReviewersFees_,
         uint huntersStake_,
         LintToken token_
-    ) Ownable(owner) {
+    ) Ownable(owner_) {
         _setMaxReviewersCount(maxReviewersCount_);
         _setMaxSubmissionsCount(maxSubmissionsCount_);
         minDelayForReviewersRegistration = minDelayForReviewersRegistration_;
@@ -174,7 +174,7 @@ contract BountyManager is Ownable2Step {
     }
 
     function _computeTier(uint16[5] memory tierScore, uint16 reviewersMaxCount) private pure returns (uint8) {
-        uint16 atLeast;
+        uint16 atLeast = 0;
         for (uint8 tier = 4; tier > 0; tier--) {
             atLeast += tierScore[tier];
             if (atLeast > reviewersMaxCount / 2) {
@@ -235,9 +235,10 @@ contract BountyManager is Ownable2Step {
 
             emit Events.BountyStatusUpdate(bountyId, BountyState.Closed);
 
-            if (_burnedStakesCount[bountyId] > 0) {
-                token.burn(_burnedStakesCount[bountyId] * bounty.huntersStake);
+            uint burnableStakesCount = _burnedStakesCount[bountyId];
+            if (burnableStakesCount > 0) {
                 delete _burnedStakesCount[bountyId];
+                token.burn(burnableStakesCount * bounty.huntersStake);
             }
         }
     }
@@ -305,9 +306,9 @@ contract BountyManager is Ownable2Step {
         bounty.reviewersFees = reviewersFees;
         bounty.huntersStake = huntersStake;
 
-        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
-
         emit Events.BountyCreated(msg.sender, bountyCount, issueUrl);
+
+        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
     }
 
     function reviewerJoinBounty(uint bountyId) external onlyReviewer validBountyId(bountyId) {
@@ -337,7 +338,7 @@ contract BountyManager is Ownable2Step {
 
         Bounty storage bounty = _bounties[bountyId];
         require(msg.sender != bounty.owner, Errors.OwnerCannotSubmit());
-        require(_bountyReviewers[bountyId][msg.sender] == false, Errors.ReviewerCannotSubmit());
+        require(!_bountyReviewers[bountyId][msg.sender], Errors.ReviewerCannotSubmit());
         require(!_bountyHunters[bountyId][msg.sender], Errors.AlreadySubmitted());
         require(bounty.submissionCount < maxSubmissionsCount, Errors.SubmissionsLimitReached());
 
@@ -350,9 +351,9 @@ contract BountyManager is Ownable2Step {
 
         _burnedStakesCount[bountyId]++;
 
-        token.transferFrom(msg.sender, address(this), bounty.huntersStake);
-
         emit Events.SubmissionPreRegistered(msg.sender, bountyId, bounty.submissionCount);
+
+        token.transferFrom(msg.sender, address(this), bounty.huntersStake);
 
         return bounty.submissionCount;
     }
@@ -466,9 +467,9 @@ contract BountyManager is Ownable2Step {
             claimedAmount += bounty.rewardLadder[submission.tier - 1];
         }
 
-        token.transfer(msg.sender, claimedAmount);
-
         emit Events.SubmissionClaimed(msg.sender, bountyId, submissionId, claimedAmount);
+
+        token.transfer(msg.sender, claimedAmount);
     }
 
     function reviewerBountyClaim(uint bountyId) external validBountyId(bountyId) notClaimed(bountyId) {
@@ -479,9 +480,10 @@ contract BountyManager is Ownable2Step {
         _claimed[bountyId][msg.sender] = true;
 
         uint claimedAmount = bounty.reviewersFees;
-        token.transfer(msg.sender, claimedAmount);
 
         emit Events.ReviewerBountyClaimed(msg.sender, bountyId, claimedAmount);
+
+        token.transfer(msg.sender, claimedAmount);
     }
 
     function ownerBountyClaim(uint bountyId) external validBountyId(bountyId) notClaimed(bountyId) {
@@ -500,10 +502,10 @@ contract BountyManager is Ownable2Step {
             claimedAmount += bounty.reviewersFees * bounty.reviewersMaxCount;
         }
 
+        emit Events.OwnerBountyClaimed(msg.sender, bountyId, claimedAmount);
+
         if (claimedAmount > 0) {
             token.transfer(msg.sender, claimedAmount);
         }
-
-        emit Events.OwnerBountyClaimed(msg.sender, bountyId, claimedAmount);
     }
 }

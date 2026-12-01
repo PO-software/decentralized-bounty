@@ -12,7 +12,7 @@ contract Shop is Ownable2Step, Pausable {
 
     event TokenPurchased(address indexed buyer, uint256 amount);
 
-    constructor(address owner) Ownable(owner) {
+    constructor(address owner_) Ownable(owner_) {
         token = new LintToken();
     }
 
@@ -20,9 +20,10 @@ contract Shop is Ownable2Step, Pausable {
         require(msg.value > 0, Errors.MinimalAmountRequired());
 
         uint256 tokenAmount = msg.value * RATE;
-        token.mint(msg.sender, tokenAmount);
 
         emit TokenPurchased(msg.sender, tokenAmount);
+
+        token.mint(msg.sender, tokenAmount);
     }
 
     function withdraw() external onlyOwner {
