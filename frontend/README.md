@@ -67,6 +67,43 @@ fails with *Failed to parse build info: missing field `contracts`*. If that happ
 3. After restarting the node, clear MetaMask's activity for that account
    (Settings → Advanced → Clear activity tab data), otherwise it reuses stale nonces.
 
+### Demo data
+
+On a freshly deployed local chain (steps 1 and 2 above), `pnpm seed:demo` (from `frontend/`)
+adds one bounty at each step, on the issues of the
+[testing repo](https://github.com/PO-software/decentralized-bounty-testing/issues). It moves
+the chain's clock about 3 weeks ahead: the demo bounties use 1-week phases, then the admin
+rules go back to 4 weeks, so a bounty created during the demo follows them. It refuses a chain
+that already has bounties: restart the node and deploy again with `--reset` first.
+
+The demos always use these accounts in these roles (Hardhat's public test accounts: the keys
+are in the list `pnpm hardhat node` prints).
+
+| Account | Address | Role |
+|---|---|---|
+| #1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | admin |
+| #2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | owner of the six bounties |
+| #3 | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` | reviewer in the pool |
+| #4 | `0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65` | reviewer in the pool |
+| #5 | `0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc` | reviewer in the pool |
+| #6 | `0x976EA74026E726554dB657fA54763abd0C3a0aa9` | hunter whose wallet is in PR #2: free to submit live |
+| #7 | `0x14dC79964da2C08b23698B3D3cc7Ca32193d9955` | hunter: PRs #8 and #11 |
+| #8 | `0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f` | hunter: PRs #9, #10 and #12 (the copy) |
+
+| Bounty | Issue | Step | To show |
+|---|---|---|---|
+| #6 | #7 dark mode | reviewers join, 2/3 seats | as #5, **join as reviewer**: the last seat opens the bounty |
+| #5 | #1 8-second home page | open, #8's commit locked but not sent | as #6, lock commit `089a7cba723ad570c5f60ba3665102f160303067` (the wallet approves 50 LINT, then locks), then send PR #2: verified |
+| #4 | #6 caching headers | in review, scored live: #1 is leading, #2 is a copy of #1 | as #3, score both submissions |
+| #3 | #5 favicon | cancelled: only 1 of 3 seats taken | as #2, claim everything back |
+| #2 | #4 crash | ended: the review is over, nobody closed it | anyone: **Close this bounty**, then the result |
+| #1 | #3 query string | closed, #7 won tier 3 | claim the shares: #7, the reviewers #3–#5, the owner #2 (also listed on their profile) |
+
+Every sent submission is a real pull request in the testing repo, holding its hunter's wallet,
+so each shows as *verified*: #8 and #9 fix issue #3, #10 issue #4, #11 issue #6. PR #12 is #11's
+commit sent again by another hunter: the app flags it as a *copy*. PR #2 (issue #1) is left for
+the live submission.
+
 ### Creating a bounty locally
 
 Creating a bounty locks its max reward plus one fee per reviewer in the bounty manager, so the
@@ -110,10 +147,13 @@ can open a pull request.
 
 Connect one of the bounty's seated reviewers. Under each sent pull request it hasn't scored, the
 bounty page shows a picker from the moment the pull request is sent until the review end: pick a
-score from 0 to 4 (each choice shows its reward; 0 burns the hunter's stake if most seats agree),
-then **Score #n: s — final** sends `review`. A score can't be changed. Every row shows its
-scoring to everyone, live: `scored 2/3 · 4, 3 · tier 3 · leading`, where the tier is the highest
-one that more than half of the seats scored at or above.
+score from 0 to 4 in its select (each option shows its reward; 0 burns the hunter's stake if most
+seats agree; the reviewer guidelines sit behind the ⓘ next to its title), then **Score #n: s —
+final** sends `review`. A score can't be changed. Every submission is a card that shows everyone,
+live: its pull request's title, its status (VERIFIED, UNVERIFIED with the reason, COPY OF #n,
+LOCKED) with LEADING or WINNER and the reward under it, then **Reviewer scores** (a box per seat,
+empty until that seat scores, "2 of 3 scored") and the **Tier** reached: the highest one that more
+than half of the seats scored at or above.
 
 ### Seeing the bounty phases locally
 
@@ -190,8 +230,11 @@ src/
                useShare, useMyShares, useClaim, useCloseBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
-  components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge,
-               IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
+  components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge (the
+               status in caps, in its phase's colors from styles/phases.css),
+               Info (an ⓘ that opens an explanation bubble: explanations only, warnings,
+               amounts and errors stay on screen), Section (one box per section of a
+               page, titled), IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
                flagged), Scoring (a submission's score line and the reviewer's score picker),
