@@ -1,10 +1,107 @@
-.line {
-  color: var(--muted);
+/* The score board: labelled blocks side by side, under a line that sets them off from the title. */
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 48px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Wide enough for every scores line, so the tier column lines up from one card to the next. */
+.stat:first-child {
+  min-width: min(100%, 300px);
+}
+
+.term {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 34px;
+  margin: 0;
+}
+
+.boxes {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/* A seat yet to score. */
+.empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+.zero {
+  color: var(--error-text);
+  border-color: var(--error-border);
+  background: var(--error-bg);
+}
+
+.count {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.tier {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+.none {
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+
+.burned {
+  color: var(--error-text);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+/*
+ * The reviewer's form: its title with the guidelines, a warning when there is one, then the pick and
+ * the send, evenly spaced. A fieldset is never narrower than its content by default: the select's
+ * longest label would overflow a phone.
+ */
 .picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
   max-width: 760px;
-  margin: 8px 0 4px;
+  margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -12,34 +109,41 @@
 }
 
 .legend {
-  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
   font-weight: 700;
 }
 
-.guide {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
+.picker > [role="note"] {
+  margin: 0;
 }
 
-.copy {
-  margin: 0 0 8px;
-  color: var(--warn-text);
-  font-size: var(--fs-sm);
-}
-
-.choices {
+.row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  align-items: center;
+  gap: 10px;
 }
 
-.choice {
+.select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 12px;
+  background: var(--panel);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
 }
 
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .button {
-  margin-top: 12px;
   padding: 10px 20px;
   background: var(--accent);
   color: var(--accent-ink);

@@ -206,6 +206,21 @@ describe("BountyPage", () => {
     expect(outcome.compareDocumentPosition(rewards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("marks the top box with the bounty's status, for the stripe in the status color", () => {
+    setup("3");
+
+    expect(screen.getByRole("heading", { level: 1 }).closest("section")).toHaveAttribute("data-phase", "open");
+  });
+
+  it("gives each section its own box, named after its title", () => {
+    setup("3");
+
+    expect(within(screen.getByRole("region", { name: "Rewards" })).getByRole("table")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Reviewers" })).getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Timeline" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Submissions" })).toBeInTheDocument();
+  });
+
   it("renders without React warnings (e.g. two sections keyed alike)", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     setup("3");
@@ -248,9 +263,9 @@ describe("BountyPage", () => {
   it("offers a pool reviewer a free seat while reviewers join, with no LINT to lock", async () => {
     setup("4", { bounties: [JOINING] }, { read: reviewer3 });
 
-    expect(
-      screen.getByText("Take one of the 2 free seats: joining locks no LINT. You earn the 5 LINT fee for scoring the submissions."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Take one of the 2 free seats and earn the 5 LINT fee.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "About reviewer seats" }));
+    expect(screen.getByText("Joining locks no LINT: you earn the fee for scoring the submissions.")).toBeInTheDocument();
     expect(screen.queryByText(/stake/)).not.toBeInTheDocument();
     expect(screen.queryByText(/approve/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "join as reviewer" }));

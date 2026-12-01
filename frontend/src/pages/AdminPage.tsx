@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getAddress, isAddress, isAddressEqual } from "viem";
 import { useBalance } from "wagmi";
 
+import { Info } from "../components/Info";
 import { TxStatus } from "../components/TxStatus";
 import { useAdmin } from "../hooks/useAdmin";
 import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
@@ -18,7 +19,13 @@ const busy = (state: TxState<unknown>) => state.status === "wallet" || state.sta
 /** The bounty manager's adjustable rules, in the order of the card. */
 const RULES: readonly { key: RuleKey; label: string; about: string; kind: RuleKind }[] = [
   { key: "maxReviewers", label: "max seats", about: "most reviewers a bounty can ask for", kind: "seats" },
-  { key: "maxSubmissions", label: "max submissions", about: "most submissions a bounty takes", kind: "submissions" },
+  // A warning, so on its row: unlike the other rules, the cap reaches the bounties already open.
+  {
+    key: "maxSubmissions",
+    label: "max submissions",
+    about: "most submissions a bounty takes · open bounties too",
+    kind: "submissions",
+  },
   { key: "registrationDelay", label: "reviewers registration", about: "how long reviewers can join a new bounty", kind: "days" },
   { key: "openDelay", label: "minimum open time", about: "shortest time a bounty then stays open to submissions", kind: "days" },
   { key: "reviewDelay", label: "minimum review time", about: "shortest time reviewers then have to score", kind: "days" },
@@ -121,10 +128,12 @@ export function AdminPage() {
 
       {rights.ownsBountyManager && (
         <section className={styles.card} aria-labelledby="reviewers-title">
-          <h2 id="reviewers-title" className={styles.subtitle}>
-            Reviewers
-          </h2>
-          <p className={styles.muted}>Wallets allowed to take a reviewer seat on a bounty.</p>
+          <div className={styles.heading}>
+            <h2 id="reviewers-title" className={styles.subtitle}>
+              Reviewers
+            </h2>
+            <Info label="About reviewers">Wallets allowed to take a reviewer seat on a bounty.</Info>
+          </div>
 
           {reviewers.isError ? (
             <p role="alert" className={`${styles.notice} ${styles.error}`}>
@@ -221,14 +230,16 @@ export function AdminPage() {
 
       {rights.ownsBountyManager && (
         <section className={`${styles.card} ${styles.wide}`} aria-labelledby="rules-title">
-          <h2 id="rules-title" className={styles.subtitle}>
-            Bounty rules
-          </h2>
-          <p className={styles.muted}>
-            Only bounties created after a change follow it: each bounty keeps the fee, hunter stake and dates it was
-            created with. The submission cap is the exception: it applies at once to every bounty, open ones included.
-            Seats start at {minSeats ?? "—"}, fixed in the contract.
-          </p>
+          <div className={styles.heading}>
+            <h2 id="rules-title" className={styles.subtitle}>
+              Bounty rules
+            </h2>
+            <Info label="About the bounty rules">
+              Only bounties created after a change follow it: each bounty keeps the fee, hunter stake and dates it was
+              created with. The submission cap is the exception: it applies at once to every bounty, open ones included.
+              Seats start at {minSeats ?? "—"}, fixed in the contract.
+            </Info>
+          </div>
 
           {minSeats === undefined ? (
             <p className={styles.muted}>loading the rules…</p>

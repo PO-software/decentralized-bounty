@@ -196,6 +196,17 @@ describe("CreateBountyPage", () => {
     );
   });
 
+  it("splits the form into boxes: Issue, Rewards, Reviewers, Schedule", () => {
+    setup();
+
+    expect(within(screen.getByRole("region", { name: "Issue" })).getByRole("textbox", { name: "GitHub issue URL" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Rewards" })).getAllByRole("textbox")).toHaveLength(4);
+    const reviewers = screen.getByRole("region", { name: "Reviewers" });
+    expect(within(reviewers).getByRole("combobox", { name: "reviewers · an odd number" })).toBeInTheDocument();
+    expect(within(reviewers).getByRole("textbox", { name: "fee per reviewer (LINT)" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Schedule" })).getByRole("group", { name: "submission length" })).toBeInTheDocument();
+  });
+
   it("offers the odd reviewer counts the contract allows, the smallest first", async () => {
     setup({ maxReviewers: 9 });
 
@@ -262,10 +273,12 @@ describe("CreateBountyPage", () => {
     expect(createButton()).toBeEnabled();
   });
 
-  it("says the wallet asks for an approval first", async () => {
+  it("keeps in a bubble that the wallet asks for an approval first", async () => {
     const { user } = setup();
     await fillIn(user);
 
+    expect(screen.queryByText(/approve the 415 LINT/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "About the wallet prompts" }));
     expect(
       screen.getByText(
         "Your wallet asks you to approve the 415 LINT first (unless you already did), then to create the bounty.",
@@ -609,6 +622,7 @@ describe("CreateBountyPage", () => {
       const { user } = setup({ bounties: { bounties: undefined, isError: true } });
       await fillIn(user);
 
+      expect(screen.getByText("Couldn't check whether this issue already has a bounty.").closest("[role=note]")).not.toBeNull();
       expect(screen.getByText("Couldn't check whether this issue already has a bounty.")).toBeInTheDocument();
       expect(createButton()).toBeEnabled();
     });

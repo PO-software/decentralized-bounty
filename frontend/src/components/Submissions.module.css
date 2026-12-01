@@ -14,7 +14,11 @@
   font-size: var(--fs-md);
 }
 
+/* One card per submission: what it is and whether it checks out on top, then how its scoring stands. */
 .list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -23,30 +27,121 @@
 .row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+/* What it is, and by whom. */
+.what {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.titleLine {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.id {
+  color: var(--muted);
+}
+
+/* Its status, then the lead under it, on the right (under the title on a phone). */
+.flags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+@media (max-width: 640px) {
+  .flags {
+    align-items: flex-start;
+  }
+
+  .check {
+    justify-content: flex-start;
+  }
+}
+
+.chip {
+  padding: 3px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chip[data-tone="good"] {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.chip[data-tone="warn"] {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.chip[data-tone="leading"] {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+/* The winner, filled: the one result that pays. */
+.chip[data-tone="winner"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.reason {
+  color: var(--warn-text);
   font-size: var(--fs-md);
 }
 
-.address {
-  overflow-wrap: anywhere;
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.hunter {
+  color: var(--text);
 }
 
 .you {
   color: var(--accent);
-}
-
-.facts {
-  color: var(--muted);
-}
-
-.verified {
-  color: var(--success-text);
-}
-
-.unverified {
-  color: var(--warn-text);
 }
 
 .form {
@@ -91,6 +186,13 @@
   font-size: var(--fs-md);
 }
 
+/* Before the tones below, so a warning or error hint keeps its color. */
+.hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
 .good {
   color: var(--success-text);
 }
@@ -101,12 +203,6 @@
 
 .warn {
   color: var(--warn-text);
-}
-
-.hint {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: var(--fs-sm);
 }
 
 .link {

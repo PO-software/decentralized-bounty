@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { BountySchedule } from "../components/BountySchedule";
+import { Info } from "../components/Info";
+import { Section } from "../components/Section";
+import { Warning } from "../components/Warning";
 import { TxStatus } from "../components/TxStatus";
 import { useBounties } from "../hooks/useBounties";
 import { useBountyRules } from "../hooks/useBountyRules";
@@ -127,10 +130,10 @@ export function CreateBountyPage() {
   }
 
   return (
-    <section className={styles.card}>
+    <div className={styles.stack}>
       <h1 className={styles.title}>Create a bounty</h1>
       <form
-        className={styles.layout}
+        className={styles.stack}
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -156,7 +159,7 @@ export function CreateBountyPage() {
           );
         }}
       >
-        <div className={styles.fields}>
+        <Section title="Issue">
           <label className={styles.label} htmlFor="issue-url">
             GitHub issue URL
           </label>
@@ -190,14 +193,14 @@ export function CreateBountyPage() {
           ) : (
             issue.ref &&
             existing.isError && (
-              <p id="issue-duplicate" className={`${styles.hint} ${styles.warn}`}>
-                Couldn't check whether this issue already has a bounty.
-              </p>
+              <Warning id="issue-duplicate">Couldn't check whether this issue already has a bounty.</Warning>
             )
           )}
+        </Section>
 
+        <Section title="Rewards">
           <p className={styles.label}>
-            rewards (LINT) · each tier above the previous
+            in LINT · each tier above the previous
             {balance !== undefined && (
               <>
                 {" · "}
@@ -239,7 +242,9 @@ export function CreateBountyPage() {
               );
             })}
           </div>
+        </Section>
 
+        <Section title="Reviewers">
           <div className={styles.reviewers}>
             <div className={styles.tier}>
               <label className={styles.tierName} htmlFor="reviewers">
@@ -290,8 +295,9 @@ export function CreateBountyPage() {
               </span>
             </div>
           </div>
+        </Section>
 
-          <p className={styles.label}>schedule</p>
+        <Section title="Schedule">
           {registrationDelay !== undefined &&
           minSubmission !== undefined &&
           minReview !== undefined &&
@@ -317,7 +323,7 @@ export function CreateBountyPage() {
           ) : (
             <p className={styles.muted}>loading the bounty rules…</p>
           )}
-        </div>
+        </Section>
 
         {/* Under the form: what the bounty locks, next to the button that creates it. */}
         <div className={styles.summary}>
@@ -330,8 +336,13 @@ export function CreateBountyPage() {
             <div aria-live="polite">
               <p className={styles.lockLabel}>to lock</p>
               <p className={styles.lockAmount}>{formatToken(locked)} LINT</p>
+              {/* On the last line: the bubble opens below, not over the amount. */}
               <p className={styles.lockDetail}>
                 {formatToken(ladder.tiers[3])} max reward + {reviewers} × {formatToken(fee.units)} reviewer fee
+                <Info label="About the wallet prompts">
+                  Your wallet asks you to approve the {formatToken(locked)} LINT first (unless you already did), then to
+                  create the bounty.
+                </Info>
               </p>
               {shortOfLint && balance !== undefined && (
                 <p className={`${styles.hint} ${styles.error}`}>
@@ -350,12 +361,6 @@ export function CreateBountyPage() {
               create bounty
             </button>
           )}
-          {locked !== undefined && (
-            <p className={`${styles.hint} ${styles.full}`}>
-              Your wallet asks you to approve the {formatToken(locked)} LINT first (unless you already did), then to create
-              the bounty.
-            </p>
-          )}
           <div className={styles.full}>
             <TxStatus
               state={approval}
@@ -366,6 +371,6 @@ export function CreateBountyPage() {
           </div>
         </div>
       </form>
-    </section>
+    </div>
   );
 }

@@ -10,6 +10,8 @@ import { type ClosingStep, closingStep } from "../lib/closing";
 import { txUrl } from "../lib/explorer";
 import { formatDate, formatToken, shortAddress } from "../lib/format";
 import { ClaimButton } from "./ClaimButton";
+import { Info } from "./Info";
+import { Section } from "./Section";
 import { TxStatus } from "./TxStatus";
 import styles from "./BountyOutcome.module.css";
 
@@ -20,9 +22,9 @@ const CANCELLED = 4;
 const lint = (amount: bigint) => `${formatToken(amount)} LINT`;
 
 /**
- * The top of a bounty's page once it is due or done: the next step anyone can take (end the
- * submissions, close it), then, once it is closed or cancelled, its result and the connected
- * wallet's share with its Claim button.
+ * The top of a bounty's page once it is due or done, one box each: the next step anyone can take
+ * (end the submissions, close it), then, once it is closed or cancelled, its result and the
+ * connected wallet's share with its Claim button.
  */
 export function BountyOutcome({
   bounty,
@@ -46,8 +48,10 @@ export function BountyOutcome({
       {step && <NextStep bounty={bounty} step={step} read={read} now={now} onChanged={onChanged} />}
       {done && (
         <>
-          <h2 className={styles.section}>Result</h2>
-          <Result bounty={bounty} read={read} />
+          <Section title="Result">
+            <Result bounty={bounty} read={read} />
+            {read.account === undefined && <p className={styles.muted}>Connect your wallet to see your share.</p>}
+          </Section>
           <YourShare bounty={bounty} read={read} />
         </>
       )}
@@ -89,9 +93,11 @@ function NextStep({
   }
 
   return (
-    <div className={styles.panel}>
-      <p className={styles.line}>{when}</p>
-      <p className={styles.muted}>{why}</p>
+    <Section title="Next step">
+      <p className={styles.line}>
+        {when}
+        <Info label="About this step">{why}</Info>
+      </p>
       {read.account !== undefined &&
         (read.isWrongNetwork ? (
           <button type="button" className={styles.button} onClick={read.switchToDefault}>
@@ -118,7 +124,7 @@ function NextStep({
           next === CANCELLED ? "The bounty is cancelled." : next === 3 ? "The bounty is closed." : "Submissions are over: the review is on."
         }
       />
-    </div>
+    </Section>
   );
 }
 
@@ -131,8 +137,8 @@ function Result({ bounty, read }: { bounty: BountyView; read: ReadChain }) {
   if (bounty.winningSubmissionId === 0n) {
     return (
       <p className={styles.line}>
-        No winner: no pull request had more than half of the seats score it 1 or more. The owner gets the whole max
-        reward back.
+        No winner: the owner gets the whole max reward back.
+        <Info label="Why no winner">No pull request had more than half of the seats score it 1 or more.</Info>
       </p>
     );
   }
@@ -156,8 +162,8 @@ function YourShare({ bounty, read }: { bounty: BountyView; read: ReadChain }) {
       : undefined;
   const { view, isError, refetch } = useShare(read, bounty, share);
 
-  if (account === undefined) return <p className={styles.muted}>Connect your wallet to see your share.</p>;
-  if (share === undefined) return null;
+  // Without a wallet, the result's box asks to connect one.
+  if (account === undefined || share === undefined) return null;
 
   let body;
   if (isError) {
@@ -177,12 +183,7 @@ function YourShare({ bounty, read }: { bounty: BountyView; read: ReadChain }) {
     body = <ShareBody bounty={bounty} read={read} share={share} view={view} opened={sentPullRequest(share, submissions)} />;
   }
 
-  return (
-    <>
-      <h2 className={styles.section}>Your share · {roleLabel(share)}</h2>
-      <div className={styles.panel}>{body}</div>
-    </>
-  );
+  return <Section title={`Your share · ${roleLabel(share)}`}>{body}</Section>;
 }
 
 /** Whether the hunter's submission had its pull request sent (only hunters have one). */

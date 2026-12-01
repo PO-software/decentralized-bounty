@@ -1,0 +1,19 @@
+.warning {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--warn-border);
+  border-left: 4px solid var(--warn-text);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.sign {
+  flex: none;
+  font-weight: 700;
+}

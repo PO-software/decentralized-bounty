@@ -13,6 +13,8 @@ import type { IssueRef } from "../lib/issueUrl";
 import { lockedCommit } from "../lib/lockedCommit";
 import { checkPull, parseCommitSha } from "../lib/pullCheck";
 import { parsePullUrl, sameRepo } from "../lib/pullUrl";
+import { Info } from "./Info";
+import { Warning } from "./Warning";
 import styles from "./Submissions.module.css";
 
 type Fix = ReturnType<typeof useSubmitFix>;
@@ -53,15 +55,15 @@ export function LockStep({
     >
       <p className={styles.formTitle}>
         Submit your fix <span className={styles.step}>step 1 of 2</span>
+        <Info label="How to lock your commit">
+          Commit your fix but don't push it yet. Paste the commit's hash (<code>git rev-parse HEAD</code>). Only a
+          fingerprint of it and your wallet goes on-chain: nobody can take your fix once it's locked.
+        </Info>
       </p>
-      <p className={styles.hint}>
-        Commit your fix but don't push it yet. Paste the commit's hash (<code>git rev-parse HEAD</code>). Only a fingerprint
-        of it and your wallet goes on-chain: nobody can take your fix once it's locked.
-      </p>
-      <p className={`${styles.hint} ${styles.warn}`}>
+      <Warning>
         This commit is final: your pull request's latest commit must be this one. If it's already public, make a new
         commit first.
-      </p>
+      </Warning>
 
       <label className={styles.label} htmlFor="commit-hash">
         commit hash
@@ -85,10 +87,11 @@ export function LockStep({
       </div>
 
       <p className={styles.hint}>
-        Lock {formatToken(stake)} LINT as your stake. You get it back when the bounty closes, once your pull request is
-        sent, unless reviewers score your fix 0.
+        Lock {formatToken(stake)} LINT as your stake{balance !== undefined && ` · you have ${formatToken(balance)} LINT`}
+        <Info label="About the stake">
+          You get it back when the bounty closes, once your pull request is sent, unless reviewers score your fix 0.
+        </Info>
       </p>
-      {balance !== undefined && <p className={styles.hint}>you have {formatToken(balance)} LINT</p>}
       {shortOfLint && (
         <p className={`${styles.hint} ${styles.bad}`}>
           You have only {formatToken(balance)} LINT. <Link to="/shop">Buy LINT in the shop</Link>
@@ -104,10 +107,10 @@ export function LockStep({
           lock my commit
         </button>
       )}
-      <p className={styles.hint}>
+      <Info label="About the wallet prompts">
         Your wallet asks you to approve the {formatToken(stake)} LINT first (unless you already did), then to lock your
         commit.
-      </p>
+      </Info>
     </form>
   );
 }
@@ -186,7 +189,7 @@ export function SendStep({
         Push it and open a pull request on {repoName} that references #{issue.number}, with your wallet address ({account})
         in its description, before {formatDateTime(bounty.deadline)}.
       </p>
-      <p className={`${styles.hint} ${styles.warn}`}>Send it here before pushing anything else to it.</p>
+      <Warning>Send it here before pushing anything else to it.</Warning>
 
       <label className={styles.label} htmlFor="pull-url">
         pull request URL
@@ -240,16 +243,16 @@ export function SendStep({
         {onRepo && check?.status === "unreachable" && (
           <>
             {remembered ? (
-              <p className={styles.warn}>
+              <Warning>
                 Couldn't check the pull request on GitHub (limit of 60 checks per hour). Your locked commit (
                 {short(remembered)}) is sent as it is: your submission will show as not checked.
-              </p>
+              </Warning>
             ) : (
               <>
-                <p className={styles.warn}>
+                <Warning>
                   Couldn't check the pull request on GitHub (limit of 60 checks per hour). Enter the commit you locked
                   (the 40 characters of its hash): your submission will show as not checked.
-                </p>
+                </Warning>
                 <label className={styles.label} htmlFor="commit-sha">
                   commit to judge
                 </label>
@@ -284,12 +287,12 @@ export function SendStep({
         )}
         {sha !== undefined && commit?.status === "refused" && <p className={styles.bad}>✗ {commit.message}</p>}
         {sha !== undefined && commit?.status === "unreachable" && (
-          <p className={styles.warn}>
+          <Warning>
             Couldn't ask the contract about this commit: the network didn't answer.{" "}
             <button type="button" className={styles.link} onClick={commit.retry}>
               try again
             </button>
-          </p>
+          </Warning>
         )}
       </div>
 
@@ -302,7 +305,7 @@ export function SendStep({
           send pull request
         </button>
       )}
-      <p className={styles.hint}>One transaction, no stake: you locked it in step 1.</p>
+      <Info label="About sending">One transaction, no stake: you locked it in step 1.</Info>
     </form>
   );
 }

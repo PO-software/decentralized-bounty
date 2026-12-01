@@ -29,6 +29,17 @@
   font-size: var(--fs-lg);
 }
 
+/* A section title with its ⓘ. */
+.heading {
+  display: flex;
+  align-items: center;
+  margin: 0 0 12px;
+}
+
+.heading .subtitle {
+  margin: 0;
+}
+
 .muted {
   margin: 0 0 12px;
   color: var(--muted);

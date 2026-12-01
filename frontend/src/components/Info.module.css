@@ -1,0 +1,67 @@
+.info {
+  position: relative;
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--info-border);
+  border-radius: 50%;
+  background: var(--info-bg);
+  color: var(--info-text);
+  font: 700 var(--fs-xs) / 1 var(--font);
+  cursor: pointer;
+}
+
+/* A bigger target for a finger than the circle it shows. */
+.button::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+/* Drawn, not written: the line it sits in keeps its own text. */
+.button::after {
+  content: "i";
+}
+
+.button:hover,
+.button[aria-expanded="true"] {
+  border-color: var(--info-text);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--info-text);
+  outline-offset: 2px;
+}
+
+.bubble {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 10;
+  display: block;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}

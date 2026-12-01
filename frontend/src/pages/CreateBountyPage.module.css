@@ -5,8 +5,15 @@
   padding: var(--card-pad);
 }
 
+/* The title, then one box per part of the form (Section), then the summary bar. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .title {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: var(--fs-title);
 }
 
@@ -16,7 +23,7 @@
 
 .label {
   display: block;
-  margin: 20px 0 6px;
+  margin: 0 0 6px;
   color: var(--muted);
   font-size: var(--fs-md);
   letter-spacing: 0.04em;
@@ -69,7 +76,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 14px;
 }
 
 @media (max-width: 560px) {
@@ -79,28 +85,19 @@
 }
 
 /* One column: the form uses the full width, then a bar with what it locks and the create button. */
-.layout {
-  display: flex;
-  flex-direction: column;
-}
-
-.fields {
-  min-width: 0;
-}
-
+/* The last box: what the bounty locks, next to the button that creates it. */
 .summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, auto);
   gap: 10px 32px;
   align-items: center;
-  margin-top: 24px;
-  padding: 18px 20px;
-  background: var(--bg);
+  padding: var(--card-pad);
+  background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 12px;
 }
 
-/* The approval hint and the transaction statuses span the whole bar. */
+/* The transaction statuses span the whole bar. */
 .full {
   grid-column: 1 / -1;
 }

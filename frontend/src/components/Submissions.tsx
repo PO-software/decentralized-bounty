@@ -9,13 +9,13 @@ import { useSubmissions } from "../hooks/useSubmissions";
 import { useSubmitFix } from "../hooks/useSubmitFix";
 import type { BountyView } from "../lib/bounties";
 import type { BountyPhase } from "../lib/bountyPhase";
-import { formatToken } from "../lib/format";
+import { formatToken, shortAddress } from "../lib/format";
 import type { PullCheck } from "../lib/github";
 import { type IssueRef, parseIssueUrl } from "../lib/issueUrl";
 import { checkPull } from "../lib/pullCheck";
 import { parsePullUrl, pullLabel, type PullRef, sameRepo } from "../lib/pullUrl";
 import { copyOf, type SubmissionView } from "../lib/submissions";
-import { ScoreLine, ScorePicker } from "./Scoring";
+import { ScoreBoard, ScorePicker } from "./Scoring";
 import styles from "./Submissions.module.css";
 import { LockStep, SendStep } from "./SubmitFix";
 import { TxStatus } from "./TxStatus";
@@ -100,6 +100,7 @@ export function Submissions({
                 isYou={is(submission.hunter)}
                 seats={bounty.reviewerSeats}
                 lead={leads ? (phase === "closed" ? "winner" : "leading") : undefined}
+                reward={leads ? bounty.rewardLadder[bounty.bestScore - 1] : undefined}
                 yours={yours}
                 picker={
                   canScore &&
@@ -202,6 +203,7 @@ function SubmissionRow({
   isYou,
   seats,
   lead,
+  reward,
   yours,
   picker,
   status,
@@ -214,6 +216,8 @@ function SubmissionRow({
   /** The bounty's reviewer seats: a tier needs more than half of them. */
   seats: number;
   lead?: "leading" | "winner";
+  /** What the leader or winner gets: its tier's reward. */
+  reward?: bigint;
   /** The connected reviewer's own score of it. */
   yours?: number;
   /** The connected reviewer's score picker, when they can still score it. */
@@ -223,53 +227,76 @@ function SubmissionRow({
 }) {
   const { opened } = submission;
   const ref = opened ? pullOnRepo(opened.prUrl, issue) : undefined;
-  const pull = usePull(ref?.url);
+  const { check } = usePull(ref?.url);
+
+  // The pull request's own title when GitHub has it: what the fix is, at first sight.
+  let title: string;
+  if (opened === undefined) title = "pull request not sent yet";
+  else if (ref === undefined) title = opened.prUrl;
+  else title = check?.status === "found" ? check.title : pullLabel(ref);
+
+  let chip: { label: string; tone: "good" | "warn" | "muted"; reason?: string };
+  if (opened === undefined) chip = { label: "locked", tone: "muted" };
+  // The earliest pre-registration of a commit is the original: its commit was hidden until then.
+  else if (copy !== undefined) chip = { label: `copy of #${copy}`, tone: "warn" };
+  else {
+    const verdict = verdictOf(submission.hunter, ref, check, issue);
+    const tone = verdict.label === "verified" ? "good" : verdict.label === "unverified" ? "warn" : "muted";
+    chip = { label: verdict.label, tone, reason: verdict.reason };
+  }
 
   return (
     <li className={styles.row}>
-      <span className={styles.address}>
-        <span className={styles.id}>#{submission.id.toString()}</span> {submission.hunter}
-        {isYou && <span className={styles.you}> (you)</span>}
-      </span>
-      {opened === undefined ? (
-        <span className={styles.facts}>locked, pull request not sent yet</span>
-      ) : (
-        <>
-          <OpenedFacts submission={{ hunter: submission.hunter, ...opened }} pullRef={ref} check={pull.check} copy={copy} issue={issue} />
-          <ScoreLine scores={opened.scores} seats={seats} lead={lead} yours={yours} />
-          {picker}
-          {status}
-        </>
-      )}
+      <div className={styles.head}>
+        <div className={styles.what}>
+          <p className={styles.titleLine}>
+            <span className={styles.id}>#{submission.id.toString()}</span> <span className={styles.title}>{title}</span>
+          </p>
+          <p className={styles.meta}>
+            {"by "}
+            <span className={styles.hunter} title={submission.hunter}>
+              {shortAddress(submission.hunter)}
+            </span>
+            {isYou && <span className={styles.you}> (you)</span>}
+            {opened && <Links opened={opened} pullRef={ref} issue={issue} />}
+          </p>
+        </div>
+        {/* Its status, then whether it leads: the two things to see first. */}
+        <div className={styles.flags}>
+          <span className={styles.check}>
+            <span className={styles.chip} data-tone={chip.tone}>
+              {chip.label}
+            </span>
+            {chip.reason && <span className={styles.reason}> · {chip.reason}</span>}
+          </span>
+          {lead && (
+            <span className={styles.chip} data-tone={lead}>
+              {lead}
+              {reward !== undefined && ` · ${formatToken(reward)} LINT`}
+            </span>
+          )}
+        </div>
+      </div>
+      {opened && <ScoreBoard scores={opened.scores} seats={seats} yours={yours} />}
+      {picker}
+      {status}
     </li>
   );
 }
 
-function OpenedFacts({
-  submission,
-  pullRef: ref,
-  check,
-  copy,
-  issue,
-}: {
-  submission: { hunter: Address; commitSha: `0x${string}`; prUrl: string };
-  pullRef?: PullRef;
-  check?: PullCheck;
-  copy?: bigint;
-  issue?: IssueRef;
-}) {
-  const sha = submission.commitSha.slice(2);
-  const verdict = verdictOf(submission.hunter, ref, check, issue);
-
+/** A sent pull request's links: the pull request, then the commit its hunter locked. */
+function Links({ opened, pullRef: ref, issue }: { opened: { commitSha: `0x${string}` }; pullRef?: PullRef; issue?: IssueRef }) {
+  const sha = opened.commitSha.slice(2);
   return (
-    <span className={styles.facts}>
+    <>
       {/* Anyone can store any string through the contract: link only to a pull request on the bounty's repository. */}
-      {ref ? (
-        <a href={ref.url} target="_blank" rel="noreferrer">
-          {pullLabel(ref)} ↗
-        </a>
-      ) : (
-        <span className={styles.address}>{submission.prUrl}</span>
+      {ref && (
+        <>
+          {" · "}
+          <a href={ref.url} target="_blank" rel="noreferrer">
+            {pullLabel(ref)} ↗
+          </a>
+        </>
       )}
       {" · commit "}
       {issue ? (
@@ -279,16 +306,6 @@ function OpenedFacts({
       ) : (
         sha.slice(0, 7)
       )}
-      {" · "}
-      {copy !== undefined ? (
-        // The earliest pre-registration of a commit is the original: its commit was hidden until then.
-        <span className={styles.unverified}>copy of #{copy.toString()}</span>
-      ) : (
-        <>
-          <span className={verdict.label === "verified" ? styles.verified : styles.unverified}>{verdict.label}</span>
-          {verdict.reason && ` · ${verdict.reason}`}
-        </>
-      )}
-    </span>
+    </>
   );
 }

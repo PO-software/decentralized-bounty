@@ -137,6 +137,13 @@ describe("ProfilePage", () => {
     expect(headings).toEqual(["Your profile", "To claim", "History"]);
   });
 
+  it("gives To claim and History their own boxes", () => {
+    setup({ shares: { rows: ROWS } });
+
+    expect(within(screen.getByRole("region", { name: "To claim" })).getByRole("table", { name: "To claim" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "History" })).getByText("no transactions yet")).toBeInTheDocument();
+  });
+
   it("lists each share left to claim, newest bounty first: bounty, role, amount, Claim", () => {
     setup({ shares: { rows: ROWS } });
 
