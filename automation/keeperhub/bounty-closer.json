@@ -1,0 +1,212 @@
+{
+  "name": "Bounty closer (Sepolia)",
+  "description": "Closes expired bounties on the decentralized-bounty BountyManager (Sepolia). Every run: nextReviewable() -> openReview(id) if id != 0, and nextFinalizable() -> finalize(id) if id != 0. One bounty per branch per run. Both functions are permissionless. Update contractAddress on all four contract nodes after each Sepolia redeploy.",
+  "nodes": [
+    {
+      "id": "trigger-1",
+      "type": "trigger",
+      "position": {
+        "x": 80,
+        "y": 200
+      },
+      "data": {
+        "type": "trigger",
+        "label": "Every 15 minutes",
+        "description": "Schedule (UTC). Use * * * * * around the demo only.",
+        "config": {
+          "triggerType": "Schedule",
+          "scheduleCron": "*/15 * * * *",
+          "scheduleTimezone": "UTC"
+        }
+      }
+    },
+    {
+      "id": "read-reviewable",
+      "type": "action",
+      "position": {
+        "x": 400,
+        "y": 60
+      },
+      "data": {
+        "type": "action",
+        "label": "Read nextReviewable",
+        "description": "Lowest open bounty past its deadline, or 0",
+        "config": {
+          "abi": "[{\"inputs\":[],\"name\":\"nextReviewable\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"}]",
+          "network": "11155111",
+          "actionType": "web3/read-contract",
+          "abiFunction": "nextReviewable",
+          "functionArgs": "[]",
+          "integrationId": "774jww8mlk0b134g5z1xj",
+          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41"
+        }
+      }
+    },
+    {
+      "id": "cond-reviewable",
+      "type": "action",
+      "position": {
+        "x": 720,
+        "y": 60
+      },
+      "data": {
+        "type": "action",
+        "label": "Bounty to open for review?",
+        "description": "id != 0",
+        "config": {
+          "condition": "{{@read-reviewable:Read nextReviewable.result}} != 0",
+          "actionType": "Condition",
+          "conditionConfig": {
+            "group": {
+              "id": "grp-reviewable",
+              "logic": "AND",
+              "rules": [
+                {
+                  "id": "rule-reviewable",
+                  "operator": "!=",
+                  "leftOperand": "{{@read-reviewable:Read nextReviewable.result}}",
+                  "rightOperand": "0"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "write-open-review",
+      "type": "action",
+      "position": {
+        "x": 1040,
+        "y": 60
+      },
+      "data": {
+        "type": "action",
+        "label": "Call openReview",
+        "description": "Open -> ReviewInProgress",
+        "config": {
+          "abi": "[{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"bountyId\",\"type\":\"uint256\"}],\"name\":\"openReview\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
+          "network": "11155111",
+          "actionType": "web3/write-contract",
+          "abiFunction": "openReview",
+          "functionArgs": "[\"{{@read-reviewable:Read nextReviewable.result}}\"]",
+          "integrationId": "774jww8mlk0b134g5z1xj",
+          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41",
+          "gasLimitMultiplier": "1.2"
+        }
+      }
+    },
+    {
+      "id": "read-finalizable",
+      "type": "action",
+      "position": {
+        "x": 400,
+        "y": 340
+      },
+      "data": {
+        "type": "action",
+        "label": "Read nextFinalizable",
+        "description": "Lowest bounty past its review end (or unfilled past registration), or 0",
+        "config": {
+          "abi": "[{\"inputs\":[],\"name\":\"nextFinalizable\",\"outputs\":[{\"internalType\":\"uint256\",\"name\":\"\",\"type\":\"uint256\"}],\"stateMutability\":\"view\",\"type\":\"function\"}]",
+          "network": "11155111",
+          "actionType": "web3/read-contract",
+          "abiFunction": "nextFinalizable",
+          "functionArgs": "[]",
+          "integrationId": "774jww8mlk0b134g5z1xj",
+          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41"
+        }
+      }
+    },
+    {
+      "id": "cond-finalizable",
+      "type": "action",
+      "position": {
+        "x": 720,
+        "y": 340
+      },
+      "data": {
+        "type": "action",
+        "label": "Bounty to finalize?",
+        "description": "id != 0",
+        "config": {
+          "condition": "{{@read-finalizable:Read nextFinalizable.result}} != 0",
+          "actionType": "Condition",
+          "conditionConfig": {
+            "group": {
+              "id": "grp-finalizable",
+              "logic": "AND",
+              "rules": [
+                {
+                  "id": "rule-finalizable",
+                  "operator": "!=",
+                  "leftOperand": "{{@read-finalizable:Read nextFinalizable.result}}",
+                  "rightOperand": "0"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "write-finalize",
+      "type": "action",
+      "position": {
+        "x": 1040,
+        "y": 340
+      },
+      "data": {
+        "type": "action",
+        "label": "Call finalize",
+        "description": "ReviewInProgress -> Closed, or ReviewersRegistration -> Cancelled",
+        "config": {
+          "abi": "[{\"inputs\":[{\"internalType\":\"uint256\",\"name\":\"bountyId\",\"type\":\"uint256\"}],\"name\":\"finalize\",\"outputs\":[],\"stateMutability\":\"nonpayable\",\"type\":\"function\"}]",
+          "network": "11155111",
+          "actionType": "web3/write-contract",
+          "abiFunction": "finalize",
+          "functionArgs": "[\"{{@read-finalizable:Read nextFinalizable.result}}\"]",
+          "integrationId": "774jww8mlk0b134g5z1xj",
+          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41",
+          "gasLimitMultiplier": "1.2"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "trigger-1",
+      "target": "read-reviewable"
+    },
+    {
+      "id": "e2",
+      "source": "read-reviewable",
+      "target": "cond-reviewable"
+    },
+    {
+      "id": "e3",
+      "type": "animated",
+      "source": "cond-reviewable",
+      "target": "write-open-review",
+      "sourceHandle": "true"
+    },
+    {
+      "id": "e4",
+      "source": "trigger-1",
+      "target": "read-finalizable"
+    },
+    {
+      "id": "e5",
+      "source": "read-finalizable",
+      "target": "cond-finalizable"
+    },
+    {
+      "id": "e6",
+      "type": "animated",
+      "source": "cond-finalizable",
+      "target": "write-finalize",
+      "sourceHandle": "true"
+    }
+  ]
+}

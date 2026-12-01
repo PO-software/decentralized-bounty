@@ -87,14 +87,15 @@ are in the list `pnpm hardhat node` prints).
 | #3 | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` | reviewer in the pool |
 | #4 | `0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65` | reviewer in the pool |
 | #5 | `0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc` | reviewer in the pool |
-| #6 | `0x976EA74026E726554dB657fA54763abd0C3a0aa9` | hunter whose wallet is in PR #2: free to submit live |
+| #6 | `0x976EA74026E726554dB657fA54763abd0C3a0aa9` | spare hunter: holds LINT, submits nothing |
 | #7 | `0x14dC79964da2C08b23698B3D3cc7Ca32193d9955` | hunter: PRs #8 and #11 |
 | #8 | `0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f` | hunter: PRs #9, #10 and #12 (the copy) |
+| — | `0x12296AEf0621D48a0C4Acadcc1245B5a570887e5` | the hunter whose wallet is in PR #2: free to submit live. Not a Hardhat account: connect it in MetaMask; the seed gives it 10 ETH |
 
 | Bounty | Issue | Step | To show |
 |---|---|---|---|
 | #6 | #7 dark mode | reviewers join, 2/3 seats | as #5, **join as reviewer**: the last seat opens the bounty |
-| #5 | #1 8-second home page | open, #8's commit locked but not sent | as #6, lock commit `089a7cba723ad570c5f60ba3665102f160303067` (the wallet approves 50 LINT, then locks), then send PR #2: verified |
+| #5 | #1 8-second home page | open, #8's commit locked but not sent | as `0x1229…87e5`, buy at least 50 LINT in the shop, lock commit `089a7cba723ad570c5f60ba3665102f160303067` (the wallet approves 50 LINT, then locks), then send PR #2: verified |
 | #4 | #6 caching headers | in review, scored live: #1 is leading, #2 is a copy of #1 | as #3, score both submissions |
 | #3 | #5 favicon | cancelled: only 1 of 3 seats taken | as #2, claim everything back |
 | #2 | #4 crash | ended: the review is over, nobody closed it | anyone: **Close this bounty**, then the result |

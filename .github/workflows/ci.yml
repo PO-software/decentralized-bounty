@@ -208,6 +208,14 @@ jobs:
           if ! pnpm hardhat ignition verify chain-11155111 --network sepolia; then
             echo "::warning::Verification failed on at least one block explorer (Etherscan, Blockscout or Sourcify). The deployment is fine; run 'pnpm hardhat ignition verify chain-11155111 --network sepolia' in contracts/ later."
           fi
+          # The shop creates LINT in its constructor, so Ignition doesn't verify it: verify it here.
+          # `verify` reuses the artifacts as they are, so build them with the deployment's profile first.
+          lint=$(jq -r '."BountyManagerModule#LintToken"' ignition/deployments/chain-11155111/deployed_addresses.json)
+          pnpm hardhat build --build-profile production
+          if ! pnpm hardhat verify --network sepolia --build-profile production \
+              --contract contracts/token/LintToken.sol:LintToken "$lint"; then
+            echo "::warning::LINT ($lint) wasn't verified on every block explorer. In contracts/, run 'pnpm hardhat build --build-profile production', then 'pnpm hardhat verify --network sepolia --build-profile production --contract contracts/token/LintToken.sol:LintToken $lint'."
+          fi
 
       - name: Export addresses and ABIs to the frontend
         run: node scripts/export-abi.ts

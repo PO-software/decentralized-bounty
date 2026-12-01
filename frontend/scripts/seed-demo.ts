@@ -34,13 +34,16 @@ const OWNER: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // #2
 const R3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // #3, reviewer
 const R4: Address = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // #4, reviewer
 const R5: Address = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // #5, reviewer
-const H6: Address = "0x976EA74026E726554dB657fA54763abd0C3a0aa9"; // #6, hunter: the wallet in PR #2, left for a live submission
+const H6: Address = "0x976EA74026E726554dB657fA54763abd0C3a0aa9"; // #6, hunter: spare, holds LINT
 const H7: Address = "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955"; // #7, hunter
 const H8: Address = "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"; // #8, hunter
+// The wallet in PR #2: it makes the live submission. Not a Hardhat account, so the node can't sign
+// for it (connect it in MetaMask); the seed only gives it ETH.
+const LIVE_HUNTER: Address = "0x12296AEf0621D48a0C4Acadcc1245B5a570887e5";
 
 const REPO = "https://github.com/PO-software/decentralized-bounty-testing";
 // The fix pull requests in the testing repo, each with its hunter's wallet, and their commit.
-// PR #2 (issue #1, H6's wallet) is left for the live submission.
+// PR #2 (issue #1, LIVE_HUNTER's wallet) is left for the live submission.
 const PULLS = {
   queryPath: { pr: 8, sha: "0x49a4f0777de37dd148d5a28d9b81494378a354f6" }, // #3, H7
   queryRegex: { pr: 9, sha: "0x8acb37c968672e5a64f7e192e74cc01d9a5cd5b3" }, // #3, H8
@@ -67,17 +70,18 @@ async function tx(account: Address, address: Address, abi: Abi, functionName: st
 const manager = (account: Address, functionName: string, args: readonly unknown[] = []) =>
   tx(account, bountyManager, bountyManagerAbi as Abi, functionName, args);
 
+/** A raw call to the node, for the methods viem's clients here don't expose. */
+async function rpc(method: string, params: readonly unknown[]) {
+  await fetch(RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+}
+
 async function travel(seconds: bigint) {
-  for (const [method, params] of [
-    ["evm_increaseTime", [Number(seconds)]],
-    ["evm_mine", []],
-  ] as const) {
-    await fetch(RPC, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    });
-  }
+  await rpc("evm_increaseTime", [Number(seconds)]);
+  await rpc("evm_mine", []);
 }
 
 const read = (functionName: string) =>
@@ -128,7 +132,8 @@ await manager(ADMIN, "setMinDelayForBountyReview", [WEEK]);
 await tx(OWNER, shop, shopAbi as Abi, "buy", [], parseEther("25"));
 await tx(OWNER, lintToken, lintTokenAbi as Abi, "approve", [bountyManager, maxUint256]);
 for (const hunter of [H6, H7, H8]) await tx(hunter, shop, shopAbi as Abi, "buy", [], parseEther("1"));
-// H6 approves nothing: the live submission shows the wallet's approval first.
+// The live hunter gets ETH only: the demo shows buying LINT, then the wallet's approval, then the lock.
+await rpc("hardhat_setBalance", [LIVE_HUNTER, toHex(parseEther("10"))]);
 for (const hunter of [H7, H8]) await tx(hunter, lintToken, lintTokenAbi as Abi, "approve", [bountyManager, maxUint256]);
 
 // Three weeks ago: the bounties that are now over.
@@ -185,5 +190,5 @@ console.log(`Seeded ${bounties} bounties:
   #${ended}  ended       issue #4  scored 2/3, waiting for "Close this bounty"
   #${cancelled}  cancelled   issue #5  1 of 3 seats taken
   #${inReview}  in review   issue #6  reviewer #3 still to score; #2 is a copy of #1
-  #${open}  open        issue #1  hunter #6 free to submit PR #2 live; #8 locked, not sent
+  #${open}  open        issue #1  PR #2 left for a live submission by ${LIVE_HUNTER} (10 ETH); #8 locked, not sent
   #${joining}  reviewers   issue #7  2/3 seats; reviewer #5 can take the last one`);

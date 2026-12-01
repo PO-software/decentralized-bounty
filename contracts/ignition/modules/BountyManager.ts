@@ -10,8 +10,9 @@ export default buildModule("BountyManagerModule", (m) => {
   const admin = m.getParameter<string>("admin");
 
   // The bounty rules. The admin can change each of them later; a change only applies
-  // to bounties created afterwards. Override any of them in the parameters file
-  // (bigint amounts as strings ending in "n", e.g. "5000000000000000000n").
+  // to bounties created afterwards, except the submission cap, which applies at once to
+  // every bounty. Override any of them in the parameters file (bigint amounts as strings
+  // ending in "n", e.g. "5000000000000000000n").
   const maxReviewersCount = m.getParameter("maxReviewersCount", 5);
   const maxSubmissionsCount = m.getParameter("maxSubmissionsCount", 2000); // per bounty
   const minDelayForReviewersRegistration = m.getParameter("minDelayForReviewersRegistration", 4 * WEEK);
