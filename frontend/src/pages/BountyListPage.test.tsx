@@ -50,6 +50,7 @@ const bounty = (id: bigint, createdAt: bigint, deadline: bigint, p: Partial<Boun
   reviewEnd: deadline + 3n * DAY,
   winningSubmissionId: 0n,
   bestScore: 0,
+  submissionCount: 1n,
   ...p,
 });
 
@@ -161,6 +162,15 @@ describe("BountyListPage", () => {
     expect(rowOf(3)).toHaveTextContent("· in review until Dec 3");
     expect(rowOf(2)).toHaveTextContent("ended");
     expect(rowOf(2)).toHaveTextContent("· not enough reviewers by Nov 24");
+  });
+
+  it("shows a bounty nobody submitted to as ended at its deadline: it is cancelled, not reviewed", () => {
+    const empty = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3, submissionCount: 0n });
+    setup("/", { bounties: { bounties: [empty] } });
+
+    expect(rowOf(3)).toHaveTextContent("ended");
+    expect(rowOf(3)).toHaveTextContent("· no submission by Nov 30");
+    expect(rowOf(3)).not.toHaveTextContent("in review");
   });
 
   it("falls back to owner/repo#n when GitHub can't be reached", () => {

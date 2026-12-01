@@ -26,6 +26,8 @@ export type OnchainBounty = {
   winningSubmissionId: bigint;
   /** The leader's tier (1–4), updated at each score and final once the bounty is closed; 0 when nobody leads. */
   bestScore: number;
+  /** Commits locked so far (sent or not). */
+  submissionCount: bigint;
 };
 
 /** A bounty as the pages show it, timestamps in unix seconds as bigint (like the chain's "now"). */
@@ -54,6 +56,8 @@ export type BountyView = {
   winningSubmissionId: bigint;
   /** The leader's tier (1–4), updated at each score and final once the bounty is closed; 0 when nobody leads. */
   bestScore: number;
+  /** Commits locked so far, sent or not: with none at the deadline, the bounty is cancelled instead of reviewed. */
+  submissionCount: bigint;
 };
 
 /**
@@ -93,6 +97,7 @@ export function joinBounties(onchain: readonly OnchainBounty[], creations: Map<b
       reviewEnd: bounty.reviewDeadline,
       winningSubmissionId: bounty.winningSubmissionId,
       bestScore: bounty.bestScore,
+      submissionCount: bounty.submissionCount,
     });
   });
   return bounties.reverse();

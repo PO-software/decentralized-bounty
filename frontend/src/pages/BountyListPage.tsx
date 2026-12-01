@@ -22,6 +22,8 @@ function timing({ bounty, phase }: Row, now: bigint): string | undefined {
   if (phase === "ended" && bounty.reviewersJoined < bounty.reviewerSeats) {
     return `not enough reviewers by ${formatDay(bounty.registrationEnd)}`;
   }
+  // Every seat taken but nothing locked: the bounty ended at its deadline, and closing cancels it.
+  if (phase === "ended" && bounty.submissionCount === 0n) return `no submission by ${formatDay(bounty.deadline)}`;
   if (phase === "ended") return `ended ${formatDay(bounty.reviewEnd)}`;
   return undefined;
 }

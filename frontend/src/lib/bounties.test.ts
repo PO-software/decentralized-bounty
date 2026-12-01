@@ -56,6 +56,7 @@ describe("joinBounties", () => {
     reviewDeadline: 1_800_300_000n,
     winningSubmissionId: 0n,
     bestScore: 0,
+    submissionCount: 0n,
   };
   const second: OnchainBounty = {
     state: 3,
@@ -70,13 +71,14 @@ describe("joinBounties", () => {
     reviewDeadline: 1_800_800_000n,
     winningSubmissionId: 4n,
     bestScore: 2,
+    submissionCount: 6n,
   };
   const creationOf = (id: bigint, owner: Address, issueUrl: string): [bigint, BountyCreation] => [
     id,
     { id, owner, issueUrl, createdAt: 1_794_000_000n + id },
   ];
 
-  it("gives each on-chain bounty (id = position + 1) its seats taken, dates, result, issue URL and creation time, newest first", () => {
+  it("gives each on-chain bounty (id = position + 1) its seats taken, dates, submissions, result, issue URL and creation time, newest first", () => {
     const creations = new Map([creationOf(1n, USER1, ISSUE_1), creationOf(2n, USER2, ISSUE_2)]);
 
     expect(joinBounties([first, second], creations)).toEqual([
@@ -96,6 +98,7 @@ describe("joinBounties", () => {
         reviewEnd: 1_800_800_000n,
         winningSubmissionId: 4n,
         bestScore: 2,
+        submissionCount: 6n,
       },
       {
         id: 1n,
@@ -113,6 +116,7 @@ describe("joinBounties", () => {
         reviewEnd: 1_800_300_000n,
         winningSubmissionId: 0n,
         bestScore: 0,
+        submissionCount: 0n,
       },
     ]);
   });
@@ -143,6 +147,7 @@ describe("activeBountyFor", () => {
     reviewEnd: NOW + 2000n,
     winningSubmissionId: 0n,
     bestScore: 0,
+    submissionCount: 1n,
     ...p,
   });
   const issue = parseIssueUrl("https://github.com/Acme/Vault/issues/7")!;

@@ -35,6 +35,7 @@ const CLOSED: BountyView = {
   reviewEnd: 1_800_000_000n,
   winningSubmissionId: 2n,
   bestScore: 2,
+  submissionCount: 1n,
 };
 
 /** What a node raises when the simulated claim reverts with `errorName`, as viem wraps it. */
