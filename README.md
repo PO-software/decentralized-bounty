@@ -80,7 +80,7 @@ frontend/    React single-page app (Vite, wagmi, RainbowKit)
 scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts;
              gas-report.ts: the tests' gas per function → the CI run's summary
 automation/  keeperhub/: the KeeperHub workflow that closes bounties, and its setup notes
-docs/        Analysis & architecture, design notes
+docs/        Analysis & architecture
 .github/     CI/CD workflows
 ```
 

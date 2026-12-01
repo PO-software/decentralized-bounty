@@ -88,9 +88,11 @@ the struct-only files build files without contracts, and the next `pnpm hardhat 
 with *Failed to parse build info: missing field `contracts`*. The fix is
 `pnpm hardhat clean && pnpm hardhat build`.
 
-**Sepolia** needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` (the deployer) and, to verify the
-source on Etherscan, `ETHERSCAN_API_KEY`. Set them with the keystore
-(`pnpm hardhat keystore set SEPOLIA_PRIVATE_KEY`) or as environment variables, write a
-`ignition/parameters/sepolia.json` with the admin's address, then deploy with
-`--network sepolia --parameters ignition/parameters/sepolia.json`. The CI deploy workflow is
-planned (ARCHITECTURE §6.5).
+**Sepolia** is deployed by CI: Actions → CI → Run workflow on `main`, with **Deploy the
+contracts too** ticked (ARCHITECTURE §6.5). After your approval, it deploys a fresh copy with
+`ignition/parameters/sepolia.json` (the admin and short demo rules), verifies the contracts,
+LINT included, on the block explorers, and commits the new addresses to `main`. By hand, it
+needs `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY` (the deployer) and, to verify the source on
+Etherscan, `ETHERSCAN_API_KEY`, set with the keystore (`pnpm hardhat keystore set …`) or as
+environment variables; then deploy with
+`--network sepolia --parameters ignition/parameters/sepolia.json --reset`.
