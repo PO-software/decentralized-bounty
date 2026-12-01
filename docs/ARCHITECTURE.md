@@ -77,15 +77,19 @@ optimization, code quality, etc.
 
 | Actor | Who | Can |
 |---|---|---|
-| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, change the bounty rules (§4.11), withdraw shop ETH |
-| **Bounty owner** | Any wallet | Buy LINT, create a bounty, cancel it while it is still waiting for reviewers (planned), claim back what wasn't paid out |
+| **Admin** | The project author's own wallet, passed as `initialOwner` at deployment — **not** the CI deployer key (single address, two-step ownership transfer, renouncing disabled) | Add/remove reviewers in the pool, change the bounty rules (§4.11), withdraw shop ETH, pause and resume LINT sales |
+| **Bounty owner** | Any wallet but the admin's and the pool's | Buy LINT, create a bounty, cancel it while it is still waiting for reviewers (planned), claim back what wasn't paid out |
 | **Reviewer** | A wallet added to the pool by the admin | Take a free seat on a bounty, score submissions, claim the fee once it closes |
-| **Hunter** | Any wallet | Submit one PR per bounty by locking a small stake (anti-spam), claim the stake back and the reward once it closes |
+| **Hunter** | Any wallet but the admin's and the pool's | Submit one PR per bounty by locking a small stake (anti-spam), claim the stake back and the reward once it closes |
 | **Keeper** | Automated job (see §6.4) | Close bounties whose review period has ended |
 | **Anyone** | Any wallet | Close a bounty whose review period has ended (manual fallback) |
 
-Role exclusions on a given bounty: the owner cannot be a reviewer or a hunter on their
-own bounty; a seated reviewer cannot be a hunter on that bounty.
+Role exclusions (author, 2026-12-01): the bounty manager's admin and the pool's reviewers
+cannot create a bounty or lock a commit (`PrivilegedUserNotAllowed`), and the admin cannot be
+added to the pool (`AdminCannotReview`). The checks run at call time only: someone added to
+the pool after creating a bounty or locking a commit still sends their PR and claims their
+share. On a given bounty: the owner cannot be a reviewer or a hunter on their own bounty; a
+seated reviewer cannot be a hunter on that bounty, even once removed from the pool.
 
 ## 4. Functional rules
 
@@ -94,13 +98,18 @@ own bounty; a seated reviewer cannot be a hunter on that bounty.
 - **LINT** is a standard ERC-20 with 18 decimals, no transfer hooks.
 - **Shop** sells LINT at a fixed rate: 1 ETH = 1,000 LINT, a constant in the contract. The
   shop **mints** LINT on purchase, so it can never run out **(Claude's call)**. The admin
-  withdraws the collected ETH.
+  withdraws the collected ETH, and can **pause sales** (author, 2026-12-01, OpenZeppelin
+  `Pausable`): `buy` then reverts with `EnforcedPause`, while LINT already bought keeps working
+  in bounties and the ETH can still be withdrawn.
+- The shop is LINT's owner, for good: only `buy` mints, and nobody can take that role over.
+  Changing the shop's admin changes who withdraws and pauses, not who mints.
 - Everyone buys LINT from the shop: owners to fund bounties, hunters to stake. Reviewers need
   none: a seat locks no LINT (author, 2026-11-22).
 
 ### 4.2 Reviewer pool
 
-- The admin adds and removes reviewer addresses in a global pool.
+- The admin adds and removes reviewer addresses in a global pool; the admin's own wallet
+  can't join it (§3).
 - Removing a reviewer only stops them joining **new** bounties; bounties they already
   sit on are unaffected **(Claude's call)**.
 
@@ -398,7 +407,7 @@ flowchart LR
 
     subgraph dApp["Code Enhancement Bounty dApp"]
         UC1["Manage reviewer pool"]
-        UC2["Change the bounty rules / withdraw shop ETH"]
+        UC2["Change the bounty rules / withdraw shop ETH / pause sales"]
         UC3["Buy LINT"]
         UC4["Create bounty"]
         UC5["Cancel bounty (seats not filled)"]
@@ -575,16 +584,22 @@ classDiagram
         +mint(to, amount) onlyOwner
     }
     class Shop {
-        <<Ownable2Step>>
+        <<Ownable2Step, Pausable>>
         +uint16 RATE constant = 1000
         +LintToken token
-        +buy() payable
+        +buy() payable whenNotPaused
         +withdraw() onlyOwner
+        +pause() onlyOwner
+        +unpause() onlyOwner
+        +paused() view
+        +renounceOwnership() reverts
         «event» TokenPurchased(buyer, amount)
+        «event» Paused(account) / Unpaused(account)
     }
     class BountyManager {
         <<Ownable2Step>>
-        +addReviewerToWhitelist(addr) onlyOwner
+        +addReviewerToWhitelist(addr) onlyOwner, not the owner
+        +renounceOwnership() reverts
         +removeReviewerFromWhitelist(addr) onlyOwner
         +setMaxReviewersCount(n) onlyOwner
         +setMaxSubmissionsCount(n) onlyOwner
@@ -593,9 +608,9 @@ classDiagram
         +setMinDelayForBountyReview(s) onlyOwner
         +setMinReviewersFees(amount) onlyOwner
         +setHuntersStake(amount) onlyOwner
-        +createBounty(seats, issueUrl, openDelay, reviewDelay, fee, ladder[4])
+        +createBounty(seats, issueUrl, openDelay, reviewDelay, fee, ladder[4]) notPrivilegedUser
         +reviewerJoinBounty(id)
-        +preRegisterSubmission(id, commitHash)
+        +preRegisterSubmission(id, commitHash) notPrivilegedUser
         +submit(id, submissionId, commitSha, prUrl)
         +review(id, submissionId, score)
         +getBounty(id) view
@@ -633,6 +648,7 @@ they can be filtered):
 | `BountyWinner` / `NoBountyWinner` | `bountyId` (indexed), plus `winner` (indexed) and `winnerTier` for a winner (`finalize`) |
 | `SubmissionClaimed` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed), `claimedAmount` |
 | `ReviewerBountyClaimed` / `OwnerBountyClaimed` | `reviewer` or `owner` (indexed), `bountyId` (indexed), `claimedAmount` |
+| `Paused` / `Unpaused` (shop, OpenZeppelin) | `account`: the admin who paused or resumed sales |
 
 **Design rules for gas and safety**
 
@@ -707,12 +723,12 @@ change the export is re-run, and the contract tests and the frontend follow the 
 
 | Route | Page | Main actions |
 |---|---|---|
-| `/` | Bounty list (public) | **Built:** newest first, filter by phase (reviewers join · open · in review · ended · closed · cancelled, §5.2) kept in the URL; each row shows the max reward, reviewers joined / seats, the fee each and the timing ("41 days left", "in review until Jan 28", "not enough reviewers by Nov 24"). Later: sort by reward / deadline |
-| `/bounties/new` | Create bounty (wallet only) | **Built:** one column. GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, a check that no active bounty (not closed or cancelled) already covers the issue, and the **schedule**: a timeline shown from the start with the admin's minimums, scaled to the whole span, dates with their year; for submissions and for the review, length buttons (the minimum, then the next usual lengths above it) and a date picker, whole days, no time of day. Under the form, a bar with the total to lock (with a balance check) and the button: `approve` (when the allowance is short) then `createBounty` with the two lengths. Design: `docs/superpowers/specs/2026-11-19-bounty-schedule-design.md` |
-| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left): one `reviewerJoinBounty`, no LINT locked; timeline (reviewers join → open → review, with the registration end, the deadline and the review end; once registration is over, from the open phase on, "open since every seat was filled" when the last seat opened it; a bounty that never filled its seats shows only its registration); **submissions** (from `SubmissionPreRegistered` + `SubmissionOpened` events, by id: hunter, "locked, pull request not sent yet" or the pull request, commit and verified / unverified / not checked against GitHub, or *copy of #n* for a later submission of the same commit; each one a card titled with its pull request's title from GitHub, its status chip, and under it LEADING (from `getBounty`'s leader) or WINNER once closed, with the reward; under each sent pull request its **scoring**, live and for everyone, from `SubmissionReviewed` events: **Reviewer scores**, a box per seat, empty until that seat scores, "2 of 3 scored", "you gave n" for the reviewer who did, and the **Tier** reached by the contract's rule, or "stake burned"), the **score picker** for a seated reviewer on each sent pull request they haven't scored, while the bounty is open or in review and before its review end: pick 0–4 in a select (each option with its reward; the reviewer guidelines behind an ⓘ), then **Score #n: s — final** sends `review`, and the **two steps** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, one submission each): **1.** paste the commit hash, `approve` the hunter stake then `preRegisterSubmission`; **2.** paste the pull request, checked on GitHub then by a simulated `submit` (§6.3.4), then `submit`; at the top, while the bounty is due, its **next step** for anyone (**End submissions** = `openReview`, **Close this bounty** = `finalize`), then, once closed or cancelled, the **result** (the winner, or no winner, or cancelled) and the connected wallet's **share** with its **Claim** button, the amount worked out from `getBounty` and the claim checked first by a dry run of `submissionClaim` / `reviewerBountyClaim` / `ownerBountyClaim` (a burned stake, a share already claimed with its date and proof, a reviewer of a cancelled bounty: no fee) |
-| `/shop` | Buy LINT | Rate, balance, `buy` |
+| `/` | Bounty list (public) | **Built:** newest first, filter by phase (reviewers join · open · in review · ended · closed · cancelled, §5.2) kept in the URL; each row shows the max reward, reviewers joined / seats, the fee each and the timing ("41 days left", "in review until Jan 28", "not enough reviewers by Nov 24"); no create link for the admin and the pool's reviewers. Later: sort by reward / deadline |
+| `/bounties/new` | Create bounty (wallet only) | **Built:** the admin and the pool's reviewers get the reason they can't instead of the form; for everyone else, one column. GitHub issue check (title, open, not a PR), 4-tier ladder editor, reviewer count (odd, 3 to the max) and fee per reviewer, a check that no active bounty (not closed or cancelled) already covers the issue, and the **schedule**: a timeline shown from the start with the admin's minimums, scaled to the whole span, dates with their year; for submissions and for the review, length buttons (the minimum, then the next usual lengths above it) and a date picker, whole days, no time of day. Under the form, a bar with the total to lock (with a balance check) and the button: `approve` (when the allowance is short) then `createBounty` with the two lengths. Design: `docs/superpowers/specs/2026-11-19-bounty-schedule-design.md` |
+| `/bounties/:id` | Bounty detail (public) | **Built:** issue & ladder, owner, creation date, reviewers (joined / seats, fee each, fees in total; the wallets seated, from `ReviewerJoinedBounty` events), **join** for a pool reviewer while reviewers join (not the owner, not seated, a free seat left): one `reviewerJoinBounty`, no LINT locked; timeline (reviewers join → open → review, with the registration end, the deadline and the review end; once registration is over, from the open phase on, "open since every seat was filled" when the last seat opened it; a bounty that never filled its seats shows only its registration); **submissions** (from `SubmissionPreRegistered` + `SubmissionOpened` events, by id: hunter, "locked, pull request not sent yet" or the pull request, commit and verified / unverified / not checked against GitHub, or *copy of #n* for a later submission of the same commit; each one a card titled with its pull request's title from GitHub, its status chip, and under it LEADING (from `getBounty`'s leader) or WINNER once closed, with the reward; under each sent pull request its **scoring**, live and for everyone, from `SubmissionReviewed` events: **Reviewer scores**, a box per seat, empty until that seat scores, "2 of 3 scored", "you gave n" for the reviewer who did, and the **Tier** reached by the contract's rule, or "stake burned"), the **score picker** for a seated reviewer on each sent pull request they haven't scored, while the bounty is open or in review and before its review end: pick 0–4 in a select (each option with its reward; the reviewer guidelines behind an ⓘ), then **Score #n: s — final** sends `review`, and the **two steps** for a hunter while the bounty is open on-chain and before its deadline (not the owner, not a seated reviewer, not the admin or a pool reviewer, who are told why; one submission each; step 2 stays open to a hunter added to the pool after locking): **1.** paste the commit hash, `approve` the hunter stake then `preRegisterSubmission`; **2.** paste the pull request, checked on GitHub then by a simulated `submit` (§6.3.4), then `submit`; at the top, while the bounty is due, its **next step** for anyone (**End submissions** = `openReview`, **Close this bounty** = `finalize`), then, once closed or cancelled, the **result** (the winner, or no winner, or cancelled) and the connected wallet's **share** with its **Claim** button, the amount worked out from `getBounty` and the claim checked first by a dry run of `submissionClaim` / `reviewerBountyClaim` / `ownerBountyClaim` (a burned stake, a share already claimed with its date and proof, a reviewer of a cancelled bounty: no fee) |
+| `/shop` | Buy LINT | Rate, balance, `buy`; while sales are paused, says so and disables the form |
 | `/profile` | Profile (connected wallet; no address in the URL) | **Built:** the LINT balance, **To claim** (every share the wallet can claim now across bounties, found from `BountyCreated` / `ReviewerJoinedBounty` / `SubmissionPreRegistered` filtered by the wallet, each checked by a dry run, with its Claim button), the **History** (every purchase, every LINT spent in the app — bounties created, stakes — and every claim, newest first, with its bounty and proof; a stake the contract burned says so, asked by the same dry run). The header shows the wallet's LINT balance next to the wallet buttons, linking here. Later: bounties as owner / reviewer / hunter, "my pending reviews" |
-| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, the three minimum durations in days, minimum fee and the hunter stake, each sent with its setter), withdraw the shop's ETH |
+| `/admin` | Admin (admin wallet only) | **Built:** reviewer list (from events), add/remove reviewers, bounty rules (current value and a new one for max seats, the three minimum durations in days, minimum fee and the hunter stake, each sent with its setter; the admin's own wallet is refused as a reviewer), withdraw the shop's ETH, pause or resume sales (`pause` / `unpause`, the pause's scope behind an ⓘ) |
 
 #### 6.3.3 Module structure and data access
 
@@ -975,8 +991,9 @@ What the contract review will look for:
 - **Reentrancy & ordering:** CEI, plain LINT transfers that revert on failure (no
   `nonReentrant`: LINT has no callback, §6.2).
 - **Access control:** admin-only functions, seat checks on `review`, role
-  exclusions (§3), only-owner cancel only in `ReviewersRegistration`, `renounceOwnership`
-  disabled.
+  exclusions (§3: the admin and the pool can't create or lock, the admin can't join the pool),
+  only-owner cancel only in `ReviewersRegistration`, `renounceOwnership` disabled on both
+  contracts, sales pausable by the shop's admin only.
 - **Input validation:** 4 tiers, strictly increasing, all > 0; seats odd and 3 ≤ seats ≤
   `maxReviewersCount`; fee ≥ `minReviewersFees`; submission and review periods ≥ their
   minimums (§4.11); score ≤ 4; one score per reviewer per submission; one submission per
@@ -1011,6 +1028,8 @@ What the contract review will look for:
 | Someone copies a hunter's pending lock transaction | Useless: the hash holds the hunter's wallet, so only the hunter can send its PR, and nothing blocks the hunter (no lock on the commit SHA) (§4.5) | — |
 | PR ↔ wallet link is checked off-chain only | Verified badge; reviewers score submissions without the hunter's wallet 0 (§4.6) | Signed attestations, GitHub App |
 | Anyone can create a bounty on any public issue: nothing proves the bounty owner maintains the project | The issue link and repo are shown on every bounty; only reviewers score, so the owner can't steer the result | Maintainer proof: a comment on the issue by the repo's owner/member/collaborator containing the owner's wallet (checked by the frontend for every bounty shown, with a "maintainer-verified" badge), or an attestation checked on-chain |
+| The admin and the pool's reviewers can't create bounties or submit fixes (author, 2026-12-01), but the check is per wallet: a second wallet gets around it | It stops the obvious conflicts (an admin or reviewer funding or hunting their own work); the pool is vetted | Identity checks, e.g. a GitHub account per wallet |
+| Handing the bounty manager over to a wallet already in the pool makes it admin and reviewer at once (the pool check only runs when a reviewer is added) | The new admin can remove itself from the pool; ownership changes take two steps, so they are deliberate | Override `transferOwnership` to refuse a pool member |
 | Events read directly from RPC (slow with many blocks) | Chunked reads + cache | Indexer (The Graph / Ponder) |
 | RPC key visible in the frontend bundle | Domain-restricted free key | Backend proxy |
 | wagmi 2 line no longer updated (RainbowKit has no wagmi 3 support yet) | Pinned versions, small wagmi surface behind hooks | Move to wagmi 3 when RainbowKit supports it |
@@ -1026,13 +1045,13 @@ What the contract review will look for:
 
 ## 10. Suggested schedule
 
-**Where things stand (2026-11-30).**
+**Where things stand (2026-12-01).**
 - **Done:** LintToken, Shop, the reviewer pool, the bounty rules, `createBounty`,
   `reviewerJoinBounty`, the two-step submission (`preRegisterSubmission`, `submit`) and `review`
   (the tier rule, with the winner and the stakes to burn kept at each score), the closing
   (`openReview`, `finalize` with the result and the burn, `nextReviewable()`,
-  `nextFinalizable()`), the submission cap and the three claims (author), with 276 contract
-  tests; the frontend's list, bounty and create pages (join, the two
+  `nextFinalizable()`), the submission cap and the three claims, the role exclusions, the
+  shop's pause and disabled renouncing (author), with 297 contract tests; the frontend's list, bounty and create pages (join, the two
   submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
   left to claim, the LINT history; the balance also in the header) and the admin page; scoring
   on the bounty page. Reputation was dropped (§4.9). CI/CD (§6.5): GitHub Actions, the frontend
@@ -1120,6 +1139,13 @@ What the contract review will look for:
 - **Scores shown live to everyone** (2026-11-30): each sent pull request's row shows how many
   seats scored it, the scores, the tier and the leader while the review runs, not only after it
   (anyone can read them on-chain anyway).
+- **Role exclusions** (2026-12-01): the bounty manager's admin and the pool's reviewers can't
+  create bounties or lock commits; the admin can't join the pool. The app hides the create link,
+  the create form and the lock from them, with the reason (§3).
+- **Pausable sales** (2026-12-01): the shop's admin can pause and resume `buy`; `withdraw` and
+  LINT itself keep working. **`renounceOwnership` reverts** on the shop and the bounty manager
+  (2026-12-01; postponed since 2026-11-08). Handing the bounty manager to a pool member is
+  left as a known limit (§9).
 
 **Claude's calls** (change any of them freely)
 
