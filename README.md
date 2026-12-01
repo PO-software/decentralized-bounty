@@ -86,8 +86,8 @@ docs/        Analysis & architecture, design notes
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request; by hand | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed (all of them by hand). On `main`, once they pass, the frontend's production deploy on Vercel. No previews |
-| [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy on Sepolia, verification on the block explorers (a failure there only warns), then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
+| [CI](.github/workflows/ci.yml) | Every push and pull request | The checks: contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. Nothing is deployed |
+| [CI](.github/workflows/ci.yml), by hand on `main` (Actions → CI → Run workflow) | When you choose | Every check, then, if **Deploy the contracts too** is ticked, a fresh Ignition deploy on Sepolia after your approval (verified on the block explorers; the new addresses committed to `main` by the run), then the frontend's production deploy on Vercel. No previews |
 
 Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:
 
@@ -95,8 +95,7 @@ Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the 
 2. Settings → Environments: create `sepolia` with yourself as required reviewer, and add the
    secrets `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY` (the account of the first deploy),
    `ETHERSCAN_API_KEY`.
-3. Settings → Actions → General: allow GitHub Actions to create pull requests.
-4. Vercel: a project with root directory `frontend`, its environment variables
+3. Vercel: a project with root directory `frontend`, its environment variables
    `VITE_SEPOLIA_RPC_URL` (a key restricted to the app's domain) and
    `VITE_WALLETCONNECT_PROJECT_ID`, and an access token; repository secrets `VERCEL_TOKEN`,
    `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.

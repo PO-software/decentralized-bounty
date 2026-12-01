@@ -881,28 +881,24 @@ short durations (§4.11); then enable it.
 
 ```mermaid
 flowchart LR
-    subgraph PR["On pull request / push"]
+    subgraph Checks["Every push and pull request, and first in a manual run"]
         C1["contracts:<br/>install · compile · test · coverage"]
         C2["Slither static analysis"]
         F1["frontend:<br/>lint · typecheck · test · build"]
+        S1["scripts: export-abi tests"]
     end
-    subgraph Main["On push to main, once CI passed"]
+    subgraph Manual["Manual run on main (Actions → CI → Run workflow)"]
+        D1["If ticked, after approval:<br/>fresh Ignition deploy to Sepolia<br/>+ block explorer verify"]
+        D2["Export addresses & ABIs,<br/>commit them to main"]
         P2["Vercel production deploy"]
     end
-    subgraph Manual["Manual trigger (approval required)"]
-        D1["Ignition deploy to Sepolia<br/>+ Etherscan verify"]
-        D2["Export addresses & ABIs<br/>→ frontend/src/contracts"]
-        D3["Open PR 'Update Sepolia deployment'"]
-    end
-    C1 --> C2
-    F1 -->|on main| P2
-    D1 --> D2 --> D3 -->|merge| P2
+    Checks -->|all passed| D1 --> D2 --> P2
+    Checks -->|all passed, box unticked| P2
 ```
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push, manual run (`workflow_dispatch`: every job runs; on `main`, production deploys) | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **scripts:** `export-abi` tests · **deploy-frontend:** on a push to `main` that touched `frontend/` or a workflow, once every check that ran has passed (skipped ones don't block), deploys production on Vercel (CLI 66.6.0: `vercel pull` · `vercel build --prod` · `vercel deploy --prebuilt --prod`; fails on a Sensitive `VITE_` variable, which the build can't read; ends with a notice while `VERCEL_TOKEN` is not set) (author, 2026-11-30: a failing test never reaches production; 2026-12-01: the deploy lives in CI itself, and there are no previews). Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow runs every job. |
-| `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --parameters ignition/parameters/sepolia.json`, then `hardhat ignition verify` as a separate step (Etherscan, Blockscout and Sourcify; a failure only warns, so a block explorer being down never loses the new record), then export addresses + ABIs to the frontend (chains with no Ignition folder on the runner, like the git-ignored local one, are kept), type-check and test the frontend with them (a PR opened by the workflow's token starts no CI), and open a PR with the Ignition deployment files. The PR description gives the new `BountyManager` address and reminds the author to point the KeeperHub workflow at it. **"Fresh deployment" checkbox** (author, 2026-11-30), off by default: off, Ignition deploys the first time or does nothing; if a contract or `sepolia.json` changed it stops with a message to tick the box. On, it passes `--reset`: new addresses, all bounties gone (the old record stays in git history). If any step fails after contracts went on-chain, the run keeps the Ignition record as an artifact (`ignition-chain-11155111`): commit it to resume |
+| `ci.yml` (the only workflow, author 2026-12-01) | PR and push: the checks only. Manual run (`workflow_dispatch`): every check, then on `main` the deploys | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **scripts:** `export-abi` tests · **deploy-contracts:** only on a manual run on `main` with **Deploy the contracts too** ticked, once every check passed, after the author's approval (GitHub Environment `sepolia`): always a fresh deploy (`hardhat ignition deploy --network sepolia --parameters ignition/parameters/sepolia.json --reset`: new addresses, so bounties, LINT balances and the reviewer pool start over; unchanged contracts would deploy nothing, changed ones can't be updated in place), `hardhat ignition verify` as a separate step (Etherscan, Blockscout and Sourcify; a failure only warns, so a block explorer being down never loses the new record), export addresses + ABIs to the frontend (chains with no Ignition folder on the runner, like the git-ignored local one, are kept), type-check and test the frontend with them, then commit the Ignition record and the frontend files to `main` with the run's token (which starts no new run; rebased if `main` moved during the approval). The run's summary gives the new `BountyManager` address with the KeeperHub and reviewer-pool reminders. If any step fails after contracts went on-chain, the run keeps the Ignition record as an artifact (`ignition-chain-11155111`): commit it to resume · **deploy-frontend:** every manual run on `main`, once every check passed and the contracts (if ticked) are deployed, built from the deployment commit (or else the run's own commit); deploys production on Vercel (CLI 66.6.0: `vercel pull` · `vercel build --prod` · `vercel deploy --prebuilt --prod`; fails on a Sensitive `VITE_` variable, which the build can't read; ends with a notice while `VERCEL_TOKEN` is not set) (author, 2026-11-30: a failing test never reaches production; 2026-12-01: the deploy lives in CI itself, there are no previews, and deploying is a manual run, never a merge alone). Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow, or a manual run, runs every check. New checks on a branch cancel its older ones; a manual run has a queue of its own that nothing cancels, so a push can't stop a deploy halfway. |
 
 **The repository is public** (since 2026-11-30). That gives unlimited minutes on standard
 GitHub runners and environment approval rules (the `sepolia` approval gate is unavailable on a
@@ -921,8 +917,8 @@ wallet), not in CI. Its exported JSON is committed in `automation/keeperhub/` an
 after each redeploy; no KeeperHub secret is stored in GitHub.
 
 **Why contracts are not deployed on every push:** each deployment creates new addresses
-and an empty state (all bounties gone). Deploying is a deliberate, approved action; the
-resulting addresses reach the frontend through a reviewed PR.
+and an empty state (all bounties gone). Deploying is a deliberate, approved action; the run
+that deploys commits the new addresses and puts the frontend live with them.
 
 **Secrets**
 
@@ -960,7 +956,7 @@ decentralized-bounty/
 │   └── keeperhub/              Exported KeeperHub workflow (JSON) + setup notes (Claude)
 ├── scripts/                    export-abi.ts (Claude)
 ├── docs/ARCHITECTURE.md        This document
-├── .github/workflows/          ci (with the frontend deploy) · deploy-contracts (Claude)
+├── .github/workflows/          ci: the checks, and the manual deploys of the contracts and the frontend (Claude)
 └── README.md
 ```
 
@@ -1054,11 +1050,13 @@ What the contract review will look for:
   shop's pause and disabled renouncing (author), with 297 contract tests; the frontend's list, bounty and create pages (join, the two
   submission steps, the schedule, closing and claiming), the shop, the profile (balance, what's
   left to claim, the LINT history; the balance also in the header) and the admin page; scoring
-  on the bounty page. Reputation was dropped (§4.9). CI/CD (§6.5): GitHub Actions, the frontend
-  on Vercel at https://decentralized-bounty.vercel.app, deployed once CI passes on `main`. The
-  KeeperHub workflow is built and its cancel path tested on Sepolia.
-- **Next:** in the contract, leaving and cancelling. KeeperHub's full-path test and turning its
-  schedule on; a first real run of the contract deploy workflow.
+  on the bounty page. Reputation was dropped (§4.9). CI/CD (§6.5): one GitHub Actions workflow,
+  checks on every push, deploys by hand (the contracts on Sepolia if ticked, then the frontend on
+  Vercel at https://decentralized-bounty.vercel.app). The contracts were redeployed on Sepolia
+  on 2026-12-01 (role exclusions, the shop's pause). The KeeperHub workflow is built and its
+  cancel path tested on Sepolia.
+- **Next:** in the contract, leaving and cancelling. KeeperHub pointed at the new
+  `BountyManager`, its full-path test and turning its schedule on.
 
 | Week | Project author (Solidity) | Claude |
 |---|---|---|
@@ -1142,6 +1140,9 @@ What the contract review will look for:
 - **Role exclusions** (2026-12-01): the bounty manager's admin and the pool's reviewers can't
   create bounties or lock commits; the admin can't join the pool. The app hides the create link,
   the create form and the lock from them, with the reason (§3).
+- **One workflow** (2026-12-01): the checks run by themselves on every push and pull request;
+  deploying is a manual run of the same workflow on `main`, with a box to deploy the contracts
+  too (after approval), then the frontend. A merge alone deploys nothing (§6.5).
 - **Pausable sales** (2026-12-01): the shop's admin can pause and resume `buy`; `withdraw` and
   LINT itself keep working. **`renounceOwnership` reverts** on the shop and the bounty manager
   (2026-12-01; postponed since 2026-11-08). Handing the bounty manager to a pool member is

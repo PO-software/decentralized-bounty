@@ -1,17 +1,26 @@
 name: CI
 
+# Pushes and pull requests run the checks only. Deploying is by hand: Actions → CI → Run workflow,
+# on main. Every check runs, then the contracts (if ticked, after the author's approval), then the
+# frontend.
 on:
   push:
   pull_request:
-  # By hand (Actions tab): every check runs; on main, production then deploys.
   workflow_dispatch:
+    inputs:
+      deploy_contracts:
+        description: "Deploy the contracts too: fresh, new addresses, so bounties, LINT balances and the reviewer pool start over"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# New checks cancel the older checks of the same branch. A manual run has a queue of its own that
+# nothing cancels, so a push can never stop a deploy halfway.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'deploy' || 'checks' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   changes:
@@ -138,17 +147,128 @@ jobs:
       # Dependency-free: Node runs the TypeScript directly.
       - run: node --test scripts/*.test.ts
 
-  # Production goes out only from main, once every check that ran has passed (a check skipped
-  # because its part didn't change doesn't block it): after a push that changed the frontend or a
-  # workflow, or after a manual run. There are no previews.
-  deploy-frontend:
-    name: Deploy frontend (Vercel production)
+  # Only on a manual run on main with the box ticked, once every check passed, and after the
+  # author's approval (environment sepolia). Always a fresh deployment: unchanged contracts would
+  # deploy nothing, and changed ones can't be updated in place.
+  deploy-contracts:
+    name: Deploy contracts (Sepolia)
     needs: [changes, contracts, slither, frontend, scripts]
     if: >-
-      !cancelled() && !contains(needs.*.result, 'failure') && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'push' &&
-          (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.workflows == 'true')))
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_contracts
+    runs-on: ubuntu-latest
+    # The required reviewer (the author) and the deploy secrets live on this environment.
+    environment: sepolia
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to rebase the deployment commit if main moved during the approval.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            contracts/pnpm-lock.yaml
+            frontend/pnpm-lock.yaml
+
+      - name: Install contracts dependencies
+        working-directory: contracts
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy
+        working-directory: contracts
+        env:
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          # hardhat.config.ts reads the deployer key as SEPOLIA_PRIVATE_KEY.
+          SEPOLIA_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+          # Skip Ignition's interactive confirmations (no terminal in CI).
+          HARDHAT_IGNITION_CONFIRM_DEPLOYMENT: "true"
+          HARDHAT_IGNITION_CONFIRM_RESET: "true"
+        run: |
+          pnpm hardhat ignition deploy ignition/modules/BountyManager.ts \
+            --network sepolia --parameters ignition/parameters/sepolia.json --reset
+
+      # Separate from the deploy so that a block explorer being down never loses the new record.
+      - name: Verify on the block explorers
+        working-directory: contracts
+        env:
+          SEPOLIA_RPC_URL: ${{ secrets.SEPOLIA_RPC_URL }}
+          SEPOLIA_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: |
+          if ! pnpm hardhat ignition verify chain-11155111 --network sepolia; then
+            echo "::warning::Verification failed on at least one block explorer (Etherscan, Blockscout or Sourcify). The deployment is fine; run 'pnpm hardhat ignition verify chain-11155111 --network sepolia' in contracts/ later."
+          fi
+
+      - name: Export addresses and ABIs to the frontend
+        run: node scripts/export-abi.ts
+
+      - name: Check the frontend with the new files
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+      # Pushed with the run's token, so it starts no new run. If main moved while the deploy
+      # waited for approval, the commit goes on top of it.
+      - name: Commit the deployment to main
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add contracts/ignition/deployments/chain-11155111 frontend/src/contracts
+          git commit -m "chore(deploy): Sepolia deployment from run ${{ github.run_id }}"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          echo "::error::Couldn't push the deployment to main. Download the ignition-chain-11155111 artifact and commit it with a new export."
+          exit 1
+
+      - name: Summary
+        run: |
+          address=$(jq -r '."BountyManagerModule#BountyManager"' contracts/ignition/deployments/chain-11155111/deployed_addresses.json)
+          {
+            echo "### New Sepolia deployment"
+            echo
+            echo "**BountyManager:** [\`$address\`](https://sepolia.etherscan.io/address/$address)"
+            echo
+            echo "- [ ] Point the KeeperHub workflow's 4 contract steps at this address (read \`nextReviewable\`, write \`openReview\`, read \`nextFinalizable\`, write \`finalize\`), then update its export in \`automation/keeperhub/\`."
+            echo "- [ ] Add the reviewers again on the admin page: the pool starts empty."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # If any step failed after contracts went on-chain, keep the record so nothing is lost:
+      # download it from the run and commit it to contracts/ignition/deployments/chain-11155111.
+      - name: Keep the deployment record
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ignition-chain-11155111
+          path: contracts/ignition/deployments/chain-11155111/
+          if-no-files-found: ignore
+
+  # Every manual run on main, once every check passed and the contracts (if ticked) are deployed:
+  # built from the deployment commit then, or else from the commit the run started on. There are
+  # no previews, and a merge alone deploys nothing.
+  deploy-frontend:
+    name: Deploy frontend (Vercel production)
+    needs: [changes, contracts, slither, frontend, scripts, deploy-contracts]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -167,6 +287,8 @@ jobs:
 
       - if: steps.check.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.deploy-contracts.outputs.sha || github.sha }}
       - if: steps.check.outputs.ready == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
