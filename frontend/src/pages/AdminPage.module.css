@@ -251,12 +251,15 @@
 }
 
 @media (max-width: 760px) {
+  /* minmax(0, …) and min-width: 0 let the field shrink below its input's natural width, so the
+     row fits a phone instead of pushing the page sideways. */
   .rule {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .ruleField {
     grid-column: 1;
+    min-width: 0;
   }
 
   .ruleHint {
