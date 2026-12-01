@@ -70,6 +70,7 @@ const OPEN: BountyView = {
   reviewEnd: NOW + 44n * DAY + 5n,
   winningSubmissionId: 0n,
   bestScore: 0,
+  submissionCount: 1n,
 };
 const ENDED: BountyView = {
   ...OPEN,

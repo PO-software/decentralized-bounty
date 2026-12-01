@@ -29,6 +29,7 @@ const bounty = (id: bigint, p: Partial<BountyView> = {}): BountyView => ({
   reviewEnd: 1_800_000_000n,
   winningSubmissionId: 0n,
   bestScore: 0,
+  submissionCount: 1n,
   ...p,
 });
 const B1 = bounty(1n, { winningSubmissionId: 1n, bestScore: 2 }); // closed, #1 won tier 2

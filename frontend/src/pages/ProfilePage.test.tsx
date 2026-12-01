@@ -65,6 +65,7 @@ const bountyView = (id: bigint, state: number): BountyView => ({
   reviewEnd: 1_800_000_000n,
   winningSubmissionId: 2n,
   bestScore: 2,
+  submissionCount: 1n,
 });
 const B6 = bountyView(6n, 3);
 const B3 = bountyView(3n, 3);

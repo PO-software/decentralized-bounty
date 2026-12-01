@@ -77,7 +77,11 @@ function NextStep({
 
   let when: string;
   let why: string;
-  if (step === "openReview") {
+  if (step === "openReview" && bounty.submissionCount === 0n) {
+    // Nothing to review: the contract's openReview cancels the bounty.
+    when = `Submissions closed on ${formatDate(bounty.deadline)} with no submission: closing cancels it.`;
+    why = "The owner then gets everything back, the reviewers' fees included. KeeperHub does it automatically too.";
+  } else if (step === "openReview") {
     when = `Submissions closed on ${formatDate(bounty.deadline)}.`;
     // Nobody ended the submissions before the review end: the review is over too.
     why =
@@ -114,7 +118,7 @@ function NextStep({
               onChanged();
             }}
           >
-            {step === "openReview" ? "End submissions" : "Close this bounty"}
+            {step === "openReview" && bounty.submissionCount > 0n ? "End submissions" : "Close this bounty"}
           </button>
         ))}
       <TxStatus
@@ -132,7 +136,13 @@ function Result({ bounty, read }: { bounty: BountyView; read: ReadChain }) {
   const { submissions } = useSubmissions(read, bounty.id);
 
   if (bounty.state === CANCELLED) {
-    return <p className={styles.line}>Cancelled: its seats were never all taken. The owner gets everything back.</p>;
+    return (
+      <p className={styles.line}>
+        {bounty.reviewersJoined < bounty.reviewerSeats
+          ? "Cancelled: its seats were never all taken. The owner gets everything back."
+          : "Cancelled: nobody submitted before the deadline. The owner gets everything back, the reviewers' fees included."}
+      </p>
+    );
   }
   if (bounty.winningSubmissionId === 0n) {
     return (
@@ -231,7 +241,10 @@ function ShareBody({
       : "you didn't send your pull request before the deadline.";
     return <p className={styles.line}>{`Your ${lint(bounty.hunterStake)} stake was burned: ${reason}`}</p>;
   }
-  if (status.status === "no-fee") return <p className={styles.line}>cancelled before it opened: no fee</p>;
+  if (status.status === "no-fee") {
+    const why = bounty.reviewersJoined < bounty.reviewerSeats ? "cancelled before it opened" : "cancelled, nobody submitted";
+    return <p className={styles.line}>{why}: no fee</p>;
+  }
   if (status.status === "refused") {
     return (
       <p role="alert" className={styles.error}>

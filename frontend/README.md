@@ -165,7 +165,7 @@ existing bounties keep their dates. With the default rules:
 | *reviewers join* | the last seat is taken, or the registration end (creation + 4 weeks) | a bounty still missing reviewers at the registration end shows as *ended*: it can't open any more |
 | *open* | the deadline (registration end + the submission period, ≥ 4 weeks) | hunters submit |
 | *in review* | the review end (deadline + the review period, ≥ 4 weeks) | reviewers finish scoring |
-| *ended* | it is closed (or cancelled, for a bounty whose seats never filled) | anyone can close it from its page, or KeeperHub does |
+| *ended* | it is closed (or cancelled, for a bounty whose seats never filled, or that got no submission by its deadline) | anyone can close it from its page, or KeeperHub does |
 
 To jump ahead on the local chain, move its clock and mine a block; the open pages pick it up
 within a minute (or reload):
@@ -184,7 +184,8 @@ Run it once to pass the registration end, twice to pass a 4-week deadline, three
 
 Once a bounty is due, its page offers the next step to any connected wallet: **End
 submissions** after the deadline (`openReview`), then **Close this bounty** after the review end
-(`finalize`; for a bounty whose seats never filled, closing cancels it). KeeperHub does the same
+(`finalize`; for a bounty whose seats never filled, closing cancels it). A bounty nobody submitted
+to offers **Close this bounty** right after its deadline: `openReview` cancels it, with no review. KeeperHub does the same
 automatically once it is set up.
 
 A closed or cancelled bounty shows its result, and the connected wallet's share with a **Claim**

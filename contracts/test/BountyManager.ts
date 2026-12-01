@@ -1742,8 +1742,8 @@ describe("BountyManager", async () => {
       assert.equal(await bountyManager.read.nextReviewable(), 0n);
     });
 
-    it("moves an open bounty past its deadline to review, for anyone, and emits BountyStatusUpdate", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+    it("moves an open bounty with a submission past its deadline to review, for anyone, and emits BountyStatusUpdate", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
       const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
       await networkHelpers.time.setNextBlockTimestamp(openBountyDeadline + 1n);
 
@@ -1816,6 +1816,79 @@ describe("BountyManager", async () => {
         bountyManager,
         "SubmissionReviewed",
         [USER3, 1n, 1n, 2],
+      );
+    });
+  });
+
+  describe("openReview without any submission", () => {
+    /** Bounty 1, open, every seat taken, nobody submitted, cancelled by openReview at its deadline. */
+    async function deployEmptyCancelledBounty() {
+      const contracts = await deployOpenBounty();
+      const { openBountyDeadline } = await contracts.bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
+      await contracts.bountyManager.write.openReview([1n], { account: user6.account });
+      return contracts;
+    }
+
+    it("cancels an open bounty nobody submitted to, for anyone, and emits BountyStatusUpdate with Cancelled", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(openBountyDeadline + 1n);
+
+      await viem.assertions.emitWithArgs(
+        bountyManager.write.openReview([1n], { account: user6.account }),
+        bountyManager,
+        "BountyStatusUpdate",
+        [1n, CANCELLED],
+      );
+      assert.equal((await bountyManager.read.getBounty([1n])).state, CANCELLED);
+    });
+
+    it("still sends a bounty to review when its only commit was locked, its pull request never sent", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
+
+      await bountyManager.write.openReview([1n], { account: user6.account });
+      assert.equal((await bountyManager.read.getBounty([1n])).state, IN_REVIEW);
+    });
+
+    it("leaves nothing for the keeper: nextReviewable and nextFinalizable return 0 once it is cancelled", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployEmptyCancelledBounty);
+      const { reviewDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(reviewDeadline + 1n);
+
+      assert.equal(await bountyManager.read.nextReviewable(), 0n);
+      assert.equal(await bountyManager.read.nextFinalizable(), 0n);
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.finalize([1n], { account: user6.account }),
+        bountyManager,
+        "BountyNotFinalizable",
+      );
+    });
+
+    it("gives the owner the max reward and every seat's fee back, emptying its escrow", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployEmptyCancelledBounty);
+
+      const received = await paid(token, USER1, () => bountyManager.write.ownerBountyClaim([1n], { account: user1.account }));
+      assert.equal(received, LOCKED);
+      assert.equal(await token.read.balanceOf([bountyManager.address]), 0n);
+    });
+
+    it("pays the seats no fee, ever: it can't be closed, even after its review end", async () => {
+      const { bountyManager } = await networkHelpers.loadFixture(deployEmptyCancelledBounty);
+      const { reviewDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(reviewDeadline + 1n);
+
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.finalize([1n], { account: user6.account }),
+        bountyManager,
+        "BountyNotFinalizable",
+      );
+      await viem.assertions.revertWithCustomError(
+        bountyManager.write.reviewerBountyClaim([1n], { account: user3.account }),
+        bountyManager,
+        "BountyNotClosed",
       );
     });
   });
@@ -1895,7 +1968,7 @@ describe("BountyManager", async () => {
     });
 
     it("needs openReview first for an open bounty past its review end: nextReviewable returns it, nextFinalizable doesn't", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
       const { reviewDeadline } = await bountyManager.read.getBounty([1n]);
       await networkHelpers.time.increaseTo(reviewDeadline + 1n);
 
@@ -1917,7 +1990,7 @@ describe("BountyManager", async () => {
     });
 
     it("nextFinalizable returns the lowest bounty due, then the next one once it is closed", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
       await createBounty(bountyManager, user2.account); // bounty 2: no reviewer joins it
       const { openBountyDeadline, reviewDeadline } = await bountyManager.read.getBounty([1n]);
       await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
@@ -1932,7 +2005,7 @@ describe("BountyManager", async () => {
     });
 
     it("reverts with BountyNotFinalizable a second time, once the bounty is closed or cancelled", async () => {
-      const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const { bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
       await createBounty(bountyManager, user2.account); // bounty 2: no reviewer joins it
       const { openBountyDeadline, reviewDeadline } = await bountyManager.read.getBounty([1n]);
       await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
@@ -2132,10 +2205,14 @@ describe("BountyManager", async () => {
       assert.deepEqual(await close(bountyManager), { winningSubmissionId: 0n, bestScore: 0 });
     });
 
-    it("has no winner when nobody submitted", async () => {
+    it("has no winner when nobody submitted: the bounty is cancelled at its deadline, not closed", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
+      await bountyManager.write.openReview([1n], { account: user6.account });
 
-      assert.deepEqual(await close(bountyManager), { winningSubmissionId: 0n, bestScore: 0 });
+      const { state, winningSubmissionId, bestScore } = await bountyManager.read.getBounty([1n]);
+      assert.deepEqual({ state, winningSubmissionId, bestScore }, { state: CANCELLED, winningSubmissionId: 0n, bestScore: 0 });
     });
 
     it("doesn't let a submission scored by a single seat win, even at the top tier", async () => {
@@ -2344,10 +2421,14 @@ describe("BountyManager", async () => {
       assert.equal(await burnedByClose(contracts), HUNTERS_STAKE);
     });
 
-    it("burns nothing when nobody submitted", async () => {
-      const contracts = await networkHelpers.loadFixture(deployOpenBounty);
+    it("burns nothing when nobody submitted: the bounty is cancelled at its deadline", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+      const supplyBefore = await token.read.totalSupply();
+      const { openBountyDeadline } = await bountyManager.read.getBounty([1n]);
+      await networkHelpers.time.increaseTo(openBountyDeadline + 1n);
+      await bountyManager.write.openReview([1n], { account: user6.account });
 
-      assert.equal(await burnedByClose(contracts), 0n);
+      assert.equal(await token.read.totalSupply(), supplyBefore);
     });
   });
 
@@ -2573,8 +2654,8 @@ describe("BountyManager", async () => {
       assert.equal(received, FEE);
     });
 
-    it("pays the full fee even when no pull request was sent", async () => {
-      const { token, bountyManager } = await networkHelpers.loadFixture(deployOpenBounty);
+    it("pays the full fee even when no pull request was sent, once a commit was locked", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployWithPreRegistration);
       await close(bountyManager);
 
       const received = await paid(token, USER3, () => bountyManager.write.reviewerBountyClaim([1n], { account: user3.account }));
@@ -2737,6 +2818,7 @@ describe("BountyManager", async () => {
         await bountyManager.write.reviewerJoinBounty([1n], { account: reviewer.account });
       }
       await viem.assertions.revertWithCustomError(claim(), bountyManager, "BountyNotClosed"); // open
+      await bountyManager.write.preRegisterSubmission([1n, commitment(SHA1, USER2)], { account: user2.account });
       await endReview(bountyManager);
       await viem.assertions.revertWithCustomError(claim(), bountyManager, "BountyNotClosed");
     });

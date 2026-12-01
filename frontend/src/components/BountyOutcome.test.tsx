@@ -58,6 +58,7 @@ const CLOSED: BountyView = {
   reviewEnd: 1_800_000_000n,
   winningSubmissionId: 2n,
   bestScore: 2,
+  submissionCount: 1n,
 };
 const CANCELLED: BountyView = { ...CLOSED, state: 4, reviewersJoined: 1, winningSubmissionId: 0n, bestScore: 0 };
 
@@ -217,6 +218,21 @@ describe("BountyOutcome", () => {
     expect(screen.getByText("cancelled before it opened: no fee")).toBeInTheDocument();
   });
 
+  it("on a bounty cancelled because nobody submitted, says so, and gives a seated reviewer no fee", () => {
+    const empty: BountyView = { ...CANCELLED, reviewersJoined: 3, submissionCount: 0n };
+    const { unmount } = setup({ bounty: empty, account: USER1 });
+    expect(
+      screen.getByText(
+        "Cancelled: nobody submitted before the deadline. The owner gets everything back, the reviewers' fees included.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("everything comes back: 415 LINT")).toBeInTheDocument();
+    unmount();
+
+    setup({ bounty: empty, account: USER3, shares: { [USER3]: { view: { status: { status: "no-fee" } } } } });
+    expect(screen.getByText("cancelled, nobody submitted: no fee")).toBeInTheDocument();
+  });
+
   it("shows the contract's own refusal in plain words", () => {
     setup({ shares: { [USER2]: { view: { status: { status: "refused", message: "This submission doesn't exist." } } } } });
 
@@ -338,6 +354,22 @@ describe("BountyOutcome", () => {
         screen.getByText(`Registration ended on ${formatDate(joining.registrationEnd)} with free seats: closing cancels it.`),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Close this bounty" })).toBeInTheDocument();
+    });
+
+    it("closes (cancels) an open bounty nobody submitted to: there is nothing to review", async () => {
+      const empty: BountyView = { ...OPEN, submissionCount: 0n };
+      setup({ bounty: empty, account: USER6, now: empty.deadline + 1n });
+
+      expect(
+        screen.getByText(`Submissions closed on ${formatDate(empty.deadline)} with no submission: closing cancels it.`),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "About this step" }));
+      expect(
+        screen.getByText("The owner then gets everything back, the reviewers' fees included. KeeperHub does it automatically too."),
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Close this bounty" }));
+
+      expect(close).toHaveBeenCalledExactlyOnceWith(3n, "openReview");
     });
 
     it("reads the bounties again even when the contract refuses: someone may have closed it already", async () => {

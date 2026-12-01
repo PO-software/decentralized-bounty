@@ -9,9 +9,10 @@ const REVIEW = 2;
 const CLOSED = 3;
 const CANCELLED = 4;
 
-// Reviewers join until 1100, hunters submit until 5000, reviewers score until 7000 (all stored in the bounty).
-const at = (state: number, now: bigint) =>
-  bountyPhase({ state, registrationEnd: 1100n, deadline: 5000n, reviewEnd: 7000n }, now);
+// Reviewers join until 1100, hunters submit until 5000, reviewers score until 7000 (all stored in the
+// bounty). One commit locked, unless said otherwise.
+const at = (state: number, now: bigint, submissionCount = 1n) =>
+  bountyPhase({ state, registrationEnd: 1100n, deadline: 5000n, reviewEnd: 7000n, submissionCount }, now);
 
 describe("bountyPhase", () => {
   it.each([999n, 1050n, 3000n, 6000n, 8000n])("shows a closed bounty as closed at %i, whatever the clock", (now) => {
@@ -42,6 +43,17 @@ describe("bountyPhase", () => {
     [7000n, "ended"],
   ] as const)("follows the deadline and the review end for an open bounty: %i → %s", (now, phase) => {
     expect(at(OPEN, now)).toBe(phase);
+  });
+
+  it.each([
+    [1050n, "open"],
+    [4999n, "open"],
+    // Nothing to review: the contract cancels it at the next call, so it waits for that call.
+    [5000n, "ended"],
+    [6999n, "ended"],
+    [8000n, "ended"],
+  ] as const)("ends an open bounty nobody submitted to at its deadline, without a review: %i → %s", (now, phase) => {
+    expect(at(OPEN, now, 0n)).toBe(phase);
   });
 
   it.each([

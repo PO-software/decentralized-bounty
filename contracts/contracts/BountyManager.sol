@@ -286,9 +286,9 @@ contract BountyManager is Ownable2Step {
         Bounty storage bounty = _bounties[bountyId];
         require(_isReviewable(bounty), Errors.BountyNotFinalizable());
 
-        bounty.state = BountyState.ReviewInProgress;
+        bounty.state = bounty.submissionCount > 0 ? BountyState.ReviewInProgress : BountyState.Cancelled;
 
-        emit Events.BountyStatusUpdate(bountyId, BountyState.ReviewInProgress);
+        emit Events.BountyStatusUpdate(bountyId, bounty.state);
     }
 
     /// @dev Cancels a bounty whose registration ended with free seats, or closes a bounty past its review end:
