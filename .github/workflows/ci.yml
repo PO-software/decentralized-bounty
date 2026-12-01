@@ -77,6 +77,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm hardhat build
       - run: pnpm hardhat test --coverage
+      # Lines covered per contract, and any never run, in the run's summary.
+      - name: Coverage report
+        run: node ../scripts/coverage-report.ts coverage/lcov.info >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -141,7 +144,7 @@ jobs:
       - run: pnpm build
 
   scripts:
-    name: Scripts (export-abi tests)
+    name: Scripts (tests)
     needs: changes
     if: needs.changes.outputs.scripts == 'true' || needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
