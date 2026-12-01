@@ -150,11 +150,14 @@
 /* Solid red, for what stops or takes away: pausing sales, removing a reviewer. */
 .danger {
   flex: none;
-  /* The same size everywhere, even inside the smaller text of the reviewer list. */
-  font-size: var(--fs-body);
   background: var(--danger);
   color: var(--danger-ink);
   border: 0;
+}
+
+/* In the reviewer list, the red button keeps the list's smaller size. */
+.row .danger {
+  padding: 4px 12px;
 }
 
 .button:disabled,

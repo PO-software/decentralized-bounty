@@ -23,6 +23,9 @@ ignition/
   parameters/localhost.json     the admin for local deployments
 ```
 
+Every contract, function, modifier, state variable, event, error, struct and enum carries NatSpec
+(`///` comments), which the block explorers show on the verified contracts.
+
 `BountyManager` today: the admin manages the reviewer pool and the bounty rules; neither the
 admin nor a pool reviewer can create a bounty or lock a commit, and the admin can't join the
 pool; an owner creates a bounty (`createBounty`), pool reviewers take its seats (`reviewerJoinBounty`), hunters
