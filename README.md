@@ -77,7 +77,8 @@ flowchart LR
 ```
 contracts/   Hardhat 3 project: Solidity contracts, tests, Ignition modules
 frontend/    React single-page app (Vite, wagmi, RainbowKit)
-scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts
+scripts/     export-abi.ts: contract ABIs + deployments → frontend/src/contracts;
+             gas-report.ts: the tests' gas per function → the CI run's summary
 automation/  keeperhub/: the KeeperHub workflow that closes bounties, and its setup notes
 docs/        Analysis & architecture, design notes
 .github/     CI/CD workflows
@@ -87,7 +88,7 @@ docs/        Analysis & architecture, design notes
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request | The checks: contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. Nothing is deployed |
+| [CI](.github/workflows/ci.yml) | Every push and pull request | The checks: contracts (build, tests, coverage, gas per function in the run's summary), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. Nothing is deployed |
 | [CI](.github/workflows/ci.yml), by hand on `main` (Actions → CI → Run workflow) | When you choose | Every check, then, if **Deploy the contracts too** is ticked, a fresh Ignition deploy on Sepolia after your approval (verified on the block explorers; the new addresses committed to `main` by the run), then the frontend's production deploy on Vercel. No previews |
 
 Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:

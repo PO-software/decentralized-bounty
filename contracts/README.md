@@ -53,6 +53,7 @@ pnpm install
 pnpm hardhat build              # compile
 pnpm hardhat test               # all tests
 pnpm hardhat test --coverage    # with Solidity coverage
+pnpm test:gas                   # with the gas used by each function (also in every CI run's summary)
 pnpm exec tsc --noEmit          # typecheck the tests and the module (after a build)
 ```
 

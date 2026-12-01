@@ -210,7 +210,7 @@ no token); when it can't be reached, the app shows `owner/repo#number` instead.
 | `pnpm lint` | oxlint |
 | `pnpm build` | Typecheck + production build into `dist/` (Sepolia only) |
 
-From the repo root, `node --test scripts/` runs the export script's tests.
+From the repo root, `node --test scripts/` runs the tests of the export and gas report scripts.
 
 ## Layout
 

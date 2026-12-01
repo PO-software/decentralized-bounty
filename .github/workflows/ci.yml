@@ -83,6 +83,12 @@ jobs:
           name: contracts-coverage
           path: contracts/coverage/
           if-no-files-found: ignore
+      # Gas per function, measured by a second test run: the coverage's instrumentation inflates gas.
+      # The tables go to the run's summary.
+      - name: Gas report
+        run: |
+          pnpm hardhat test --gas-stats-json "$RUNNER_TEMP/gas-stats.json"
+          node ../scripts/gas-report.ts "$RUNNER_TEMP/gas-stats.json" >> "$GITHUB_STEP_SUMMARY"
 
   slither:
     name: Slither (fails on high severity)
