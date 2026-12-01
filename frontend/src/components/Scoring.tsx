@@ -68,7 +68,8 @@ export function ScoreBoard({
 
 /**
  * A seated reviewer's score for one sent pull request: pick 0 to 4 in a select, then send it with
- * a button that names the score, since the contract keeps the first one for good.
+ * a button that names the score ("Score: 3"). The contract keeps the first score for good: the
+ * guidelines' bubble says so.
  */
 export function ScorePicker({
   submissionId,
@@ -105,7 +106,7 @@ export function ScorePicker({
         {/* The reviewer guidelines (ARCHITECTURE §4.6). */}
         <Info label={`How to score #${id}`}>
           Judge commit {commitSha.slice(2, 9)}, the one locked. Score 0 a copy of an earlier submission, or a pull request
-          whose description lacks the hunter's wallet.
+          whose description lacks the hunter's wallet. A score is final: it can't be changed.
         </Info>
       </legend>
       {/* A warning, so on screen: copying is what scores 0 most often. */}
@@ -137,7 +138,7 @@ export function ScorePicker({
             disabled={picked === undefined || busy}
             onClick={() => picked !== undefined && onSend(picked)}
           >
-            {picked === undefined ? `Score #${id}` : `Score #${id}: ${picked} — final`}
+            {picked === undefined ? "Score" : `Score: ${picked}`}
           </button>
         )}
       </div>

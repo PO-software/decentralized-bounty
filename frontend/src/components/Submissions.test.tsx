@@ -562,12 +562,14 @@ describe("Submissions", () => {
     /** Picks a score on a row and sends it: the score's transaction starts. */
     const scoreRow = async (user: ReturnType<typeof userEvent.setup>, id: number, label: string, score: number) => {
       await user.selectOptions(scoreSelect(id), label);
-      await user.click(screen.getByRole("button", { name: `Score #${id}: ${score} — final` }));
+      await user.click(scoreButton(id, `Score: ${score}`));
     };
     /** The n-th send's confirmation, as useTx calls it once the receipt holds the score. */
     const confirm = (n: number) => act(() => (sendScore.mock.calls[n]![3] as () => void)());
     const picker = (id: number) => screen.queryByRole("group", { name: `Your score for #${id}` });
     const scoreSelect = (id: number) => within(picker(id)!).getByRole("combobox", { name: `Your score for #${id}` });
+    /** A row's send button, named after the score picked: "Score", then "Score: 3". */
+    const scoreButton = (id: number, name: string) => within(picker(id)!).getByRole("button", { name });
 
     it("shows each sent pull request's scores, live: a box per seat, its tier, and the leader with its reward", () => {
       setup({
@@ -671,9 +673,9 @@ describe("Submissions", () => {
     it("needs a pick, then a click that names the score", async () => {
       const { user } = setup(asReviewer);
 
-      expect(screen.getByRole("button", { name: "Score #1" })).toBeDisabled();
+      expect(scoreButton(1, "Score")).toBeDisabled();
       await user.selectOptions(scoreSelect(1), "3 · 300 LINT");
-      const send = screen.getByRole("button", { name: "Score #1: 3 — final" });
+      const send = scoreButton(1, "Score: 3");
       expect(send).toBeEnabled();
       await user.click(send);
 
@@ -684,20 +686,20 @@ describe("Submissions", () => {
       const { user } = setup(asReviewer);
 
       await user.selectOptions(scoreSelect(1), "4 · 400 LINT · max");
-      await user.click(screen.getByRole("button", { name: "Score #1: 4 — final" }));
+      await user.click(scoreButton(1, "Score: 4"));
       confirm(0);
 
       expect(onScored).toHaveBeenCalledOnce();
     });
 
-    it("keeps the reviewer guidelines in a bubble on every picker: the locked commit, and what scores 0", async () => {
+    it("keeps the reviewer guidelines in a bubble on every picker: the locked commit, what scores 0, and that a score is final", async () => {
       const { user } = setup(asReviewer);
 
       expect(picker(1)).not.toHaveTextContent("Judge commit");
       await user.click(within(picker(1)!).getByRole("button", { name: "How to score #1" }));
 
       expect(picker(1)).toHaveTextContent(
-        "Judge commit a1a1a1a, the one locked. Score 0 a copy of an earlier submission, or a pull request whose description lacks the hunter's wallet.",
+        "Judge commit a1a1a1a, the one locked. Score 0 a copy of an earlier submission, or a pull request whose description lacks the hunter's wallet. A score is final: it can't be changed.",
       );
     });
 
@@ -755,7 +757,7 @@ describe("Submissions", () => {
       setup({ ...asReviewer, read: { account: USER2, isWrongNetwork: true } });
 
       expect(within(picker(1)!).getByRole("button", { name: "switch to Hardhat" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^Score #1/ })).not.toBeInTheDocument();
+      expect(within(picker(1)!).queryByRole("button", { name: /^Score/ })).not.toBeInTheDocument();
     });
 
     it("keeps each row's pick to itself", async () => {
@@ -780,7 +782,7 @@ describe("Submissions", () => {
 
       await user.selectOptions(scoreSelect(1), "1 · 100 LINT");
 
-      expect(screen.getByRole("button", { name: "Score #1: 1 — final" })).toBeDisabled();
+      expect(scoreButton(1, "Score: 1")).toBeDisabled();
     });
   });
 });
