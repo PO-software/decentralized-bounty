@@ -86,9 +86,8 @@ docs/        Analysis & architecture, design notes
 
 | Workflow | When | What |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Every push and pull request | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed. On `main`, once they pass, the production deploy |
+| [CI](.github/workflows/ci.yml) | Every push and pull request; by hand | Contracts (build, tests, coverage), Slither, frontend (lint, types, tests, build), `scripts/` tests; only the parts that changed (all of them by hand). On `main`, once they pass, the frontend's production deploy on Vercel. No previews |
 | [Deploy contracts](.github/workflows/deploy-contracts.yml) | By hand, after approval | Ignition deploy on Sepolia, verification on the block explorers (a failure there only warns), then a PR with the new addresses. Tick **Fresh deployment** to redeploy everything |
-| [Deploy frontend](.github/workflows/deploy-frontend.yml) | Pull requests / called by CI on `main` / by hand | Vercel preview (URL commented on the PR) / production, only after CI passed; by hand, production from `main` and a preview from another branch |
 
 Details in [ARCHITECTURE.md §6.5](docs/ARCHITECTURE.md). One-time setup by the repository owner:
 

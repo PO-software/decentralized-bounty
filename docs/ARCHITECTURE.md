@@ -869,7 +869,6 @@ flowchart LR
         C1["contracts:<br/>install · compile · test · coverage"]
         C2["Slither static analysis"]
         F1["frontend:<br/>lint · typecheck · test · build"]
-        P1["Vercel preview deploy<br/>(URL commented on PR)"]
     end
     subgraph Main["On push to main, once CI passed"]
         P2["Vercel production deploy"]
@@ -880,15 +879,14 @@ flowchart LR
         D3["Open PR 'Update Sepolia deployment'"]
     end
     C1 --> C2
-    F1 --> P1
+    F1 -->|on main| P2
     D1 --> D2 --> D3 -->|merge| P2
 ```
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **scripts:** `export-abi` tests · **deploy-frontend:** on a push to `main` that touched `frontend/` or a workflow, once every check that ran has passed (skipped ones don't block), calls `deploy-frontend.yml` for the production deploy (author, 2026-11-30: a failing test never reaches production). Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow runs every job. |
+| `ci.yml` | PR, push, manual run (`workflow_dispatch`: every job runs; on `main`, production deploys) | **contracts:** `pnpm install --frozen-lockfile`, `hardhat build`, `hardhat test --coverage` (Hardhat 3 built-in, node:test + viem; report uploaded as an artifact) · **slither:** static analysis (0.11.6, crytic-compile 0.4.2 for Hardhat 3), fails on high severity; run through `pnpm exec` with `--npx-disable`, since npm is refused in the project; `contracts/slither.config.json` excludes only `unchecked-transfer` (author, 2026-11-30: LINT, the only token, is an OpenZeppelin ERC20 that reverts on failure, so the plain `transfer`/`transferFrom` cannot fail silently) · **frontend:** lint, typecheck, Vitest, build · **scripts:** `export-abi` tests · **deploy-frontend:** on a push to `main` that touched `frontend/` or a workflow, once every check that ran has passed (skipped ones don't block), deploys production on Vercel (CLI 66.6.0: `vercel pull` · `vercel build --prod` · `vercel deploy --prebuilt --prod`; fails on a Sensitive `VITE_` variable, which the build can't read; ends with a notice while `VERCEL_TOKEN` is not set) (author, 2026-11-30: a failing test never reaches production; 2026-12-01: the deploy lives in CI itself, and there are no previews). Path filters (against the previous push, or the pull request's files) skip untouched parts; a change to a workflow runs every job. |
 | `deploy-contracts.yml` | Manual (`workflow_dispatch`), GitHub Environment `sepolia` with required approval | `hardhat ignition deploy --network sepolia --parameters ignition/parameters/sepolia.json`, then `hardhat ignition verify` as a separate step (Etherscan, Blockscout and Sourcify; a failure only warns, so a block explorer being down never loses the new record), then export addresses + ABIs to the frontend (chains with no Ignition folder on the runner, like the git-ignored local one, are kept), type-check and test the frontend with them (a PR opened by the workflow's token starts no CI), and open a PR with the Ignition deployment files. The PR description gives the new `BountyManager` address and reminds the author to point the KeeperHub workflow at it. **"Fresh deployment" checkbox** (author, 2026-11-30), off by default: off, Ignition deploys the first time or does nothing; if a contract or `sepolia.json` changed it stops with a message to tick the box. On, it passes `--reset`: new addresses, all bounties gone (the old record stays in git history). If any step fails after contracts went on-chain, the run keeps the Ignition record as an artifact (`ignition-chain-11155111`): commit it to resume |
-| `deploy-frontend.yml` | PR from a branch of this repo → preview; called by `ci.yml` on `main` → production, after CI passed (`workflow_call`); manual run (`workflow_dispatch`) → production from `main`, preview from another branch | Vercel CLI 66.6.0: `vercel pull` · `vercel build` · `vercel deploy --prebuilt`; the preview URL is commented on the PR. Ends with a notice, not a failure, while `VERCEL_TOKEN` is not set |
 
 **The repository is public** (since 2026-11-30). That gives unlimited minutes on standard
 GitHub runners and environment approval rules (the `sepolia` approval gate is unavailable on a
@@ -897,8 +895,9 @@ private Free repository).
 Public-repo hygiene:
 
 - Secrets live only in GitHub/Vercel secrets, never in files; `.env*` is git-ignored.
-- PRs from forks get no secrets: CI runs for them, but the preview deploy is skipped.
-  `pull_request_target` is never used, so fork code never runs with secrets.
+- PRs from forks get no secrets, and CI needs none for them: the only job using secrets is the
+  production deploy, which runs on `main` only. `pull_request_target` is never used, so fork code
+  never runs with secrets.
 - Third-party actions are pinned to a commit SHA.
 
 The KeeperHub workflow lives in the author's KeeperHub account (which holds the workflow
@@ -914,7 +913,7 @@ resulting addresses reach the frontend through a reviewed PR.
 | Where | Name | Purpose |
 |---|---|---|
 | GitHub (env `sepolia`) | `SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `ETHERSCAN_API_KEY` | Deploy & verify (read by Hardhat `configVariable`s from env; the workflow passes `DEPLOYER_PRIVATE_KEY` as `SEPOLIA_PRIVATE_KEY`, the name `hardhat.config.ts` reads) |
-| GitHub | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Frontend deploys |
+| GitHub | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Frontend production deploy |
 | Vercel | `VITE_SEPOLIA_RPC_URL`, `VITE_WALLETCONNECT_PROJECT_ID` | Public frontend config |
 
 Vercel's own Git auto-deploy is disabled so that all deploys go through the pipeline
@@ -926,7 +925,6 @@ Vercel's own Git auto-deploy is disabled so that all deploys go through the pipe
 |---|---|---|
 | Local | Hardhat network (in-process / `hardhat node`) | Contract tests, local frontend dev |
 | CI | Hardhat network | Automated tests |
-| Preview | Sepolia (current deployment) | Vercel previews of frontend PRs |
 | Production | Sepolia | Jury demo |
 
 ### 6.7 Repository layout
@@ -946,7 +944,7 @@ decentralized-bounty/
 │   └── keeperhub/              Exported KeeperHub workflow (JSON) + setup notes (Claude)
 ├── scripts/                    export-abi.ts (Claude)
 ├── docs/ARCHITECTURE.md        This document
-├── .github/workflows/          ci · deploy-contracts · deploy-frontend (Claude)
+├── .github/workflows/          ci (with the frontend deploy) · deploy-contracts (Claude)
 └── README.md
 ```
 
