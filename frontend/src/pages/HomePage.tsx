@@ -101,7 +101,7 @@ export function HomePage() {
               {/* The status the list shows meanwhile; the row keeps its height without one, so titles line up. */}
               <div className={styles.phase}>{phase && <PhaseBadge phase={phase} />}</div>
               <h3 className={styles.stepTitle}>
-                <span className={styles.stepNumber}>{i + 1}</span> {title}
+                <span className={styles.stepNumber}>{i + 1}.</span> {title}
               </h3>
               <p className={styles.stepText}>{text}</p>
             </li>
