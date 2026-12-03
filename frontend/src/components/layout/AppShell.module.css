@@ -76,4 +76,13 @@
     order: 3;
     width: 100%;
   }
+
+  /* The brand and the wallet button share the first row on a phone. */
+  .barInner {
+    column-gap: 12px;
+  }
+
+  .brand {
+    font-size: var(--fs-md);
+  }
 }

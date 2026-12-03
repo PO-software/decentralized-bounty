@@ -77,7 +77,7 @@ describe("AppShell", () => {
 
   it("shows the brand", () => {
     renderAt("/shop");
-    expect(screen.getByText("~/code-bounty")).toBeInTheDocument();
+    expect(screen.getByText("~/decentralized-bounty")).toBeInTheDocument();
   });
 
   it("links to bounties, shop and profile when a wallet is connected", () => {
@@ -129,7 +129,7 @@ describe("AppShell", () => {
 
   it("links the brand to the home page", () => {
     renderAt("/shop");
-    expect(screen.getByRole("link", { name: "~/code-bounty" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "~/decentralized-bounty" })).toHaveAttribute("href", "/");
   });
 
   it("shows the wallet's LINT balance next to the wallet, linking to the profile", () => {
