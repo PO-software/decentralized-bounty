@@ -151,7 +151,7 @@ function setup(
   });
   const router = createMemoryRouter(
     [
-      { path: "/", element: <p>bounty list</p> },
+      { path: "/bounties", element: <p>bounty list</p> },
       { path: "/shop", element: <p>shop</p> },
       { path: "/bounties/:id", element: <BountyPage /> },
     ],
@@ -350,7 +350,7 @@ describe("BountyPage", () => {
     setup(id);
 
     expect(screen.getByText(`Bounty #${id} doesn't exist.`)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to the bounties" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back to the bounties" })).toHaveAttribute("href", "/bounties");
   });
 
   it("waits for the refresh instead of saying a just-created bounty doesn't exist", () => {

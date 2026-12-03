@@ -25,8 +25,7 @@ export function AppShell() {
             ~/code-bounty
           </Link>
           <nav className={styles.nav} aria-label="main">
-            <NavLink to="/" end>
-              Bounties
+            <NavLink to="/bounties">Bounties
             </NavLink>
             {isConnected && (
               <>

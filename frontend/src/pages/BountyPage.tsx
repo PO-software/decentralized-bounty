@@ -28,7 +28,7 @@ export function BountyPage() {
   const notFound = (
     <section className={styles.card}>
       <p>Bounty #{id} doesn't exist.</p>
-      <Link to="/">Back to the bounties</Link>
+      <Link to="/bounties">Back to the bounties</Link>
     </section>
   );
 
@@ -64,7 +64,7 @@ export function BountyPage() {
     <div className={styles.stack}>
       <section className={`${styles.card} ${styles.header}`} data-phase={phase}>
         <p className={styles.back}>
-          <Link to="/">← Bounties</Link>
+          <Link to="/bounties">← Bounties</Link>
         </p>
         <h1 className={styles.title}>
           <span className={styles.muted}>#{bounty.id.toString()}</span> <IssueTitle url={bounty.issueUrl} />{" "}

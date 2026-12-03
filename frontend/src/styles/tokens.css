@@ -39,6 +39,7 @@
   --fs-title: 20px;
   --fs-xl: 22px;
   --fs-display: 30px;
+  --fs-hero: 40px; /* the home page's headline */
 
   /* Layout: one content column, shared by the header and every page. */
   --page-width: 1320px;
@@ -50,5 +51,6 @@
   :root {
     --page-pad: 16px;
     --card-pad: 18px;
+    --fs-hero: 30px;
   }
 }

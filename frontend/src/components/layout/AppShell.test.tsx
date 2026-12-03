@@ -23,6 +23,7 @@ vi.mock("@rainbow-me/rainbowkit", () => ({
 vi.mock("../../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
 vi.mock("../../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
 vi.mock("../../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
+vi.mock("../../pages/HomePage", () => ({ HomePage: () => <p>home page</p> }));
 vi.mock("../../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
 vi.mock("../../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
 vi.mock("../../pages/CreateBountyPage", () => ({ CreateBountyPage: () => <p>create bounty page</p> }));
@@ -81,7 +82,7 @@ describe("AppShell", () => {
 
   it("links to bounties, shop and profile when a wallet is connected", () => {
     renderAt("/shop");
-    expect(screen.getByRole("link", { name: "Bounties" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Bounties" })).toHaveAttribute("href", "/bounties");
     expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("href", "/shop");
     expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
   });
@@ -110,6 +111,25 @@ describe("AppShell", () => {
     renderAt("/shop");
     expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Bounties" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Bounties on the list and on a bounty's page, not on the home page", () => {
+    for (const [path, current] of [
+      ["/bounties", true],
+      ["/bounties/3", true],
+      ["/", false],
+    ] as const) {
+      const { unmount } = render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+      const link = screen.getByRole("link", { name: "Bounties" });
+      if (current) expect(link).toHaveAttribute("aria-current", "page");
+      else expect(link).not.toHaveAttribute("aria-current");
+      unmount();
+    }
+  });
+
+  it("links the brand to the home page", () => {
+    renderAt("/shop");
+    expect(screen.getByRole("link", { name: "~/code-bounty" })).toHaveAttribute("href", "/");
   });
 
   it("shows the wallet's LINT balance next to the wallet, linking to the profile", () => {
@@ -152,9 +172,15 @@ describe("AppShell", () => {
     expect(screen.getByRole("button", { name: "wallet" })).toBeInTheDocument();
   });
 
-  it("shows the bounty list at /, even without a wallet", () => {
+  it("shows the home page at /, even without a wallet", () => {
     setConnected(false);
     renderAt("/");
+    expect(screen.getByText("home page")).toBeInTheDocument();
+  });
+
+  it("shows the bounty list at /bounties, even without a wallet", () => {
+    setConnected(false);
+    renderAt("/bounties");
     expect(screen.getByText("bounty list")).toBeInTheDocument();
   });
 
@@ -164,9 +190,9 @@ describe("AppShell", () => {
     expect(screen.getByText("bounty page")).toBeInTheDocument();
   });
 
-  it("sends unknown paths to the bounty list", async () => {
+  it("sends unknown paths to the home page", async () => {
     const router = renderAt("/nowhere");
-    expect(await screen.findByText("bounty list")).toBeInTheDocument();
+    expect(await screen.findByText("home page")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
   });
 });

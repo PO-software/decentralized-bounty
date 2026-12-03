@@ -1,0 +1,110 @@
+/* Line drawings in the step's color (currentColor), on the box's panel. */
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 300px;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On a ladder rung, right above its bar. */
+.coins {
+  display: block;
+  width: 52px;
+  height: auto;
+  margin: 0 auto 8px;
+  fill: none;
+  stroke-width: 2;
+}
+
+.stroke {
+  stroke: currentColor;
+}
+
+.fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Opaque, so shapes drawn on top of each other (the coins) hide what is behind. */
+.solid {
+  fill: color-mix(in srgb, currentColor 22%, var(--panel));
+  stroke: currentColor;
+}
+
+.dashed {
+  stroke: currentColor;
+  stroke-dasharray: 6 7;
+}
+
+.gold {
+  color: var(--balance);
+}
+
+.goldStroke {
+  stroke: var(--balance);
+}
+
+/* A coin's inner rim. */
+.thinGold {
+  stroke: var(--balance);
+  stroke-width: 2;
+}
+
+.card {
+  fill: var(--bg);
+  stroke: var(--field-border);
+  stroke-width: 2;
+}
+
+.winner {
+  fill: var(--bg);
+  stroke: var(--balance);
+  stroke-width: 2.5;
+}
+
+.thick {
+  stroke: var(--text);
+  stroke-width: 5;
+}
+
+.thin {
+  stroke: var(--field-border);
+  stroke-width: 3;
+}
+
+.link {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+}
+
+/* GitHub's open-issue mark, in the app's green. */
+.issue {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+
+.issueDot {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.muted {
+  fill: var(--muted);
+  stroke: none;
+}
+
+.mutedOpen {
+  fill: var(--panel);
+  stroke: var(--muted);
+  stroke-width: 2.5;
+}
+
+.free {
+  color: var(--muted);
+  stroke-dasharray: 5 6;
+}

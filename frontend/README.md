@@ -1,6 +1,7 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: the bounty list (phase filter), a page per
+React single-page app for Code Enhancement Bounty: a home page (what the app does, in a reward
+ladder and four drawn steps), the bounty list (phase filter), a page per
 bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
 schedule), the LINT shop, the profile (balance, what's left to claim, the LINT history; the balance also in the header) and the admin page (reviewers,
 bounty rules, shop withdrawal and pausing sales). The admin and the reviewer pool's wallets can't
@@ -230,7 +231,8 @@ src/
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
                useSubmitFix (lock, then send), useCommitCheck (simulated submit), useScore,
                useShare, useMyShares, useClaim, useCloseBounty
-  pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
+  pages/       HomePage (/), BountyListPage (/bounties), BountyPage (/bounties/:id),
+               CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
   components/
     layout/    AppShell (top bar + routes outlet), RequireWallet (wallet-only pages)
@@ -245,6 +247,6 @@ src/
                flagged), Scoring (a submission's scores, a box per seat, its tier, and the
                reviewer's score picker), SubmitFix (step 1: lock the commit, step 2: send the
                pull request), BountyOutcome (the next closing step, the result and your
-               share), ClaimButton
+               share), ClaimButton, StepPictures (the home page's drawings, one per step)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

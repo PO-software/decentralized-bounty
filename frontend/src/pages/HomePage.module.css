@@ -1,0 +1,199 @@
+.stack {
+  display: grid;
+  gap: 24px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: var(--card-pad);
+}
+
+/* The pitch on the left, the reward ladder on the right; stacked on narrow screens. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+  gap: 32px 56px;
+  align-items: center;
+  padding-block: 48px;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--card-pad);
+  }
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-hero);
+  line-height: 1.15;
+}
+
+.lead {
+  margin: 14px 0 0;
+  color: var(--balance);
+  font-size: var(--fs-xl);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.primary,
+.secondary {
+  padding: 10px 20px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.secondary {
+  color: var(--accent);
+}
+
+.secondary:hover {
+  background: var(--success-bg);
+}
+
+.note {
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+/* The reward ladder: one bar per rung, growing taller and more golden up to the top reward. */
+.ladder {
+  margin: 0;
+  padding: 20px 20px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+
+.rungs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  height: 260px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rung {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  min-width: 0;
+  text-align: center;
+}
+
+/* Its height is a share of what the coins and the label leave: the top rung fills the column. */
+.bar {
+  height: calc((260px - 100px) * var(--height) / 100);
+  border: 1px solid var(--balance);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: color-mix(in srgb, var(--balance) var(--tint), var(--bg));
+  transform-origin: bottom;
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation-delay: calc(0.15s + var(--i) * 0.12s);
+}
+
+.goal {
+  padding-top: 8px;
+  border-top: 2px solid var(--field-border);
+  color: var(--text);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+/* The page's one motion: the ladder climbs once, rung by rung. */
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 1100px) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Each step in the color of its phase (styles/phases.css), white for the creation. */
+.step {
+  min-width: 0;
+  padding: 18px 18px 20px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--phase-ink, var(--text));
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--phase-ink, var(--text));
+}
+
+.phase {
+  min-height: 26px;
+  margin-top: 14px;
+}
+
+/* One step per row: nothing to line up with. */
+@media (max-width: 560px) {
+  .phase:empty {
+    display: none;
+  }
+}
+
+.stepTitle {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+
+.stepNumber {
+  color: var(--phase-ink, var(--text));
+}
+
+.stepText {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
