@@ -1,4 +1,4 @@
-# Code Enhancement Bounty
+# decentralized-bounty
 
 [![CI](https://github.com/PO-software/decentralized-bounty/actions/workflows/ci.yml/badge.svg)](https://github.com/PO-software/decentralized-bounty/actions/workflows/ci.yml)
 

@@ -1,6 +1,6 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: a home page (what the app does, in a reward
+React single-page app for decentralized-bounty: a home page (what the app does, in a reward
 ladder and four drawn steps), the bounty list (phase filter), a page per
 bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
 schedule), the LINT shop, the profile (balance, what's left to claim, the LINT history; the balance also in the header) and the admin page (reviewers,

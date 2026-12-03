@@ -1,6 +1,6 @@
 # Contracts
 
-Hardhat 3 project (viem, `node:test`, Ignition) for Code Enhancement Bounty. The Solidity is
+Hardhat 3 project (viem, `node:test`, Ignition) for decentralized-bounty. The Solidity is
 written by the project author; the tests, the deployment module and these docs by Claude.
 Rules and design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §4 (functional rules) and §6.2
 (contracts).
