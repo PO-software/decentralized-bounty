@@ -5,7 +5,7 @@ import { hardhat, sepolia } from "wagmi/chains";
 
 import { appChains } from "./chains";
 
-const appName = "Code Enhancement Bounty";
+const appName = "decentralized-bounty";
 
 const transports = {
   [sepolia.id]: http(import.meta.env.VITE_SEPOLIA_RPC_URL || undefined),

@@ -1,4 +1,4 @@
-# Code Enhancement Bounty — Analysis & Architecture
+# decentralized-bounty — Analysis & Architecture
 
 > **Status:** in progress · **Written:** 2026-11-06 · **Updated:** 2026-11-30 ·
 > **Hand-in:** 2026-12-12
@@ -410,7 +410,7 @@ flowchart LR
     Hunter(["👤 Hunter"])
     Keeper(["⚙️ Keeper / anyone"])
 
-    subgraph dApp["Code Enhancement Bounty dApp"]
+    subgraph dApp["decentralized-bounty dApp"]
         UC1["Manage reviewer pool"]
         UC2["Change the bounty rules / withdraw shop ETH / pause sales"]
         UC3["Buy LINT"]

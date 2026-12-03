@@ -22,7 +22,7 @@ export function AppShell() {
       <header className={styles.bar}>
         <div className={styles.barInner}>
           <Link to="/" className={styles.brand}>
-            ~/code-bounty
+            ~/decentralized-bounty
           </Link>
           <nav className={styles.nav} aria-label="main">
             <NavLink to="/bounties">Bounties
