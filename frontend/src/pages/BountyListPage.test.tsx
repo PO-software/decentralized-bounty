@@ -78,7 +78,7 @@ const hardhat: ReadChain = {
 };
 
 function setup(
-  path = "/",
+  path = "/bounties",
   overrides: {
     read?: Partial<ReadChain>;
     bounties?: Partial<BountiesResult>;
@@ -103,7 +103,7 @@ function setup(
       overrides.github === "unreachable" ? { status: "unreachable" } : { status: "open", title: TITLES[url ?? ""] };
     return { ref, check, isChecking: false };
   });
-  const router = createMemoryRouter([{ path: "/", element: <BountyListPage /> }], { initialEntries: [path] });
+  const router = createMemoryRouter([{ path: "/bounties", element: <BountyListPage /> }], { initialEntries: [path] });
   render(<RouterProvider router={router} />);
   return { router, user: userEvent.setup() };
 }
@@ -156,7 +156,7 @@ describe("BountyListPage", () => {
   it("shows until when a bounty in review is scored, and a bounty that never got its reviewers", () => {
     const review = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3 });
     const unfilled = bounty(2n, NOW - 5n * WEEK, NOW + 3n * WEEK, { reviewersJoined: 2 });
-    setup("/", { bounties: { bounties: [review, unfilled] } });
+    setup("/bounties", { bounties: { bounties: [review, unfilled] } });
 
     expect(rowOf(3)).toHaveTextContent("in review");
     expect(rowOf(3)).toHaveTextContent("· in review until Dec 3");
@@ -166,7 +166,7 @@ describe("BountyListPage", () => {
 
   it("shows a bounty nobody submitted to as ended at its deadline: it is cancelled, not reviewed", () => {
     const empty = bounty(3n, NOW - 9n * WEEK, NOW - DAY, { state: 1, reviewersJoined: 3, submissionCount: 0n });
-    setup("/", { bounties: { bounties: [empty] } });
+    setup("/bounties", { bounties: { bounties: [empty] } });
 
     expect(rowOf(3)).toHaveTextContent("ended");
     expect(rowOf(3)).toHaveTextContent("· no submission by Nov 30");
@@ -174,14 +174,14 @@ describe("BountyListPage", () => {
   });
 
   it("falls back to owner/repo#n when GitHub can't be reached", () => {
-    setup("/", { github: "unreachable" });
+    setup("/bounties", { github: "unreachable" });
 
     expect(within(rowOf(3)).getAllByText(/acme\/vault#3/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Reduce the gas cost of buy")).not.toBeInTheDocument();
   });
 
   it("filters by state from the URL and counts each state", async () => {
-    const { router, user } = setup("/?state=open");
+    const { router, user } = setup("/bounties?state=open");
 
     expect(rows()).toHaveLength(1);
     expect(rowOf(3)).toBeInTheDocument();
@@ -205,31 +205,31 @@ describe("BountyListPage", () => {
   });
 
   it("treats an unknown state filter as all", () => {
-    setup("/?state=foo");
+    setup("/bounties?state=foo");
 
     expect(rows()).toHaveLength(3);
     expect(screen.getByRole("radio", { name: "all (3)" })).toBeChecked();
   });
 
   it("says when there are no bounties yet, with a link to create the first one", () => {
-    setup("/", { bounties: { bounties: [] } });
+    setup("/bounties", { bounties: { bounties: [] } });
 
     expect(screen.getByText("no bounties yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "create the first one" })).toHaveAttribute("href", "/bounties/new");
   });
 
   it.each(["admin", "reviewer"] as const)("offers the %s no link to create a bounty: the contract refuses it one", (privileged) => {
-    setup("/", { privileged });
+    setup("/bounties", { privileged });
     expect(screen.queryByRole("link", { name: "create a bounty" })).not.toBeInTheDocument();
 
     cleanup();
-    setup("/", { privileged, bounties: { bounties: [] } });
+    setup("/bounties", { privileged, bounties: { bounties: [] } });
     expect(screen.getByText("no bounties yet")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "create the first one" })).not.toBeInTheDocument();
   });
 
   it("says when no bounty matches the filter, with a way to show all", async () => {
-    const { user } = setup("/?state=cancelled");
+    const { user } = setup("/bounties?state=cancelled");
 
     expect(screen.getByText("no cancelled bounties")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "show all" }));
@@ -238,19 +238,19 @@ describe("BountyListPage", () => {
   });
 
   it("says while the bounties load", () => {
-    setup("/", { bounties: { bounties: undefined, isLoading: true } });
+    setup("/bounties", { bounties: { bounties: undefined, isLoading: true } });
 
     expect(screen.getByText("loading bounties…")).toBeInTheDocument();
   });
 
   it("says when the bounties can't be loaded", () => {
-    setup("/", { bounties: { bounties: undefined, isError: true } });
+    setup("/bounties", { bounties: { bounties: undefined, isError: true } });
 
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load the bounties. Try again later.");
   });
 
   it("says when the contracts aren't deployed", () => {
-    setup("/", { read: { deployment: undefined } });
+    setup("/bounties", { read: { deployment: undefined } });
 
     expect(screen.getByText("The contracts aren't deployed on Hardhat yet.")).toBeInTheDocument();
   });

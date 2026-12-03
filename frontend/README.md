@@ -1,6 +1,7 @@
 # Frontend
 
-React single-page app for Code Enhancement Bounty: the bounty list (phase filter), a page per
+React single-page app for Code Enhancement Bounty: a home page (what the app does, in a reward
+ladder and four drawn steps), the bounty list (phase filter), a page per
 bounty (with joining as a reviewer and submitting a fix), bounty creation (with an interactive
 schedule), the LINT shop, the profile (balance, what's left to claim, the LINT history; the balance also in the header) and the admin page (reviewers,
 bounty rules, shop withdrawal and pausing sales). The admin and the reviewer pool's wallets can't
@@ -223,25 +224,29 @@ src/
                the scores (the contract's tier and burn rules), the claims (amounts, dry runs)
                and the closing step
   hooks/       wagmi / TanStack Query access: useReadChain, useEvents (the shared event
-               scan), useShopReads, useSalesPaused, useBuyTokens, usePrivileged (admin or
-               pool reviewer: no bounty, no fix),
+               scan), useShopReads, useSalesPaused, useShopEth (the shop's ETH, for the
+               admin), useBuyTokens, usePrivileged (admin or pool reviewer: no bounty, no fix),
                useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
                useSubmitFix (lock, then send), useCommitCheck (simulated submit), useScore,
                useShare, useMyShares, useClaim, useCloseBounty
-  pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
+  pages/       HomePage (/), BountyListPage (/bounties), BountyPage (/bounties/:id),
+               CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
-  components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge (the
-               status in caps, in its phase's colors from styles/phases.css),
-               Info (an ⓘ that opens an explanation bubble: explanations only, warnings,
-               amounts and errors stay on screen), Warning (a warning that stays on screen,
-               in a yellow box with a ⚠), Section (one box per section of a page, titled), IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
+  components/
+    layout/    AppShell (top bar + routes outlet), RequireWallet (wallet-only pages)
+    ui/        generic pieces: Section (one box per section of a page, titled), Info (an ⓘ
+               that opens an explanation bubble: explanations only, warnings, amounts and
+               errors stay on screen), Warning (a warning that stays on screen, in a yellow
+               box with a ⚠), TxStatus (a transaction's progress)
+    bounty/    PhaseBadge (the status in caps, in its phase's colors from styles/phases.css),
+               IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
-               flagged), Scoring (a submission's scores, a box per seat, its tier, and the reviewer's score
-               picker),
-               SubmitFix (step 1: lock the commit, step 2: send the pull request),
-               BountyOutcome (the next closing step, the result and your share), ClaimButton
+               flagged), Scoring (a submission's scores, a box per seat, its tier, and the
+               reviewer's score picker), SubmitFix (step 1: lock the commit, step 2: send the
+               pull request), BountyOutcome (the next closing step, the result and your
+               share), ClaimButton, StepPictures (the home page's drawings, one per step)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

@@ -1,5 +1,5 @@
-import type { TxState } from "../hooks/useTx";
-import { txUrl } from "../lib/explorer";
+import type { TxState } from "../../hooks/useTx";
+import { txUrl } from "../../lib/explorer";
 import styles from "./TxStatus.module.css";
 
 /**

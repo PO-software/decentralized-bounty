@@ -1,18 +1,18 @@
-import { useBountyReviewers } from "../hooks/useBountyReviewers";
-import { useCloseBounty } from "../hooks/useCloseBounty";
-import type { ReadChain } from "../hooks/useReadChain";
-import { useShare } from "../hooks/useShare";
-import { useSubmissions } from "../hooks/useSubmissions";
-import type { BountyView } from "../lib/bounties";
-import type { BountyPhase } from "../lib/bountyPhase";
-import { type Share, shareAmount, shareOf, winnerReward } from "../lib/claims";
-import { type ClosingStep, closingStep } from "../lib/closing";
-import { txUrl } from "../lib/explorer";
-import { formatDate, formatToken, shortAddress } from "../lib/format";
+import { useBountyReviewers } from "../../hooks/useBountyReviewers";
+import { useCloseBounty } from "../../hooks/useCloseBounty";
+import type { ReadChain } from "../../hooks/useReadChain";
+import { useShare } from "../../hooks/useShare";
+import { useSubmissions } from "../../hooks/useSubmissions";
+import type { BountyView } from "../../lib/bounties";
+import type { BountyPhase } from "../../lib/bountyPhase";
+import { type Share, shareAmount, shareOf, winnerReward } from "../../lib/claims";
+import { type ClosingStep, closingStep } from "../../lib/closing";
+import { txUrl } from "../../lib/explorer";
+import { formatDate, formatToken, shortAddress } from "../../lib/format";
+import { Info } from "../ui/Info";
+import { Section } from "../ui/Section";
+import { TxStatus } from "../ui/TxStatus";
 import { ClaimButton } from "./ClaimButton";
-import { Info } from "./Info";
-import { Section } from "./Section";
-import { TxStatus } from "./TxStatus";
 import styles from "./BountyOutcome.module.css";
 
 // BountyState in the contract.

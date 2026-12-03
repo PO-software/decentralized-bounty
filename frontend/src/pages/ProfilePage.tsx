@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 
-import { ClaimButton } from "../components/ClaimButton";
-import { IssueTitle } from "../components/IssueTitle";
-import { Section } from "../components/Section";
+import { ClaimButton } from "../components/bounty/ClaimButton";
+import { IssueTitle } from "../components/bounty/IssueTitle";
+import { Section } from "../components/ui/Section";
 import { useBounties } from "../hooks/useBounties";
 import { useMyShares } from "../hooks/useMyShares";
 import { useHistory } from "../hooks/useHistory";

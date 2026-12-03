@@ -25,7 +25,7 @@ vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useJoinBounty", () => ({ useJoinBounty: vi.fn() }));
 // Tested on its own (BountyOutcome.test.tsx): here, only where the page puts it and what it gets.
-vi.mock("../components/BountyOutcome", () => ({
+vi.mock("../components/bounty/BountyOutcome", () => ({
   BountyOutcome: ({ bounty, phase, now }: { bounty: BountyView; phase: string; now: bigint }) => (
     <p>
       outcome of #{bounty.id.toString()} ({phase}, now {now.toString()})
@@ -33,7 +33,7 @@ vi.mock("../components/BountyOutcome", () => ({
   ),
 }));
 // Tested on its own (Submissions.test.tsx): here, only where the page puts it.
-vi.mock("../components/Submissions", () => ({
+vi.mock("../components/bounty/Submissions", () => ({
   Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
     <p>
       submissions of #{bounty.id.toString()} ({phase})
@@ -151,7 +151,7 @@ function setup(
   });
   const router = createMemoryRouter(
     [
-      { path: "/", element: <p>bounty list</p> },
+      { path: "/bounties", element: <p>bounty list</p> },
       { path: "/shop", element: <p>shop</p> },
       { path: "/bounties/:id", element: <BountyPage /> },
     ],
@@ -350,7 +350,7 @@ describe("BountyPage", () => {
     setup(id);
 
     expect(screen.getByText(`Bounty #${id} doesn't exist.`)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to the bounties" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back to the bounties" })).toHaveAttribute("href", "/bounties");
   });
 
   it("waits for the refresh instead of saying a just-created bounty doesn't exist", () => {

@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 
-import { IssueTitle } from "../components/IssueTitle";
-import { PhaseBadge } from "../components/PhaseBadge";
+import { IssueTitle } from "../components/bounty/IssueTitle";
+import { PhaseBadge } from "../components/bounty/PhaseBadge";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { usePrivileged } from "../hooks/usePrivileged";
@@ -28,7 +28,7 @@ function timing({ bounty, phase }: Row, now: bigint): string | undefined {
   return undefined;
 }
 
-/** `/`: every bounty, newest first, with a state filter kept in the URL (`?state=open`). Public. */
+/** `/bounties`: every bounty, newest first, with a state filter kept in the URL (`?state=open`). Public. */
 export function BountyListPage() {
   const read = useReadChain();
   const { bounties, isLoading, isError } = useBounties(read);

@@ -2,12 +2,12 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Address, Hash } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useBalance } from "wagmi";
 
 import { type AdminRights, useAdmin } from "../hooks/useAdmin";
 import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
 import { useBountyRules } from "../hooks/useBountyRules";
 import { useSalesPaused } from "../hooks/useSalesPaused";
+import { useShopEth } from "../hooks/useShopEth";
 import { type ReadChain, useReadChain } from "../hooks/useReadChain";
 import { type ReviewersResult, useReviewers } from "../hooks/useReviewers";
 import type { TxState } from "../hooks/useTx";
@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   resetPauseTx: vi.fn(),
 }));
 
-vi.mock("wagmi", () => ({ useBalance: vi.fn() }));
+vi.mock("../hooks/useShopEth", () => ({ useShopEth: vi.fn() }));
 vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
 vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
 vi.mock("../hooks/useReviewers", () => ({ useReviewers: vi.fn() }));
@@ -87,10 +87,10 @@ function setup(overrides: Overrides = {}) {
     refetch: mocks.refetchReviewers,
     ...overrides.reviewers,
   });
-  vi.mocked(useBalance).mockReturnValue({
-    data: { value: overrides.shopEth ?? ONE_AND_A_HALF_ETH },
+  vi.mocked(useShopEth).mockReturnValue({
+    balance: overrides.shopEth ?? ONE_AND_A_HALF_ETH,
     refetch: mocks.refetchBalance,
-  } as unknown as ReturnType<typeof useBalance>);
+  });
   vi.mocked(useAdminActions).mockReturnValue({
     reviewerTx: overrides.reviewerTx ?? { status: "idle" },
     addReviewer: mocks.addReviewer,

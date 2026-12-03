@@ -116,7 +116,7 @@ things stand).
   and the pool's reviewers can't create bounties or submit fixes, the admin can pause LINT
   sales, and neither contract can lose its admin. 308 tests (100% of lines), NatSpec on every
   contract. See [contracts/README.md](contracts/README.md).
-- **Frontend:** the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
+- **Frontend:** a home page that introduces the app, the bounty list, a page per bounty (join as a reviewer, submit a fix, checked
   on GitHub, score it as a seated reviewer with every score shown live, close it once due, see
   the result and claim your share), bounty creation with an
   interactive schedule, the LINT shop, the profile (what's left to claim, the LINT history) and the
