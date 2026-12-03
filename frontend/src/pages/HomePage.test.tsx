@@ -55,10 +55,10 @@ describe("HomePage", () => {
     const how = screen.getByRole("region", { name: "How it works" });
     const steps = within(how).getAllByRole("heading", { level: 3 });
     expect(steps.map((step) => step.textContent)).toEqual([
-      "1 Lock a reward",
-      "2 Reviewers take a seat",
-      "3 Hunters send a fix",
-      "4 The best fix wins",
+      "1. Lock a reward",
+      "2. Reviewers take a seat",
+      "3. Hunters send a fix",
+      "4. The best fix wins",
     ]);
     expect(within(how).getByText("reviewers join")).toBeInTheDocument();
     expect(within(how).getByText("open")).toBeInTheDocument();
