@@ -42,8 +42,8 @@ a commit locked whose pull request was never sent. Then each one claims their sh
 (`submissionClaim`, `reviewerBountyClaim`, `ownerBountyClaim`): the winner their tier's reward,
 every hunter not burned their stake, every seat the full fee, the owner what wasn't paid out.
 Neither contract can be left without an admin: `renounceOwnership` reverts.
-**Planned:** leaving and cancelling. There is no early close: a bounty always waits for its
-review end.
+There is no early close: a bounty always waits for its review end. A seated reviewer can't
+leave a bounty, and its owner can't cancel it (dropped: [ARCHITECTURE §9](../docs/ARCHITECTURE.md)).
 
 ## Commands
 

@@ -38,7 +38,9 @@ Three reviewers take a seat, each for a 100 LINT fee. A first hunter's PR reache
 least two of the three seats score it 2 or more), a second hunter's PR reaches 4. After the review period the bounty closes: the second
 hunter claims 10,000 LINT, both hunters their stake back, each reviewer their fee. Had nobody
 reached tier 4, the first hunter would have claimed 2,500 LINT and the owner 7,500 LINT back.
-Had nobody reached tier 1, the owner would have got the whole 10,000 LINT back.
+Had nobody reached tier 1, the owner would have got the whole 10,000 LINT back. Had nobody
+locked a commit by the deadline, the bounty would have been cancelled and the owner would have
+got all 10,300 LINT back, fees included.
 
 A bounty runs in three phases, each at least 4 weeks by default: reviewers join, hunters
 submit until the deadline, then reviewers finish scoring.
@@ -59,7 +61,7 @@ flowchart LR
     User["Browser + wallet"] --> FE["React frontend<br/>(Vercel)"]
     FE --> SC["Smart contracts on Sepolia<br/>LintToken · Shop · BountyManager"]
     FE --> GH["GitHub API<br/>(issue & PR checks)"]
-    KH["KeeperHub<br/>closing workflow"] -->|finalize expired bounties| SC
+    KH["KeeperHub<br/>closing workflow"] -->|end submissions, close due bounties| SC
     CI["GitHub Actions<br/>CI · deploy"] --> SC
     CI --> FE
 ```
@@ -69,7 +71,7 @@ flowchart LR
 | Smart contracts | Solidity, OpenZeppelin, Hardhat 3 (viem, node:test, Ignition) |
 | Frontend | React, TypeScript, Vite, wagmi, viem, RainbowKit, Vitest |
 | Automatic closing | Permissionless `openReview` and `finalize`, called by a KeeperHub workflow (or anyone, from the app) |
-| CI/CD | GitHub Actions (tests, coverage, Slither, Sepolia deploy, Vercel deploy) |
+| CI/CD | GitHub Actions (tests, coverage, gas report, Slither, Sepolia deploy, Vercel deploy) |
 | Hosting | Sepolia (contracts), Vercel (frontend) |
 
 ## Repository layout
@@ -111,8 +113,9 @@ things stand).
 - **Contracts:** LINT and its shop; the reviewer pool and the bounty rules (admin); creating a
   bounty, taking a reviewer seat, submitting a fix in two steps (lock the commit, then send the
   pull request), scoring it (the tier more than half of the seats back, with the winner kept at
-  each score), the closing (`openReview`, `finalize`, with the result and the burned stakes),
-  a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. The admin
+  each score), the closing (`openReview`, `finalize`, with the result and the burned stakes;
+  a bounty whose seats never filled, or that got no commit by its deadline, is cancelled and
+  its owner takes everything back), a cap of submissions per bounty, and the claims of the hunters, reviewers and owner. The admin
   and the pool's reviewers can't create bounties or submit fixes, the admin can pause LINT
   sales, and neither contract can lose its admin. 308 tests (100% of lines), NatSpec on every
   contract. See [contracts/README.md](contracts/README.md).
@@ -127,8 +130,10 @@ things stand).
 - **CI/CD:** one workflow: the checks on every push and pull request; deploys by hand from
   `main` (the contracts on Sepolia if ticked, then the frontend, live at
   https://decentralized-bounty.vercel.app).
-- **Next:** leaving and cancelling. Reviewer reputation was dropped (known limit,
-  ARCHITECTURE §9).
+- **Dropped** (known limits, ARCHITECTURE §9): reviewer reputation, leaving a seat,
+  cancelling by the owner, batched scoring and upper bounds on the durations.
+- **Next:** pointing the KeeperHub workflow at the current Sepolia deployment, testing its
+  whole path there, and turning its schedule on.
 
 ## License
 
