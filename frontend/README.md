@@ -224,8 +224,8 @@ src/
                the scores (the contract's tier and burn rules), the claims (amounts, dry runs)
                and the closing step
   hooks/       wagmi / TanStack Query access: useReadChain, useEvents (the shared event
-               scan), useShopReads, useSalesPaused, useBuyTokens, usePrivileged (admin or
-               pool reviewer: no bounty, no fix),
+               scan), useShopReads, useSalesPaused, useShopEth (the shop's ETH, for the
+               admin), useBuyTokens, usePrivileged (admin or pool reviewer: no bounty, no fix),
                useTokenBalance, useHistory, useTx, useAdmin, useAdminActions, useReviewers,
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,

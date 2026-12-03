@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { getAddress, isAddress, isAddressEqual } from "viem";
-import { useBalance } from "wagmi";
 
 import { Info } from "../components/ui/Info";
 import { TxStatus } from "../components/ui/TxStatus";
@@ -10,6 +9,7 @@ import { type BountyRules, useBountyRules } from "../hooks/useBountyRules";
 import { useReadChain } from "../hooks/useReadChain";
 import { useReviewers } from "../hooks/useReviewers";
 import { useSalesPaused } from "../hooks/useSalesPaused";
+import { useShopEth } from "../hooks/useShopEth";
 import type { TxState } from "../hooks/useTx";
 import { formatDays, parseRuleInput, type RuleKind } from "../lib/bountyRules";
 import { formatToken, shortAddress } from "../lib/format";
@@ -55,11 +55,7 @@ export function AdminPage() {
   const read = useReadChain();
   const rights = useAdmin(read);
   const reviewers = useReviewers(read);
-  const shopEth = useBalance({
-    address: read.deployment?.shop,
-    chainId: read.chainId,
-    query: { enabled: read.deployment !== undefined },
-  });
+  const shopEth = useShopEth(read);
   const rules = useBountyRules(read);
   const paused = useSalesPaused(read);
   const [input, setInput] = useState("");
@@ -69,7 +65,7 @@ export function AdminPage() {
       setInput("");
       reviewers.refetch();
     },
-    onWithdrawn: () => void shopEth.refetch(),
+    onWithdrawn: shopEth.refetch,
     onRuleChanged: (key) => {
       setRuleInputs((inputs) => ({ ...inputs, [key]: "" }));
       rules.refetch();
@@ -109,7 +105,7 @@ export function AdminPage() {
   else if (isAdminWallet) hint = "The admin wallet can't be a reviewer.";
   else if (already) hint = "Already a reviewer.";
 
-  const eth = shopEth.data?.value;
+  const eth = shopEth.balance;
   const canWithdraw = eth !== undefined && eth > 0n && !busy(actions.withdrawTx) && canWrite;
   const canPause = paused !== undefined && !busy(actions.pauseTx) && canWrite;
 
