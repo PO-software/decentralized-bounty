@@ -1,8 +1,8 @@
-import { useClaim } from "../hooks/useClaim";
-import type { ReadChain } from "../hooks/useReadChain";
-import type { Share } from "../lib/claims";
-import { formatToken } from "../lib/format";
-import { TxStatus } from "./TxStatus";
+import { useClaim } from "../../hooks/useClaim";
+import type { ReadChain } from "../../hooks/useReadChain";
+import type { Share } from "../../lib/claims";
+import { formatToken } from "../../lib/format";
+import { TxStatus } from "../ui/TxStatus";
 import styles from "./ClaimButton.module.css";
 
 /**

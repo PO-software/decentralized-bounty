@@ -232,16 +232,19 @@ src/
                useShare, useMyShares, useClaim, useCloseBounty
   pages/       BountyListPage (/), BountyPage (/bounties/:id), CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
-  components/  AppShell (top bar + routes outlet), RequireWallet, TxStatus, PhaseBadge (the
-               status in caps, in its phase's colors from styles/phases.css),
-               Info (an ⓘ that opens an explanation bubble: explanations only, warnings,
-               amounts and errors stay on screen), Warning (a warning that stays on screen,
-               in a yellow box with a ⚠), Section (one box per section of a page, titled), IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
+  components/
+    layout/    AppShell (top bar + routes outlet), RequireWallet (wallet-only pages)
+    ui/        generic pieces: Section (one box per section of a page, titled), Info (an ⓘ
+               that opens an explanation bubble: explanations only, warnings, amounts and
+               errors stay on screen), Warning (a warning that stays on screen, in a yellow
+               box with a ⚠), TxStatus (a transaction's progress)
+    bounty/    PhaseBadge (the status in caps, in its phase's colors from styles/phases.css),
+               IssueTitle, BountyTimeline (a bounty's phases), BountySchedule (the create
                page's timeline, length buttons and date pickers), ReviewerSeats (who joined +
                the join action), Submissions (the list by id, checked on GitHub, copies
-               flagged), Scoring (a submission's scores, a box per seat, its tier, and the reviewer's score
-               picker),
-               SubmitFix (step 1: lock the commit, step 2: send the pull request),
-               BountyOutcome (the next closing step, the result and your share), ClaimButton
+               flagged), Scoring (a submission's scores, a box per seat, its tier, and the
+               reviewer's score picker), SubmitFix (step 1: lock the commit, step 2: send the
+               pull request), BountyOutcome (the next closing step, the result and your
+               share), ClaimButton
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

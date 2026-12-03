@@ -1,25 +1,25 @@
 import { type ReactNode, useState } from "react";
 import { type Address, isAddressEqual } from "viem";
 
-import { useBountyReviewers } from "../hooks/useBountyReviewers";
-import { usePrivileged } from "../hooks/usePrivileged";
-import { usePull } from "../hooks/usePull";
-import type { ReadChain } from "../hooks/useReadChain";
-import { useScore } from "../hooks/useScore";
-import { useSubmissions } from "../hooks/useSubmissions";
-import { useSubmitFix } from "../hooks/useSubmitFix";
-import type { BountyView } from "../lib/bounties";
-import type { BountyPhase } from "../lib/bountyPhase";
-import { formatToken, shortAddress } from "../lib/format";
-import type { PullCheck } from "../lib/github";
-import { type IssueRef, parseIssueUrl } from "../lib/issueUrl";
-import { checkPull } from "../lib/pullCheck";
-import { parsePullUrl, pullLabel, type PullRef, sameRepo } from "../lib/pullUrl";
-import { copyOf, type SubmissionView } from "../lib/submissions";
+import { useBountyReviewers } from "../../hooks/useBountyReviewers";
+import { usePrivileged } from "../../hooks/usePrivileged";
+import { usePull } from "../../hooks/usePull";
+import type { ReadChain } from "../../hooks/useReadChain";
+import { useScore } from "../../hooks/useScore";
+import { useSubmissions } from "../../hooks/useSubmissions";
+import { useSubmitFix } from "../../hooks/useSubmitFix";
+import type { BountyView } from "../../lib/bounties";
+import type { BountyPhase } from "../../lib/bountyPhase";
+import { formatToken, shortAddress } from "../../lib/format";
+import type { PullCheck } from "../../lib/github";
+import { type IssueRef, parseIssueUrl } from "../../lib/issueUrl";
+import { checkPull } from "../../lib/pullCheck";
+import { parsePullUrl, pullLabel, type PullRef, sameRepo } from "../../lib/pullUrl";
+import { copyOf, type SubmissionView } from "../../lib/submissions";
+import { TxStatus } from "../ui/TxStatus";
 import { ScoreBoard, ScorePicker } from "./Scoring";
 import styles from "./Submissions.module.css";
 import { LockStep, SendStep } from "./SubmitFix";
-import { TxStatus } from "./TxStatus";
 
 // BountyState.Open: every reviewer seat is taken, so hunters can submit.
 const OPEN = 1;

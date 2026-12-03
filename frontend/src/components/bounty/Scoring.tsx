@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 import type { Hex } from "viem";
 
-import type { ReadChain } from "../hooks/useReadChain";
-import { formatToken } from "../lib/format";
-import type { Ladder } from "../lib/ladder";
-import { mostScoredZero, tierOf } from "../lib/scoring";
-import type { Score } from "../lib/submissions";
-import { Info } from "./Info";
-import { Warning } from "./Warning";
+import type { ReadChain } from "../../hooks/useReadChain";
+import { formatToken } from "../../lib/format";
+import type { Ladder } from "../../lib/ladder";
+import { mostScoredZero, tierOf } from "../../lib/scoring";
+import type { Score } from "../../lib/submissions";
+import { Info } from "../ui/Info";
+import { Warning } from "../ui/Warning";
 import styles from "./Scoring.module.css";
 
 /**

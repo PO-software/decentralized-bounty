@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-import { formatDate, formatWeekdayDate } from "../lib/format";
+import { formatDate, formatWeekdayDate } from "../../lib/format";
 import {
   barShares,
   DAY,
@@ -8,7 +8,7 @@ import {
   formatLength,
   lengthChoices,
   toDateInput,
-} from "../lib/schedule";
+} from "../../lib/schedule";
 import styles from "./BountySchedule.module.css";
 
 /** Each phase keeps at least this share of the bar, so the dates under it never overlap. */

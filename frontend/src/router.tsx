@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 
-import { AppShell } from "./components/AppShell";
-import { RequireWallet } from "./components/RequireWallet";
+import { AppShell } from "./components/layout/AppShell";
+import { RequireWallet } from "./components/layout/RequireWallet";
 import { AdminPage } from "./pages/AdminPage";
 import { BountyListPage } from "./pages/BountyListPage";
 import { BountyPage } from "./pages/BountyPage";

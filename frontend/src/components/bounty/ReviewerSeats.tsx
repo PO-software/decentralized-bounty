@@ -1,14 +1,14 @@
 import { type Address, isAddressEqual } from "viem";
 
-import { useBountyReviewers } from "../hooks/useBountyReviewers";
-import { useJoinBounty } from "../hooks/useJoinBounty";
-import type { ReadChain } from "../hooks/useReadChain";
-import { useReviewers } from "../hooks/useReviewers";
-import type { BountyView } from "../lib/bounties";
-import type { BountyPhase } from "../lib/bountyPhase";
-import { formatToken } from "../lib/format";
-import { TxStatus } from "./TxStatus";
-import { Info } from "./Info";
+import { useBountyReviewers } from "../../hooks/useBountyReviewers";
+import { useJoinBounty } from "../../hooks/useJoinBounty";
+import type { ReadChain } from "../../hooks/useReadChain";
+import { useReviewers } from "../../hooks/useReviewers";
+import type { BountyView } from "../../lib/bounties";
+import type { BountyPhase } from "../../lib/bountyPhase";
+import { formatToken } from "../../lib/format";
+import { TxStatus } from "../ui/TxStatus";
+import { Info } from "../ui/Info";
 import styles from "./ReviewerSeats.module.css";
 
 /**

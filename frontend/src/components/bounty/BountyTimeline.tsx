@@ -1,5 +1,5 @@
-import type { BountyPhase } from "../lib/bountyPhase";
-import { formatDateTime, timeLeft } from "../lib/format";
+import type { BountyPhase } from "../../lib/bountyPhase";
+import { formatDateTime, timeLeft } from "../../lib/format";
 import styles from "./BountyTimeline.module.css";
 
 /** Share of the [from, to] span reached at `at`, as a CSS percentage clamped to 0–100. */

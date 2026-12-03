@@ -3,23 +3,23 @@ import userEvent from "@testing-library/user-event";
 import type { Address, Hex } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useBountyReviewers } from "../hooks/useBountyReviewers";
-import { useCloseBounty } from "../hooks/useCloseBounty";
-import type { ReadChain } from "../hooks/useReadChain";
-import { type ShareResult, useShare } from "../hooks/useShare";
-import { useSubmissions } from "../hooks/useSubmissions";
-import type { TxState } from "../hooks/useTx";
-import type { BountyView } from "../lib/bounties";
-import { bountyPhase } from "../lib/bountyPhase";
-import type { Share, ShareView } from "../lib/claims";
-import { formatDate } from "../lib/format";
-import type { SubmissionView } from "../lib/submissions";
+import { useBountyReviewers } from "../../hooks/useBountyReviewers";
+import { useCloseBounty } from "../../hooks/useCloseBounty";
+import type { ReadChain } from "../../hooks/useReadChain";
+import { type ShareResult, useShare } from "../../hooks/useShare";
+import { useSubmissions } from "../../hooks/useSubmissions";
+import type { TxState } from "../../hooks/useTx";
+import type { BountyView } from "../../lib/bounties";
+import { bountyPhase } from "../../lib/bountyPhase";
+import type { Share, ShareView } from "../../lib/claims";
+import { formatDate } from "../../lib/format";
+import type { SubmissionView } from "../../lib/submissions";
 import { BountyOutcome } from "./BountyOutcome";
 
-vi.mock("../hooks/useShare", () => ({ useShare: vi.fn() }));
-vi.mock("../hooks/useCloseBounty", () => ({ useCloseBounty: vi.fn() }));
-vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
-vi.mock("../hooks/useSubmissions", () => ({ useSubmissions: vi.fn() }));
+vi.mock("../../hooks/useShare", () => ({ useShare: vi.fn() }));
+vi.mock("../../hooks/useCloseBounty", () => ({ useCloseBounty: vi.fn() }));
+vi.mock("../../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
+vi.mock("../../hooks/useSubmissions", () => ({ useSubmissions: vi.fn() }));
 // Tested on its own (ClaimButton.test.tsx): here, only what it is given.
 const claimButton = vi.hoisted(() => vi.fn());
 vi.mock("./ClaimButton", () => ({

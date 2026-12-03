@@ -2,8 +2,8 @@ import { useState } from "react";
 import { getAddress, isAddress, isAddressEqual } from "viem";
 import { useBalance } from "wagmi";
 
-import { Info } from "../components/Info";
-import { TxStatus } from "../components/TxStatus";
+import { Info } from "../components/ui/Info";
+import { TxStatus } from "../components/ui/TxStatus";
 import { useAdmin } from "../hooks/useAdmin";
 import { type RuleKey, useAdminActions } from "../hooks/useAdminActions";
 import { type BountyRules, useBountyRules } from "../hooks/useBountyRules";

@@ -1,12 +1,12 @@
 import { Link, useParams } from "react-router";
 
-import { BountyOutcome } from "../components/BountyOutcome";
-import { BountyTimeline } from "../components/BountyTimeline";
-import { IssueTitle } from "../components/IssueTitle";
-import { PhaseBadge } from "../components/PhaseBadge";
-import { ReviewerSeats } from "../components/ReviewerSeats";
-import { Section } from "../components/Section";
-import { Submissions } from "../components/Submissions";
+import { BountyOutcome } from "../components/bounty/BountyOutcome";
+import { BountyTimeline } from "../components/bounty/BountyTimeline";
+import { IssueTitle } from "../components/bounty/IssueTitle";
+import { PhaseBadge } from "../components/bounty/PhaseBadge";
+import { ReviewerSeats } from "../components/bounty/ReviewerSeats";
+import { Submissions } from "../components/bounty/Submissions";
+import { Section } from "../components/ui/Section";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { useReadChain } from "../hooks/useReadChain";

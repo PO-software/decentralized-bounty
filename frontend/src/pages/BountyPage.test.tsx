@@ -25,7 +25,7 @@ vi.mock("../hooks/useBountyReviewers", () => ({ useBountyReviewers: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useJoinBounty", () => ({ useJoinBounty: vi.fn() }));
 // Tested on its own (BountyOutcome.test.tsx): here, only where the page puts it and what it gets.
-vi.mock("../components/BountyOutcome", () => ({
+vi.mock("../components/bounty/BountyOutcome", () => ({
   BountyOutcome: ({ bounty, phase, now }: { bounty: BountyView; phase: string; now: bigint }) => (
     <p>
       outcome of #{bounty.id.toString()} ({phase}, now {now.toString()})
@@ -33,7 +33,7 @@ vi.mock("../components/BountyOutcome", () => ({
   ),
 }));
 // Tested on its own (Submissions.test.tsx): here, only where the page puts it.
-vi.mock("../components/Submissions", () => ({
+vi.mock("../components/bounty/Submissions", () => ({
   Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
     <p>
       submissions of #{bounty.id.toString()} ({phase})

@@ -19,10 +19,10 @@ vi.mock("../hooks/useHistory", () => ({ useHistory: vi.fn() }));
 vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("../hooks/useBounties", () => ({ useBounties: vi.fn() }));
 vi.mock("../hooks/useMyShares", () => ({ useMyShares: vi.fn() }));
-vi.mock("../components/IssueTitle", () => ({ IssueTitle: ({ url }: { url: string }) => <>{`title of ${url}`}</> }));
+vi.mock("../components/bounty/IssueTitle", () => ({ IssueTitle: ({ url }: { url: string }) => <>{`title of ${url}`}</> }));
 // Tested on its own (ClaimButton.test.tsx): here, only what each row gives it.
 const claimButton = vi.hoisted(() => vi.fn());
-vi.mock("../components/ClaimButton", () => ({
+vi.mock("../components/bounty/ClaimButton", () => ({
   ClaimButton: (props: { bountyId: bigint; label: string }) => {
     claimButton(props);
     return <button type="button">{`${props.label} #${props.bountyId}`}</button>;

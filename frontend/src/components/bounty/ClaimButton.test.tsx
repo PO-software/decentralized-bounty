@@ -2,13 +2,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useClaim } from "../hooks/useClaim";
-import type { ReadChain } from "../hooks/useReadChain";
-import type { TxState } from "../hooks/useTx";
-import type { Share } from "../lib/claims";
+import { useClaim } from "../../hooks/useClaim";
+import type { ReadChain } from "../../hooks/useReadChain";
+import type { TxState } from "../../hooks/useTx";
+import type { Share } from "../../lib/claims";
 import { ClaimButton } from "./ClaimButton";
 
-vi.mock("../hooks/useClaim", () => ({ useClaim: vi.fn() }));
+vi.mock("../../hooks/useClaim", () => ({ useClaim: vi.fn() }));
 
 const USER2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const HASH = `0x${"56".repeat(32)}` as const;

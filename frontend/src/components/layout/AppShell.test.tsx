@@ -4,28 +4,28 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccount } from "wagmi";
 
-import { useAdmin } from "../hooks/useAdmin";
-import { type ReadChain, useReadChain } from "../hooks/useReadChain";
-import { useTokenBalance } from "../hooks/useTokenBalance";
-import { routes } from "../router";
+import { useAdmin } from "../../hooks/useAdmin";
+import { type ReadChain, useReadChain } from "../../hooks/useReadChain";
+import { useTokenBalance } from "../../hooks/useTokenBalance";
+import { routes } from "../../router";
 
 const mocks = vi.hoisted(() => ({ openConnectModal: vi.fn() }));
 
 vi.mock("wagmi", () => ({ useAccount: vi.fn(), useSwitchChain: () => ({ switchChain: vi.fn() }) }));
-vi.mock("../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
-vi.mock("../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
-vi.mock("../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
+vi.mock("../../hooks/useAdmin", () => ({ useAdmin: vi.fn() }));
+vi.mock("../../hooks/useReadChain", () => ({ useReadChain: vi.fn() }));
+vi.mock("../../hooks/useTokenBalance", () => ({ useTokenBalance: vi.fn() }));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => <button type="button">wallet</button>,
   useConnectModal: () => ({ openConnectModal: mocks.openConnectModal }),
 }));
 // The shell is under test, not the pages (which need a wallet connection).
-vi.mock("../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
-vi.mock("../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
-vi.mock("../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
-vi.mock("../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
-vi.mock("../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
-vi.mock("../pages/CreateBountyPage", () => ({ CreateBountyPage: () => <p>create bounty page</p> }));
+vi.mock("../../pages/ShopPage", () => ({ ShopPage: () => <p>shop page</p> }));
+vi.mock("../../pages/ProfilePage", () => ({ ProfilePage: () => <p>profile page</p> }));
+vi.mock("../../pages/AdminPage", () => ({ AdminPage: () => <p>admin page</p> }));
+vi.mock("../../pages/BountyListPage", () => ({ BountyListPage: () => <p>bounty list</p> }));
+vi.mock("../../pages/BountyPage", () => ({ BountyPage: () => <p>bounty page</p> }));
+vi.mock("../../pages/CreateBountyPage", () => ({ CreateBountyPage: () => <p>create bounty page</p> }));
 
 const USER1 = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const USER2 = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";

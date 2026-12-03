@@ -2,10 +2,10 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Link, NavLink, Outlet } from "react-router";
 import { useAccount } from "wagmi";
 
-import { useAdmin } from "../hooks/useAdmin";
-import { useReadChain } from "../hooks/useReadChain";
-import { useTokenBalance } from "../hooks/useTokenBalance";
-import { formatToken } from "../lib/format";
+import { useAdmin } from "../../hooks/useAdmin";
+import { useReadChain } from "../../hooks/useReadChain";
+import { useTokenBalance } from "../../hooks/useTokenBalance";
+import { formatToken } from "../../lib/format";
 import styles from "./AppShell.module.css";
 
 export function AppShell() {

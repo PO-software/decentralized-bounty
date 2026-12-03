@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { BountySchedule } from "../components/BountySchedule";
-import { Info } from "../components/Info";
-import { Section } from "../components/Section";
-import { Warning } from "../components/Warning";
-import { TxStatus } from "../components/TxStatus";
+import { BountySchedule } from "../components/bounty/BountySchedule";
+import { Info } from "../components/ui/Info";
+import { Section } from "../components/ui/Section";
+import { Warning } from "../components/ui/Warning";
+import { TxStatus } from "../components/ui/TxStatus";
 import { useBounties } from "../hooks/useBounties";
 import { useBountyRules } from "../hooks/useBountyRules";
 import { useChainNow } from "../hooks/useChainNow";

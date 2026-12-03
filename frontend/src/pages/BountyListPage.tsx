@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 
-import { IssueTitle } from "../components/IssueTitle";
-import { PhaseBadge } from "../components/PhaseBadge";
+import { IssueTitle } from "../components/bounty/IssueTitle";
+import { PhaseBadge } from "../components/bounty/PhaseBadge";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
 import { usePrivileged } from "../hooks/usePrivileged";

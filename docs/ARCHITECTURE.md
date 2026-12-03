@@ -744,7 +744,7 @@ change the export is re-run, and the contract tests and the frontend follow the 
 flowchart TB
     subgraph UI["UI layer"]
         Pages["pages/*"]
-        Comp["components/* (BountyOutcome, Submissions, Scoring…)"]
+        Comp["components/: layout/ (AppShell…), ui/ (Section, Info…), bounty/ (Submissions, Scoring…)"]
     end
     subgraph Hooks["Hooks layer"]
         HB["useBounties / useSubmissions / useHistory…"]
