@@ -255,15 +255,38 @@ jobs:
           echo "::error::Couldn't push the deployment to main. Download the ignition-chain-11155111 artifact and commit it with a new export."
           exit 1
 
+      # Each contract with its Etherscan address and deploy transaction. The hashes come from
+      # Ignition's journal: the confirmed transaction of each deploy. LINT has none of its own,
+      # since the shop creates it in its constructor.
       - name: Summary
+        env:
+          DEPLOYMENT: contracts/ignition/deployments/chain-11155111
+          ETHERSCAN: https://sepolia.etherscan.io
         run: |
-          address=$(jq -r '."BountyManagerModule#BountyManager"' contracts/ignition/deployments/chain-11155111/deployed_addresses.json)
+          address() { jq -r --arg id "BountyManagerModule#$1" '.[$id]' "$DEPLOYMENT/deployed_addresses.json"; }
+          tx() {
+            jq -r --arg id "BountyManagerModule#$1" \
+              'select(.type == "TRANSACTION_CONFIRM" and .futureId == $id) | .hash' \
+              "$DEPLOYMENT/journal.jsonl" | tail -n 1
+          }
+          row() {
+            local link="—"
+            if [ -n "$3" ]; then link="[\`${3:0:10}…${3: -4}\`]($ETHERSCAN/tx/$3)"; fi
+            echo "| $1 | [\`$2\`]($ETHERSCAN/address/$2) | $link |"
+          }
+          shop_tx=$(tx Shop)
           {
             echo "### New Sepolia deployment"
             echo
-            echo "**BountyManager:** [\`$address\`](https://sepolia.etherscan.io/address/$address)"
+            echo "| Contract | Address | Deploy transaction |"
+            echo "|---|---|---|"
+            row Shop "$(address Shop)" "$shop_tx"
+            row LintToken "$(address LintToken)" "$shop_tx"
+            row BountyManager "$(address BountyManager)" "$(tx BountyManager)"
             echo
-            echo "- [ ] Point the KeeperHub workflow's 4 contract steps at this address (read \`nextReviewable\`, write \`openReview\`, read \`nextFinalizable\`, write \`finalize\`), then update its export in \`automation/keeperhub/\`."
+            echo "LintToken has no transaction of its own: the shop creates it in its constructor."
+            echo
+            echo "- [ ] Point the KeeperHub workflow's 4 contract steps at the BountyManager address above (read \`nextReviewable\`, write \`openReview\`, read \`nextFinalizable\`, write \`finalize\`), then update its export in \`automation/keeperhub/\`."
             echo "- [ ] Add the reviewers again on the admin page: the pool starts empty."
           } >> "$GITHUB_STEP_SUMMARY"
 
