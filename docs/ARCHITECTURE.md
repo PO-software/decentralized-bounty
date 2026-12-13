@@ -865,17 +865,17 @@ no longer due):
      needs a little Sepolia ETH.
    - **Cadence and cost:** the free tier allows **5,000 runs/month**, and every run counts,
      even one that only reads and finds nothing. Every 15 min ≈ 2,900 runs/month (under
-     the cap); every 3 min ≈ 14,400; every minute ≈ 43,000 (far over it, $0.01 per extra
-     run). The workflow runs **every 3 minutes** (`*/3 * * * *`, author, 2026-12-13), so a due
-     bounty moves within 3 minutes, which uses up the free runs in about 10 days: outside live
-     runs, every 15 minutes fits the cap. Check whether the account bills runs over it.
+     the cap); every minute ≈ 43,000 (far over it, $0.01 per extra run). The workflow runs
+     **every minute until the jury demo** (`* * * * *`, author, 2026-12-13), so a due bounty
+     moves within a minute: 1,440 runs a day, which fits the free runs for those few days only.
+     After the demo it goes back to every 15 minutes, or off.
    - **Configuration as code:** KeeperHub has no version history, so the workflow is
      exported as JSON (`GET /api/workflows/{id}/download`) and committed in
      `automation/keeperhub/` (`bounty-closer.json`, with setup notes in its README).
      **After each Sepolia redeploy** the workflow must be pointed at the new
      `BountyManager` address (§6.5). Read Contract fetches the ABI from Etherscan, which
      works because the deploy verifies the contracts.
-   - Fast enough to close a Sepolia bounty live (3-minute schedule). The jury demo runs on a
+   - Fast enough to close a Sepolia bounty live (one-minute schedule). The jury demo runs on a
      local chain, which KeeperHub can't reach: there, the app's closing buttons close the
      bounty, as anyone may.
 
@@ -1027,7 +1027,7 @@ What the contract review will look for:
 | Reviewers lock nothing (author, 2026-11-22) and every seat gets the full fee (author, 2026-11-25): an idle reviewer loses nothing on that bounty | The admin vets the pool and can remove a reviewer (only for new bounties); a submission needs a majority of seats to win or to lose its stake | A fee split by the PRs each reviewer scored, or a reviewer stake again |
 | No reviewer reputation (author, 2026-11-30): a reviewer who scores carelessly, or not at all, keeps their place in the pool | The admin vets the pool and can remove a reviewer; every score is public on its submission's row | Reputation from events: no-show rate, distance from the final tier, trust badges |
 | Automatic closing relies on KeeperHub, a hosted service in beta: custodial wallet, no audit or status page, not a decentralized network | `openReview` and `finalize` are permissionless, so the KeeperHub wallet has no power over funds; anyone can move a due bounty on with the app's closing buttons | Decentralized keeper network (e.g. Chainlink CRE once deploy access is granted) |
-| KeeperHub handles one bounty per job per run, and runs count against a 5,000/month free cap | Every 3 minutes (every 15 to stay within the free runs); due bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
+| KeeperHub handles one bounty per job per run, and runs count against a 5,000/month free cap | Every minute until the demo, then every 15 minutes; due bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
 | `nextReviewable()` and `nextFinalizable()` scan every bounty ever created, closed ones included. Measured 2026-12-13: about 4,750 gas per bounty waiting for reviewers, 2,840 per closed or cancelled one, so with a 50M-gas `eth_call` cap (Geth's default; each RPC sets its own) the reads fail around 10,500 to 17,600 bounties and automatic closing stops. Anyone can create bounties to get there, or keep KeeperHub busy with more than ~96 cancellations a day (one per run) | The creation fee (`bountyFees`, 10 LINT) is burned at each bounty: breaking the scan burns at least 105,000 LINT, keeping the keeper busy at least 960 LINT a day. `finalize(id)` needs no scan, so the app's closing buttons always work | Start the scan from a cursor, or an indexer |
 | Once a PR is public, someone can copy its code into their own commit, lock that and submit it | Commit pre-registration (2026-11-20): the original was locked first, so the copy has a later id; the same commit shows *copy of #n*, and reviewers score copies 0 (§4.6) | — |
 | Someone copies a hunter's pending lock transaction | Useless: the hash holds the hunter's wallet, so only the hunter can send its PR, and nothing blocks the hunter (no lock on the commit SHA) (§4.5) | — |

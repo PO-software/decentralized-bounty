@@ -7,7 +7,7 @@ KeeperHub has no version history. Account identifiers (user, organization) are l
 
 ## What it does
 
-On every run (every 3 minutes, UTC), two independent branches:
+On every run (every minute, UTC), two independent branches:
 
 1. `nextReviewable()` → if the id isn't 0, `openReview(id)`: an open bounty past its deadline
    moves to review, or is cancelled when nobody locked a commit.
@@ -30,10 +30,10 @@ The file targets the `BountyManager` of the current deployment
 
 ## Schedule
 
-`*/3 * * * *` (since 2026-12-13), so a due bounty moves within 3 minutes. Every run counts
-against the free plan's 5,000 a month, even one that finds nothing: every 3 minutes is about
-14,400 runs a month (the free runs last about 10 days), every 15 minutes (`*/15 * * * *`) about
-2,900, every minute about 43,000. The workflow is switched on and off in KeeperHub (its
+`* * * * *` until the jury demo (2026-12-13 to 2026-12-15), so a due bounty moves within a
+minute. Every run counts against the free plan's 5,000 a month, even one that finds nothing:
+every minute is 1,440 runs a day (about 43,000 a month), so it fits only for those few days.
+After the demo, switch back to every 15 minutes (`*/15 * * * *`, about 2,900 a month) or off. The workflow is switched on and off in KeeperHub (its
 **enabled** toggle), which only the account owner can do from the editor.
 
 ## Re-export
