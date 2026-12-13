@@ -13,7 +13,8 @@ export type RuleKey =
   | "openDelay"
   | "reviewDelay"
   | "minFee"
-  | "hunterStake";
+  | "hunterStake"
+  | "creationFee";
 
 /** Admin writes: the reviewer whitelist and bounty rules (bounty manager), and the shop's ETH and sales. */
 export function useAdminActions(
@@ -82,6 +83,8 @@ export function useAdminActions(
           return writeContractAsync({ ...call, functionName: "setMinReviewersFees", args: [value] });
         case "hunterStake":
           return writeContractAsync({ ...call, functionName: "setHuntersStake", args: [value] });
+        case "creationFee":
+          return writeContractAsync({ ...call, functionName: "setBountyFees", args: [value] });
       }
     };
     await rule.run(send, () => ({ rule: key, value }), () => on.onRuleChanged(key));

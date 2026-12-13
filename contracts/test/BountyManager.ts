@@ -13,6 +13,7 @@ const MAX_SUBMISSIONS = 2000n; // uint256: viem reads it as a bigint
 const REGISTRATION_DELAY = 4n * WEEK;
 const OPEN_DELAY = 4n * WEEK;
 const REVIEW_DELAY = 1n * WEEK;
+const BOUNTY_FEE = 5n * LINT; // burned at each creation
 const MIN_FEE = 5n * LINT;
 const HUNTERS_STAKE = 5n * LINT;
 
@@ -21,8 +22,10 @@ const LADDER: Ladder = [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT];
 const ISSUE = "https://github.com/PO-software/decentralized-bounty/issues/12";
 const REVIEWERS = 3;
 const FEE = MIN_FEE; // per reviewer
-// What createBounty pulls from the owner: the max reward plus every reviewer's fee.
+// What a bounty locks in escrow: the max reward plus every reviewer's fee.
 const LOCKED = LADDER[3] + FEE * BigInt(REVIEWERS); // 415 LINT
+// What createBounty takes from the owner: the locked amount plus the creation fee, burned at once.
+const PAID = LOCKED + BOUNTY_FEE; // 420 LINT
 
 const REVIEWERS_REGISTRATION = 0; // BountyState.ReviewersRegistration
 const OPEN = 1; // BountyState.Open
@@ -65,7 +68,7 @@ describe("BountyManager", async () => {
   /** The constructor arguments, with any of them replaced. */
   function constructorArgs(
     token: `0x${string}`,
-    p: { owner?: `0x${string}`; maxReviewers?: number; maxSubmissions?: bigint } = {},
+    p: { owner?: `0x${string}`; maxReviewers?: number; maxSubmissions?: bigint; bountyFees?: bigint } = {},
   ) {
     return [
       p.owner ?? ADMIN,
@@ -74,6 +77,7 @@ describe("BountyManager", async () => {
       REGISTRATION_DELAY,
       OPEN_DELAY,
       REVIEW_DELAY,
+      p.bountyFees ?? BOUNTY_FEE,
       MIN_FEE,
       HUNTERS_STAKE,
       token,
@@ -190,6 +194,7 @@ describe("BountyManager", async () => {
       assert.equal(await bountyManager.read.minDelayForReviewersRegistration(), REGISTRATION_DELAY);
       assert.equal(await bountyManager.read.minDelayForOpenBounty(), OPEN_DELAY);
       assert.equal(await bountyManager.read.minDelayForBountyReview(), REVIEW_DELAY);
+      assert.equal(await bountyManager.read.bountyFees(), BOUNTY_FEE);
       assert.equal(await bountyManager.read.minReviewersFees(), MIN_FEE);
       assert.equal(await bountyManager.read.huntersStake(), HUNTERS_STAKE);
     });
@@ -376,6 +381,13 @@ describe("BountyManager", async () => {
         set: (bm: BountyManager, account: Account) => bm.write.setMinDelayForBountyReview([2n * WEEK], { account }),
         get: (bm: BountyManager) => bm.read.minDelayForBountyReview(),
         event: "MinDelayForBountyReviewChanged",
+      },
+      {
+        name: "setBountyFees",
+        value: 20n * LINT,
+        set: (bm: BountyManager, account: Account) => bm.write.setBountyFees([20n * LINT], { account }),
+        get: (bm: BountyManager) => bm.read.bountyFees(),
+        event: "BountyFeesChanged",
       },
       {
         name: "setMinReviewersFees",
@@ -658,13 +670,14 @@ describe("BountyManager", async () => {
   });
 
   describe("createBounty", () => {
-    it("creates bounty 1 and emits BountyCreated with the owner, id and issue", async () => {
+    it("creates bounty 1 and emits BountyCreated with the owner, id, issue and the creation fee burned", async () => {
       const { bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
 
       await viem.assertions.emitWithArgs(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated", [
         USER1,
         1n,
         ISSUE,
+        BOUNTY_FEE,
       ]);
     });
 
@@ -676,11 +689,13 @@ describe("BountyManager", async () => {
         USER2,
         2n,
         ISSUE,
+        BOUNTY_FEE,
       ]);
       await viem.assertions.emitWithArgs(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated", [
         USER1,
         3n,
         ISSUE,
+        BOUNTY_FEE,
       ]);
     });
 
@@ -719,11 +734,12 @@ describe("BountyManager", async () => {
           "PrivilegedUserNotAllowed",
         );
         await shop.write.buy({ account: admin.account, value: parseEther("1") });
-        await token.write.approve([bountyManager.address, LOCKED], { account: admin.account });
+        await token.write.approve([bountyManager.address, PAID], { account: admin.account });
         await viem.assertions.emitWithArgs(createBounty(bountyManager, admin.account), bountyManager, "BountyCreated", [
           ADMIN,
           1n,
           ISSUE,
+          BOUNTY_FEE,
         ]);
       });
 
@@ -736,19 +752,22 @@ describe("BountyManager", async () => {
           USER1,
           1n,
           ISSUE,
+          BOUNTY_FEE,
         ]);
       });
     });
 
     describe("escrow", () => {
-      it("moves the max reward plus every reviewer's fee from the owner to the bounty manager", async () => {
+      it("moves the max reward plus every reviewer's fee from the owner to the bounty manager, and burns the creation fee", async () => {
         const { token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
         const ownerBefore = await token.read.balanceOf([USER1]);
+        const supplyBefore = await token.read.totalSupply();
 
         await createBounty(bountyManager, user1.account);
 
-        assert.equal(await token.read.balanceOf([USER1]), ownerBefore - LOCKED);
+        assert.equal(await token.read.balanceOf([USER1]), ownerBefore - PAID);
         assert.equal(await token.read.balanceOf([bountyManager.address]), LOCKED);
+        assert.equal(await token.read.totalSupply(), supplyBefore - BOUNTY_FEE);
       });
 
       it("charges the fee once per reviewer: 5 reviewers lock 400 + 5 × 5 LINT", async () => {
@@ -776,7 +795,7 @@ describe("BountyManager", async () => {
           createBounty(bountyManager, user3.account),
           token,
           "ERC20InsufficientAllowance",
-          [bountyManager.address, 0n, LOCKED],
+          [bountyManager.address, 0n, PAID],
         );
         assert.equal(await bountyManager.read.bountyCount(), 0n);
         assert.equal(await token.read.balanceOf([USER3]), 1000n * LINT);
@@ -786,38 +805,100 @@ describe("BountyManager", async () => {
       it("reverts with ERC20InsufficientAllowance when the approval is 1 unit short", async () => {
         const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
         await shop.write.buy({ account: user3.account, value: parseEther("1") });
-        await token.write.approve([bountyManager.address, LOCKED - 1n], { account: user3.account });
+        await token.write.approve([bountyManager.address, PAID - 1n], { account: user3.account });
 
         await viem.assertions.revertWithCustomErrorWithArgs(
           createBounty(bountyManager, user3.account),
           token,
           "ERC20InsufficientAllowance",
-          [bountyManager.address, LOCKED - 1n, LOCKED],
+          [bountyManager.address, PAID - 1n, PAID],
         );
       });
 
-      it("reverts with ERC20InsufficientBalance when the owner holds less LINT than the bounty locks", async () => {
+      it("reverts with ERC20InsufficientAllowance for an approval of the locked amount only: the fee needs approving too", async () => {
         const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
-        await shop.write.buy({ account: user3.account, value: parseEther("0.1") }); // 100 LINT
+        await shop.write.buy({ account: user3.account, value: parseEther("1") });
         await token.write.approve([bountyManager.address, LOCKED], { account: user3.account });
 
         await viem.assertions.revertWithCustomErrorWithArgs(
           createBounty(bountyManager, user3.account),
           token,
-          "ERC20InsufficientBalance",
-          [USER3, 100n * LINT, LOCKED],
+          "ERC20InsufficientAllowance",
+          [bountyManager.address, LOCKED, PAID],
         );
         assert.equal(await bountyManager.read.bountyCount(), 0n);
       });
 
-      it("uses exactly the approved amount when it equals what the bounty locks", async () => {
+      it("reverts with ERC20InsufficientBalance when the owner holds less LINT than the bounty locks", async () => {
+        const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        await shop.write.buy({ account: user3.account, value: parseEther("0.1") }); // 100 LINT
+        await token.write.approve([bountyManager.address, PAID], { account: user3.account });
+
+        await viem.assertions.revertWithCustomErrorWithArgs(
+          createBounty(bountyManager, user3.account),
+          token,
+          "ERC20InsufficientBalance",
+          [USER3, 100n * LINT, PAID],
+        );
+        assert.equal(await bountyManager.read.bountyCount(), 0n);
+      });
+
+      it("uses exactly the approved amount when it equals what the bounty locks plus the creation fee", async () => {
         const { shop, token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
         await shop.write.buy({ account: user3.account, value: parseEther("1") });
-        await token.write.approve([bountyManager.address, LOCKED], { account: user3.account });
+        await token.write.approve([bountyManager.address, PAID], { account: user3.account });
 
         await createBounty(bountyManager, user3.account);
 
         assert.equal(await token.read.allowance([USER3, bountyManager.address]), 0n);
+      });
+    });
+
+    describe("creation fee", () => {
+      it("burns the same flat fee for every bounty, whatever its reward and seats", async () => {
+        const { token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        const supplyBefore = await token.read.totalSupply();
+
+        await createBounty(bountyManager, user1.account);
+        await createBounty(bountyManager, user2.account, { reviewers: 5, ladder: [1n, 2n, 3n, 4n] });
+
+        assert.equal(await token.read.totalSupply(), supplyBefore - 2n * BOUNTY_FEE);
+      });
+
+      it("takes only the locked amount and burns nothing when the fee is 0", async () => {
+        const { shop, token } = await networkHelpers.loadFixture(deployBountyManager);
+        const bountyManager = await viem.deployContract("BountyManager", constructorArgs(token.address, { bountyFees: 0n }));
+        await shop.write.buy({ account: user1.account, value: parseEther("1") });
+        await token.write.approve([bountyManager.address, LOCKED], { account: user1.account });
+        const supplyBefore = await token.read.totalSupply();
+
+        await viem.assertions.emitWithArgs(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated", [
+          USER1,
+          1n,
+          ISSUE,
+          0n,
+        ]);
+
+        assert.equal(await token.read.balanceOf([USER1]), 1000n * LINT - LOCKED);
+        assert.equal(await token.read.balanceOf([bountyManager.address]), LOCKED);
+        assert.equal(await token.read.totalSupply(), supplyBefore);
+      });
+
+      it("charges new bounties the fee in force when they are created", async () => {
+        const { token, bountyManager } = await networkHelpers.loadFixture(deployWithFundedOwners);
+        await bountyManager.write.setBountyFees([20n * LINT], { account: admin.account });
+        const ownerBefore = await token.read.balanceOf([USER1]);
+        const supplyBefore = await token.read.totalSupply();
+
+        await viem.assertions.emitWithArgs(createBounty(bountyManager, user1.account), bountyManager, "BountyCreated", [
+          USER1,
+          1n,
+          ISSUE,
+          20n * LINT,
+        ]);
+
+        assert.equal(await token.read.balanceOf([USER1]), ownerBefore - LOCKED - 20n * LINT);
+        assert.equal(await token.read.totalSupply(), supplyBefore - 20n * LINT);
       });
     });
 
@@ -2782,6 +2863,14 @@ describe("BountyManager", async () => {
       const received = await paid(token, USER1, () => bountyManager.write.ownerBountyClaim([1n], { account: user1.account }));
       assert.equal(received, LOCKED);
       assert.equal(await token.read.balanceOf([bountyManager.address]), 0n);
+    });
+
+    it("never gives the creation fee back: the owner of a cancelled bounty ends the fee short", async () => {
+      const { token, bountyManager } = await networkHelpers.loadFixture(deployCancelledBounty);
+
+      await bountyManager.write.ownerBountyClaim([1n], { account: user1.account });
+
+      assert.equal(await token.read.balanceOf([USER1]), 1000n * LINT - BOUNTY_FEE);
     });
 
     it("reverts with BountyAlreadyClaimed on a second claim", async () => {

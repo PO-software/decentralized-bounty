@@ -743,6 +743,11 @@ export const bountyManagerAbi = [
       },
       {
         "internalType": "uint256",
+        "name": "bountyFees_",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
         "name": "minReviewersFees_",
         "type": "uint256"
       },
@@ -987,9 +992,28 @@ export const bountyManagerAbi = [
         "internalType": "string",
         "name": "issueUrl",
         "type": "string"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "bountyFees",
+        "type": "uint256"
       }
     ],
     "name": "BountyCreated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newAmount",
+        "type": "uint256"
+      }
+    ],
+    "name": "BountyFeesChanged",
     "type": "event"
   },
   {
@@ -1469,6 +1493,19 @@ export const bountyManagerAbi = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "bountyFees",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint16",
@@ -1863,6 +1900,19 @@ export const bountyManagerAbi = [
       }
     ],
     "name": "reviewerJoinBounty",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "bountyFees_",
+        "type": "uint256"
+      }
+    ],
+    "name": "setBountyFees",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

@@ -240,7 +240,8 @@ describe("ProfilePage", () => {
           { ...at(6n), kind: "claimed", bountyId: 1n, what: "stake back", delta: 50n * LINT },
           { ...at(5n), kind: "stake", bountyId: 1n, submissionId: 3n, delta: -50n * LINT, burned: true },
           { ...at(4n), kind: "stake", bountyId: 4n, submissionId: 1n, delta: -50n * LINT, burned: false },
-          { ...at(3n), kind: "created", bountyId: 3n, delta: -10300n * LINT },
+          { ...at(3n), kind: "created", bountyId: 3n, creationFee: 10n * LINT, delta: -10310n * LINT },
+          { ...at(2n), kind: "created", bountyId: 5n, creationFee: 0n, delta: -415n * LINT },
           { ...at(0n), kind: "bought", eth: 5n * 10n ** 17n, delta: 500n * LINT },
         ],
       },
@@ -256,11 +257,12 @@ describe("ProfilePage", () => {
       ["claimed · bounty #1, stake back", "+50 LINT"],
       ["stake · bounty #1, submission #3 · burned", "−50 LINT"],
       ["stake · bounty #4, submission #1", "−50 LINT"],
-      ["created bounty #3 · reward + fees locked", "−10,300 LINT"],
+      ["created bounty #3 · reward + fees locked · creation fee burned", "−10,310 LINT"],
+      ["created bounty #5 · reward + fees locked", "−415 LINT"],
       ["bought · paid 0.5 ETH", "+500 LINT"],
     ]);
-    expect(cells[7][0]).toBe("Nov 8, 14:52");
-    expect(within(rows[7]).getByRole("link", { name: /etherscan/i })).toHaveAttribute(
+    expect(cells[8][0]).toBe("Nov 8, 14:52");
+    expect(within(rows[8]).getByRole("link", { name: /etherscan/i })).toHaveAttribute(
       "href",
       `https://sepolia.etherscan.io/tx/${at(0n).txHash}`,
     );
@@ -277,7 +279,8 @@ describe("ProfilePage", () => {
             timestamp: 1_794_149_520n,
             kind: "created",
             bountyId: 3n,
-            delta: -10300n * LINT,
+            creationFee: 10n * LINT,
+            delta: -10310n * LINT,
           },
         ],
       },

@@ -41,6 +41,7 @@ describe("Ignition deployment (BountyManagerModule)", async () => {
     assert.equal(await bountyManager.read.minDelayForReviewersRegistration(), 4n * WEEK);
     assert.equal(await bountyManager.read.minDelayForOpenBounty(), 4n * WEEK);
     assert.equal(await bountyManager.read.minDelayForBountyReview(), 4n * WEEK);
+    assert.equal(await bountyManager.read.bountyFees(), 10n * LINT);
     assert.equal(await bountyManager.read.minReviewersFees(), 100n * LINT);
     assert.equal(await bountyManager.read.huntersStake(), 50n * LINT);
   });

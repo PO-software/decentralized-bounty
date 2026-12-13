@@ -62,8 +62,8 @@ describe("fetchHistory", () => {
         shopEvent("TokenPurchased", { buyer: USER1, amount: 5n * LINT }, 4n), // someone else
       ],
       bountyManager: [
-        bmEvent("BountyCreated", { owner: USER2, id: 3n, issueUrl: B3.issueUrl }, 5n),
-        bmEvent("BountyCreated", { owner: USER1, id: 2n, issueUrl: B2.issueUrl }, 6n), // someone else's
+        bmEvent("BountyCreated", { owner: USER2, id: 3n, issueUrl: B3.issueUrl, bountyFees: 10n * LINT }, 5n),
+        bmEvent("BountyCreated", { owner: USER1, id: 2n, issueUrl: B2.issueUrl, bountyFees: 10n * LINT }, 6n), // someone else's
         bmEvent("SubmissionPreRegistered", { hunter: USER2, bountyId: 1n, submissionId: 2n }, 8n),
         bmEvent("SubmissionPreRegistered", { hunter: USER1, bountyId: 1n, submissionId: 1n }, 9n), // someone else's
         bmEvent("SubmissionClaimed", { hunter: USER2, bountyId: 1n, submissionId: 2n, claimedAmount: 50n * LINT }, 40n),
@@ -80,11 +80,19 @@ describe("fetchHistory", () => {
       { kind: "claimed", bountyId: 3n, what: "owner refund", delta: 10000n * LINT },
       { kind: "claimed", bountyId: 1n, what: "stake back", delta: 50n * LINT },
       { kind: "stake", bountyId: 1n, submissionId: 2n, delta: -50n * LINT, burned: false },
-      { kind: "created", bountyId: 3n, delta: -10300n * LINT, txHash: txOf(5n) },
+      { kind: "created", bountyId: 3n, creationFee: 10n * LINT, delta: -10310n * LINT, txHash: txOf(5n) }, // 10,300 locked + 10 burned
       { kind: "bought", eth: 21n * 10n ** 18n, delta: 21000n * LINT, timestamp: blockTime(3n) },
     ]);
     expect(rows).toHaveLength(6);
     expect(simulate).not.toHaveBeenCalled(); // the only stake was claimed
+  });
+
+  it("counts no creation fee when the bounty was created with none", async () => {
+    const scan = scanOf({
+      bountyManager: [bmEvent("BountyCreated", { owner: USER2, id: 3n, issueUrl: B3.issueUrl, bountyFees: 0n }, 5n)],
+    });
+
+    expect(await historyOf(scan)).toMatchObject([{ kind: "created", bountyId: 3n, creationFee: 0n, delta: -10300n * LINT }]);
   });
 
   it("names a winner's claim reward + stake", async () => {
@@ -150,7 +158,7 @@ describe("fetchHistory", () => {
   });
 
   it("leaves out a row whose bounty isn't known yet", async () => {
-    const scan = scanOf({ bountyManager: [bmEvent("BountyCreated", { owner: USER2, id: 9n, issueUrl: "x" }, 5n)] });
+    const scan = scanOf({ bountyManager: [bmEvent("BountyCreated", { owner: USER2, id: 9n, issueUrl: "x", bountyFees: 0n }, 5n)] });
 
     expect(await historyOf(scan)).toEqual([]);
   });

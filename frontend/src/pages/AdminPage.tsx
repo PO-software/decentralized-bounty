@@ -32,6 +32,7 @@ const RULES: readonly { key: RuleKey; label: string; about: string; kind: RuleKi
   { key: "reviewDelay", label: "minimum review time", about: "shortest time reviewers then have to score", kind: "days" },
   { key: "minFee", label: "min fee per reviewer", about: "lowest fee an owner can offer each reviewer", kind: "lint" },
   { key: "hunterStake", label: "hunter stake", about: "what a hunter locks to submit", kind: "lint" },
+  { key: "creationFee", label: "creation fee", about: "burned when a bounty is created, never refunded", kind: "lint" },
 ];
 
 const UNITS: Record<RuleKind, string> = { seats: "", submissions: "", days: "days", lint: "LINT" };

@@ -106,10 +106,11 @@ the live submission.
 
 ### Creating a bounty locally
 
-Creating a bounty locks its max reward plus one fee per reviewer in the bounty manager, so the
-wallet needs that much LINT: buy some in the shop first (1 ETH = 1,000 LINT). With the default
-rules the fee is at least 100 LINT per reviewer, so a 10,000 LINT bounty with 3 reviewers locks
-10,300 LINT (10.3 ETH).
+Creating a bounty locks its max reward plus one fee per reviewer in the bounty manager, and
+burns the creation fee (10 LINT by default, never refunded), so the wallet needs that much LINT:
+buy some in the shop first (1 ETH = 1,000 LINT). With the default rules the fee is at least
+100 LINT per reviewer, so a 10,000 LINT bounty with 3 reviewers locks 10,300 LINT and burns 10:
+10,310 LINT in all (10.31 ETH).
 
 The schedule starts at the admin's minimums (4 weeks of submissions after the 4 weeks of
 reviewer registration, then 4 weeks of review). Change a phase with its length buttons or its

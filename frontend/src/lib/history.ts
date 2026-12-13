@@ -14,7 +14,7 @@ export type ClaimedWhat = "reward + stake" | "stake back" | "reviewer fee" | "ow
  */
 export type HistoryRow = { txHash: Hash; blockNumber: bigint; logIndex: number; timestamp: bigint; delta: bigint } & (
   | { kind: "bought"; eth: bigint }
-  | { kind: "created"; bountyId: bigint }
+  | { kind: "created"; bountyId: bigint; creationFee: bigint }
   | { kind: "stake"; bountyId: bigint; submissionId: bigint; burned: boolean }
   | { kind: "claimed"; bountyId: bigint; what: ClaimedWhat }
 );
@@ -26,7 +26,7 @@ const CLOSED = 3;
  * Every purchase, every LINT the wallet spent in the app (bounties it created, stakes it
  * locked) and every claim it made, newest first, from the scan's events that name the wallet.
  * Amounts spent come from the stored bounties, so a row whose bounty isn't in `bounties` yet is
- * left out. A stake is marked burned only when the contract's dry run of its claim says so: the
+ * left out; a creation also cost the fee burned, which only its BountyCreated event records. A stake is marked burned only when the contract's dry run of its claim says so: the
  * burn rule lives in the contract alone.
  */
 export async function fetchHistory(
@@ -50,7 +50,8 @@ export async function fetchHistory(
       const bounty = byId.get(event.args.id);
       if (!bounty) continue;
       const locked = bounty.rewardLadder[3] + bounty.reviewerFee * BigInt(bounty.reviewerSeats);
-      rows.push({ ...at, kind: "created", bountyId: bounty.id, delta: -locked });
+      const creationFee = event.args.bountyFees;
+      rows.push({ ...at, kind: "created", bountyId: bounty.id, creationFee, delta: -(locked + creationFee) });
     } else if (event.eventName === "SubmissionPreRegistered" && is(event.args.hunter)) {
       const bounty = byId.get(event.args.bountyId);
       if (!bounty) continue;

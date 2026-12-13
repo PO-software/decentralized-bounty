@@ -20,7 +20,8 @@ library Events {
     /// @param owner The wallet that created it.
     /// @param id The new bounty's id.
     /// @param issueUrl The address of its GitHub issue.
-    event BountyCreated(address indexed owner, uint indexed id, string issueUrl);
+    /// @param bountyFees The creation fee burned, in LINT base units.
+    event BountyCreated(address indexed owner, uint indexed id, string issueUrl, uint bountyFees);
 
     /// @notice A bounty moved to another step.
     /// @param id The bounty's id.
@@ -46,6 +47,10 @@ library Events {
     /// @notice The admin changed the shortest review period a new bounty can have.
     /// @param newDelay The new minimum, in seconds.
     event MinDelayForBountyReviewChanged(uint newDelay);
+
+    /// @notice The admin changed the fee burned when a bounty is created.
+    /// @param newAmount The new fee, in LINT base units.
+    event BountyFeesChanged(uint newAmount);
 
     /// @notice The admin changed the lowest fee per seat a new bounty can offer.
     /// @param newAmount The new minimum, in LINT base units.

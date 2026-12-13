@@ -165,7 +165,12 @@ function HistoryWhat({ row }: { row: HistoryRow }) {
     case "bought":
       return <>bought · paid {formatToken(row.eth)} ETH</>;
     case "created":
-      return <>created {bountyLink(row.bountyId)} · reward + fees locked</>;
+      return (
+        <>
+          created {bountyLink(row.bountyId)} · reward + fees locked
+          {row.creationFee > 0n && " · creation fee burned"}
+        </>
+      );
     case "stake":
       return (
         <>

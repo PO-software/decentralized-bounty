@@ -20,7 +20,7 @@ const LINT = 10n ** 18n;
 const LADDER = [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT] as const;
 
 const created = (id: bigint, owner: Address, issueUrl: string, blockNumber: bigint) =>
-  bmEvent("BountyCreated", { owner, id, issueUrl }, blockNumber);
+  bmEvent("BountyCreated", { owner, id, issueUrl, bountyFees: 10n * LINT }, blockNumber);
 
 describe("bountyCreations", () => {
   it("maps each bounty id to its owner, issue URL and creation time", () => {
