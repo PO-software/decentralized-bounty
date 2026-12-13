@@ -39,7 +39,7 @@ const LOCK_HASH: Hash = `0x${"12".repeat(32)}`;
 const SEND_HASH: Hash = `0x${"34".repeat(32)}`;
 const STAKE = 5n * 10n ** 18n;
 const BOUNTY = { id: 7n, hunterStake: STAKE };
-const PR_URL = "https://github.com/acme/vault/pull/57";
+const PR_URL = "https://github.com/PO-software/decentralized-bounty-testing/pull/2";
 const SHA: Hex = `0x${"ab".repeat(20)}`;
 const FIX = { prUrl: PR_URL, commitSha: SHA };
 

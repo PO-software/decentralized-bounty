@@ -47,9 +47,9 @@ describe("sameIssue", () => {
   });
 
   it("tells apart another number, repository or owner", () => {
-    const issue = ref("https://github.com/acme/vault/issues/12");
-    expect(sameIssue(issue, ref("https://github.com/acme/vault/issues/13"))).toBe(false);
-    expect(sameIssue(issue, ref("https://github.com/acme/vaults/issues/12"))).toBe(false);
-    expect(sameIssue(issue, ref("https://github.com/acme2/vault/issues/12"))).toBe(false);
+    const issue = ref("https://github.com/PO-software/decentralized-bounty-testing/issues/1");
+    expect(sameIssue(issue, ref("https://github.com/PO-software/decentralized-bounty-testing/issues/13"))).toBe(false);
+    expect(sameIssue(issue, ref("https://github.com/PO-software/decentralized-bounty-testings/issues/1"))).toBe(false);
+    expect(sameIssue(issue, ref("https://github.com/PO-software2/decentralized-bounty-testing/issues/1"))).toBe(false);
   });
 });

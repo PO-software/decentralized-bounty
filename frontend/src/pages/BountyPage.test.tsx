@@ -50,7 +50,7 @@ const WEEK = 7n * DAY;
 const at = (year: number, month: number, day: number) => BigInt(Date.UTC(year, month - 1, day, 12) / 1000);
 const NOW = at(2026, 12, 1); // tests run in UTC
 const LINT = 10n ** 18n;
-const ISSUE = "https://github.com/acme/vault/issues/3";
+const ISSUE = "https://github.com/PO-software/decentralized-bounty-testing/issues/3";
 
 // Open: its 3 seats were filled before the registration end.
 const OPEN: BountyView = {
@@ -170,7 +170,7 @@ describe("BountyPage", () => {
     setup("3", {}, { seated: [USER2, USER3, USER4] });
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("#3 Reduce the gas cost of buy open");
-    expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
+    expect(screen.getByRole("link", { name: "PO-software/decentralized-bounty-testing#3 ↗" })).toHaveAttribute("href", ISSUE);
     expect(screen.getByText(USER1)).toBeInTheDocument();
     expect(screen.getByText("created Oct 27, 12:00", { exact: false })).toBeInTheDocument();
 
@@ -311,10 +311,10 @@ describe("BountyPage", () => {
   });
 
   it("links to the issue's normalized address", () => {
-    const pasted: BountyView = { ...OPEN, id: 6n, issueUrl: "https://www.github.com/acme/vault/issues/3/#top" };
+    const pasted: BountyView = { ...OPEN, id: 6n, issueUrl: "https://www.github.com/PO-software/decentralized-bounty-testing/issues/3/#top" };
     setup("6", { bounties: [pasted] });
 
-    expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
+    expect(screen.getByRole("link", { name: "PO-software/decentralized-bounty-testing#3 ↗" })).toHaveAttribute("href", ISSUE);
   });
 
   it("says an ended bounty waits to be closed", () => {
