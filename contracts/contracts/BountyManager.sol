@@ -14,7 +14,8 @@ import "./token/LintToken.sol";
 /// reviewers score each pull request from 0 to 4; after the review end, the best tier wins and everyone
 /// claims their share.
 /// @dev Payouts are pulled, never pushed: `finalize` records the result and burns the stakes lost, then
-/// each participant claims. The only token is LINT, an OpenZeppelin ERC20 without callbacks.
+/// each participant claims. Creating a bounty also burns a flat fee, `bountyFees`, never refunded. The
+/// only token is LINT, an OpenZeppelin ERC20 without callbacks.
 contract BountyManager is Ownable2Step {
     /* STORAGE */
 
@@ -32,6 +33,9 @@ contract BountyManager is Ownable2Step {
     uint public minDelayForBountyReview;
     /// @notice How many bounties were created; their ids go from 1 to this number.
     uint public bountyCount;
+    /// @notice The flat fee burned when a bounty is created, in LINT base units: never refunded, even when the
+    /// bounty is cancelled. It prices spam, which would otherwise slow the keeper's scans (`nextFinalizable`).
+    uint public bountyFees;
     /// @notice The lowest fee per seat a new bounty can offer, in LINT base units.
     uint public minReviewersFees;
     /// @notice The stake hunters lock on new bounties, in LINT base units; each bounty keeps its own.
@@ -64,6 +68,7 @@ contract BountyManager is Ownable2Step {
     /// @param minDelayForReviewersRegistration_ How long reviewers can join a new bounty, in seconds.
     /// @param minDelayForOpenBounty_ The shortest submission period, in seconds.
     /// @param minDelayForBountyReview_ The shortest review period, in seconds.
+    /// @param bountyFees_ The fee burned when a bounty is created, in LINT base units; 0 for none.
     /// @param minReviewersFees_ The lowest fee per seat, in LINT base units.
     /// @param huntersStake_ The stake hunters lock, in LINT base units.
     /// @param token_ The LINT token, created by the shop.
@@ -74,6 +79,7 @@ contract BountyManager is Ownable2Step {
         uint minDelayForReviewersRegistration_,
         uint minDelayForOpenBounty_,
         uint minDelayForBountyReview_,
+        uint bountyFees_,
         uint minReviewersFees_,
         uint huntersStake_,
         LintToken token_
@@ -83,6 +89,7 @@ contract BountyManager is Ownable2Step {
         minDelayForReviewersRegistration = minDelayForReviewersRegistration_;
         minDelayForOpenBounty = minDelayForOpenBounty_;
         minDelayForBountyReview = minDelayForBountyReview_;
+        bountyFees = bountyFees_;
         minReviewersFees = minReviewersFees_;
         huntersStake = huntersStake_;
         token = token_;
@@ -141,7 +148,8 @@ contract BountyManager is Ownable2Step {
     /// @dev For the keeper. Walks every bounty, so call it off-chain only.
     /// @return The bounty's id, or 0 when none is due.
     function nextReviewable() external view returns (uint) {
-        for (uint id = 1; id <= bountyCount; id++) {
+        uint count = bountyCount;
+        for (uint id = 1; id <= count; id++) {
             if (_isReviewable(_bounties[id])) {
                 return id;
             }
@@ -155,7 +163,8 @@ contract BountyManager is Ownable2Step {
     /// @dev For the keeper. Walks every bounty, so call it off-chain only.
     /// @return The bounty's id, or 0 when none is due.
     function nextFinalizable() external view returns (uint) {
-        for (uint id = 1; id <= bountyCount; id++) {
+        uint count = bountyCount;
+        for (uint id = 1; id <= count; id++) {
             if (_isFinalizable(_bounties[id])) {
                 return id;
             }
@@ -204,6 +213,14 @@ contract BountyManager is Ownable2Step {
         minDelayForBountyReview = minDelayForBountyReview_;
 
         emit Events.MinDelayForBountyReviewChanged(minDelayForBountyReview_);
+    }
+
+    /// @notice Changes the fee burned when a bounty is created. Admin only; existing bounties are not affected.
+    /// @param bountyFees_ The new fee, in LINT base units; 0 for none.
+    function setBountyFees(uint bountyFees_) external onlyOwner {
+        bountyFees = bountyFees_;
+
+        emit Events.BountyFeesChanged(bountyFees_);
     }
 
     /// @notice Changes the lowest fee per seat new bounties can offer. Admin only.
@@ -361,9 +378,10 @@ contract BountyManager is Ownable2Step {
         emit Events.ReviewerRemoved(reviewer);
     }
 
-    /// @notice Creates a bounty on a GitHub issue and locks its funds: the max reward plus one fee per seat.
+    /// @notice Creates a bounty on a GitHub issue and locks its funds: the max reward plus one fee per seat. It
+    /// also burns the creation fee, `bountyFees`, which is never refunded.
     /// @dev Not for the admin or the pool's reviewers. Needs a LINT approval of
-    /// `reviewersFees × reviewersMaxCount + rewardLadder[3]`. Registration lasts
+    /// `reviewersFees × reviewersMaxCount + rewardLadder[3] + bountyFees`. Registration lasts
     /// `minDelayForReviewersRegistration`, then submissions `openDelay`, then the review `reviewDelay`; the
     /// bounty keeps the hunter stake of the moment.
     /// @param reviewersMaxCount The seats: odd, from 3 to `maxReviewersCount`.
@@ -398,20 +416,29 @@ contract BountyManager is Ownable2Step {
         );
         require(reviewersFees >= minReviewersFees, Errors.ReviewersFeesTooLow());
 
-        bountyCount++;
-        Bounty storage bounty = _bounties[bountyCount];
+        uint id = ++bountyCount;
+        uint fee = bountyFees;
+
+        Bounty storage bounty = _bounties[id];
         bounty.owner = msg.sender;
-        bounty.reviewersRegistrationDeadline = block.timestamp + minDelayForReviewersRegistration;
-        bounty.openBountyDeadline = block.timestamp + minDelayForReviewersRegistration + openDelay;
-        bounty.reviewDeadline = block.timestamp + minDelayForReviewersRegistration + openDelay + reviewDelay;
+        {
+            uint registrationEnd = block.timestamp + minDelayForReviewersRegistration;
+            bounty.reviewersRegistrationDeadline = registrationEnd;
+            bounty.openBountyDeadline = registrationEnd + openDelay;
+            bounty.reviewDeadline = registrationEnd + openDelay + reviewDelay;
+        }
         bounty.rewardLadder = rewardLadder;
         bounty.reviewersMaxCount = reviewersMaxCount;
         bounty.reviewersFees = reviewersFees;
         bounty.huntersStake = huntersStake;
 
-        emit Events.BountyCreated(msg.sender, bountyCount, issueUrl);
+        emit Events.BountyCreated(msg.sender, id, issueUrl, fee);
 
-        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3]);
+        token.transferFrom(msg.sender, address(this), reviewersFees * reviewersMaxCount + rewardLadder[3] + fee);
+
+        if (fee > 0) {
+            token.burn(fee);
+        }
     }
 
     /// @notice Takes a seat on a bounty, for a reviewer of the pool, before its registration end. It locks no LINT.

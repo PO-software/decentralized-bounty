@@ -30,14 +30,22 @@ type Hint = { text: string; tone: "ok" | "error" | "warn" | "muted" };
  * `/bounties/new` (wallet-only): a GitHub-checked issue, 4 reward tiers, the reviewers
  * (how many, and the fee each earns) and the schedule (how long submissions and the review
  * last, the admin's minimums by default). Creating it locks the max reward plus the fees in
- * the bounty manager: approve, then create. The admin and the reviewer pool's wallets get the
- * reason they can't, instead of the form (the contract refuses them: PrivilegedUserNotAllowed).
+ * the bounty manager and burns the admin's creation fee: approve, then create. The admin and the
+ * reviewer pool's wallets get the reason they can't, instead of the form (the contract refuses
+ * them: PrivilegedUserNotAllowed).
  */
 export function CreateBountyPage() {
   const read = useReadChain();
   const navigate = useNavigate();
-  const { registrationDelay, openDelay: minSubmission, reviewDelay: minReview, minReviewers, maxReviewers, minFee } =
-    useBountyRules(read);
+  const {
+    registrationDelay,
+    openDelay: minSubmission,
+    reviewDelay: minReview,
+    minReviewers,
+    maxReviewers,
+    minFee,
+    creationFee,
+  } = useBountyRules(read);
   const now = useChainNow(read);
   const balance = useTokenBalance(read, read.account);
   const existing = useBounties(read);
@@ -93,10 +101,12 @@ export function CreateBountyPage() {
   const fee = minFee === undefined ? undefined : validateFee(feeInput, minFee);
   const parsedFee = parseAmountInput(feeInput);
 
-  // What creating the bounty locks, and whether the wallet holds it (unknown balance: let the contract decide).
+  // What creating the bounty takes: what it locks plus the creation fee, burned at once; and whether the
+  // wallet holds it (unknown balance: let the contract decide).
   const locked =
     ladder.ok && reviewersOk && fee?.ok ? lockedAmount(ladder.tiers[3], reviewers, fee.units) : undefined;
-  const shortOfLint = locked !== undefined && balance !== undefined && balance < locked;
+  const total = locked !== undefined && creationFee !== undefined ? locked + creationFee : undefined;
+  const shortOfLint = total !== undefined && balance !== undefined && balance < total;
 
   // Schedule: lengths, so the contract's checks (at least each minimum) don't depend on when the
   // transaction is mined.
@@ -118,7 +128,7 @@ export function CreateBountyPage() {
     !duplicate &&
     !checkingDuplicates &&
     ladder.ok &&
-    locked !== undefined &&
+    total !== undefined &&
     !shortOfLint &&
     scheduleOk &&
     !busy &&
@@ -158,6 +168,7 @@ export function CreateBountyPage() {
             !issue.ref ||
             !ladder.ok ||
             !fee?.ok ||
+            creationFee === undefined ||
             submissionLength === undefined ||
             reviewLength === undefined
           ) {
@@ -171,6 +182,7 @@ export function CreateBountyPage() {
               reviewDelay: reviewLength,
               reviewers,
               fee: fee.units,
+              creationFee,
             },
             (id) => navigate(`/bounties/${id}`),
           );
@@ -342,23 +354,27 @@ export function CreateBountyPage() {
           )}
         </Section>
 
-        {/* Under the form: what the bounty locks, next to the button that creates it. */}
+        {/* Under the form: what creating the bounty takes, next to the button that creates it. */}
         <div className={styles.summary}>
-          {locked === undefined && (
+          {total === undefined && (
             <p className={styles.muted}>
-              Fill in the issue, the rewards and the reviewer fee to see what the bounty locks.
+              Fill in the issue, the rewards and the reviewer fee to see what the bounty costs.
             </p>
           )}
-          {locked !== undefined && ladder.ok && fee?.ok && (
+          {total !== undefined && creationFee !== undefined && ladder.ok && fee?.ok && (
             <div aria-live="polite">
-              <p className={styles.lockLabel}>to lock</p>
-              <p className={styles.lockAmount}>{formatToken(locked)} LINT</p>
-              {/* On the last line: the bubble opens below, not over the amount. */}
+              <p className={styles.lockLabel}>to pay</p>
+              <p className={styles.lockAmount}>{formatToken(total)} LINT</p>
+              {/* On the last line: the bubble opens below, not over the amount. A fee never refunded is a
+                  warning, so it stays in sight. */}
               <p className={styles.lockDetail}>
                 {formatToken(ladder.tiers[3])} max reward + {reviewers} × {formatToken(fee.units)} reviewer fee
+                {creationFee > 0n && ` + ${formatToken(creationFee)} creation fee (burned, never refunded)`}
                 <Info label="About the wallet prompts">
-                  Your wallet asks you to approve the {formatToken(locked)} LINT first (unless you already did), then to
-                  create the bounty.
+                  Your wallet asks you to approve the {formatToken(total)} LINT first (unless you already did), then to
+                  create the bounty. The max reward and the reviewer fees stay in the bounty until it ends, and what
+                  isn't paid out comes back to you. The creation fee is burned at once, even if the bounty is
+                  cancelled.
                 </Info>
               </p>
               {shortOfLint && balance !== undefined && (

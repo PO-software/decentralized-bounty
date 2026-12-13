@@ -189,8 +189,8 @@ describe("pastClaim", () => {
 /** USER1 owns bounty 3, sits on 4 and 5, and locked submission #2 of 6; USER2 and USER3 act elsewhere. */
 const SHARES_SCAN = scanOf({
   bountyManager: [
-    bmEvent("BountyCreated", { owner: USER1, id: 3n, issueUrl: "https://github.com/a/b/issues/1" }, 3n),
-    bmEvent("BountyCreated", { owner: USER2, id: 4n, issueUrl: "https://github.com/a/b/issues/2" }, 4n),
+    bmEvent("BountyCreated", { owner: USER1, id: 3n, issueUrl: "https://github.com/a/b/issues/1", bountyFees: 10n * LINT }, 3n),
+    bmEvent("BountyCreated", { owner: USER2, id: 4n, issueUrl: "https://github.com/a/b/issues/2", bountyFees: 10n * LINT }, 4n),
     bmEvent("ReviewerJoinedBounty", { reviewer: USER1, bountyId: 4n }, 5n),
     bmEvent("ReviewerJoinedBounty", { reviewer: USER1, bountyId: 5n }, 6n),
     bmEvent("ReviewerJoinedBounty", { reviewer: USER3, bountyId: 6n }, 7n),

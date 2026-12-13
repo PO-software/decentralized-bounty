@@ -129,6 +129,7 @@ describe("useAdminActions", () => {
     ["reviewDelay", 259200n, "setMinDelayForBountyReview", 259200n],
     ["minFee", 10n ** 18n, "setMinReviewersFees", 10n ** 18n],
     ["hunterStake", 0n, "setHuntersStake", 0n],
+    ["creationFee", 10n ** 19n, "setBountyFees", 10n ** 19n],
   ] as const)("changes the %s rule with %s, then refreshes the rules", async (rule, value, functionName, arg) => {
     const { result, onRuleChanged } = setup();
 

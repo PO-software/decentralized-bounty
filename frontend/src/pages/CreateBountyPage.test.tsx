@@ -117,6 +117,7 @@ function setup(overrides: Overrides = {}) {
     minReviewers: 3,
     maxReviewers: overrides.maxReviewers ?? 5,
     minFee: 5n * LINT,
+    creationFee: 10n * LINT,
     refetch: () => {},
     ...overrides.rules,
   });
@@ -197,6 +198,7 @@ describe("CreateBountyPage", () => {
         reviewDelay: MIN_REVIEW,
         reviewers: 3,
         fee: 5n * LINT,
+        creationFee: 10n * LINT,
       },
       expect.any(Function),
     );
@@ -264,27 +266,45 @@ describe("CreateBountyPage", () => {
     expect(createButton()).toBeDisabled();
   });
 
-  it("shows what the bounty locks: the max reward plus one fee per reviewer", async () => {
+  it("shows what creating the bounty takes: the max reward, one fee per reviewer and the creation fee, never refunded", async () => {
     const { user } = setup();
     await fillIn(user, { fee: "10" });
     await user.selectOptions(reviewersField(), "5");
 
-    expect(screen.getByText("to lock")).toBeInTheDocument();
-    expect(screen.getByText("450 LINT")).toBeInTheDocument();
-    expect(screen.getByText("400 max reward + 5 × 10 reviewer fee")).toBeInTheDocument();
+    expect(screen.getByText("to pay")).toBeInTheDocument();
+    expect(screen.getByText("460 LINT")).toBeInTheDocument();
+    expect(
+      screen.getByText("400 max reward + 5 × 10 reviewer fee + 10 creation fee (burned, never refunded)"),
+    ).toBeInTheDocument();
   });
 
-  it("blocks creating when the wallet holds less LINT than the bounty locks, and points to the shop", async () => {
-    const { user } = setup({ balance: 414n * LINT });
+  it("leaves the creation fee out when the admin set it to 0", async () => {
+    const { user } = setup({ rules: { creationFee: 0n } });
     await fillIn(user);
 
-    expect(screen.getByText(/You have only 414 LINT\./)).toBeInTheDocument();
+    expect(screen.getByText("415 LINT")).toBeInTheDocument();
+    expect(screen.getByText("400 max reward + 3 × 5 reviewer fee")).toBeInTheDocument();
+  });
+
+  it("waits for the creation fee before allowing creation", async () => {
+    const { user } = setup({ rules: { creationFee: undefined } });
+    await fillIn(user);
+
+    expect(screen.queryByText("to pay")).not.toBeInTheDocument();
+    expect(createButton()).toBeDisabled();
+  });
+
+  it("blocks creating when the wallet holds less LINT than creating the bounty takes, and points to the shop", async () => {
+    const { user } = setup({ balance: 424n * LINT });
+    await fillIn(user);
+
+    expect(screen.getByText(/You have only 424 LINT\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Buy LINT in the shop" })).toHaveAttribute("href", "/shop");
     expect(createButton()).toBeDisabled();
   });
 
-  it("allows creating with exactly the LINT the bounty locks", async () => {
-    const { user } = setup({ balance: 415n * LINT });
+  it("allows creating with exactly the LINT creating the bounty takes, creation fee included", async () => {
+    const { user } = setup({ balance: 425n * LINT });
     await fillIn(user);
 
     expect(screen.queryByText(/You have only/)).not.toBeInTheDocument();
@@ -295,13 +315,14 @@ describe("CreateBountyPage", () => {
     const { user } = setup();
     await fillIn(user);
 
-    expect(screen.queryByText(/approve the 415 LINT/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approve the 425 LINT/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "About the wallet prompts" }));
     expect(
       screen.getByText(
-        "Your wallet asks you to approve the 415 LINT first (unless you already did), then to create the bounty.",
+        /^Your wallet asks you to approve the 425 LINT first \(unless you already did\), then to create the bounty\./,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/The creation fee is burned at once, even if the bounty is cancelled\.$/)).toBeInTheDocument();
   });
 
   it("disables creating while the approval is pending", async () => {
@@ -314,12 +335,12 @@ describe("CreateBountyPage", () => {
 
   it("shows the approval done while the creation waits for the wallet", () => {
     setup({
-      approval: { status: "success", hash: `0x${"ab".repeat(32)}`, result: { amount: 415n * LINT } },
+      approval: { status: "success", hash: `0x${"ab".repeat(32)}`, result: { amount: 425n * LINT } },
       tx: { status: "wallet" },
     });
 
     const [approvalStatus, creationStatus] = screen.getAllByRole("status");
-    expect(approvalStatus).toHaveTextContent("✓ 415 LINT approved for the bounty.");
+    expect(approvalStatus).toHaveTextContent("✓ 425 LINT approved for the bounty.");
     expect(creationStatus).toHaveTextContent("confirm in your wallet…");
   });
 

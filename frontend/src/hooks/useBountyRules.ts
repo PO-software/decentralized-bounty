@@ -20,6 +20,8 @@ export type BountyRules = {
   minFee?: bigint;
   /** huntersStake: what each hunter of a new bounty locks to submit, in LINT base units. */
   hunterStake?: bigint;
+  /** bountyFees: the flat fee burned when a bounty is created, never refunded, in LINT base units. */
+  creationFee?: bigint;
   /** Reads them again, e.g. after the admin changed one. */
   refetch: () => void;
 };
@@ -42,14 +44,24 @@ export function useBountyRules(read: ReadChain): BountyRules {
       { address, abi: bountyManagerAbi, functionName: "maxSubmissionsCount", chainId },
       { address, abi: bountyManagerAbi, functionName: "minReviewersFees", chainId },
       { address, abi: bountyManagerAbi, functionName: "huntersStake", chainId },
+      { address, abi: bountyManagerAbi, functionName: "bountyFees", chainId },
     ],
     query: { enabled: address !== undefined },
   });
   const refetch = () => void query.refetch();
 
   if (!query.data) return { refetch };
-  const [registrationDelay, openDelay, reviewDelay, minReviewers, maxReviewers, maxSubmissions, minFee, hunterStake] =
-    query.data;
+  const [
+    registrationDelay,
+    openDelay,
+    reviewDelay,
+    minReviewers,
+    maxReviewers,
+    maxSubmissions,
+    minFee,
+    hunterStake,
+    creationFee,
+  ] = query.data;
   return {
     registrationDelay,
     openDelay,
@@ -59,6 +71,7 @@ export function useBountyRules(read: ReadChain): BountyRules {
     maxSubmissions,
     minFee,
     hunterStake,
+    creationFee,
     refetch,
   };
 }

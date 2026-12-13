@@ -46,9 +46,10 @@ const BOUNTY: NewBounty = {
   reviewDelay: REVIEW_DELAY,
   reviewers: 3,
   fee: 5n * LINT,
+  creationFee: 10n * LINT,
 };
-// 400 max reward + 3 × 5 fee
-const LOCKED = 415n * LINT;
+// 400 max reward + 3 × 5 fee + the 10 LINT creation fee, burned by createBounty
+const PAID = 425n * LINT;
 
 const read: ReadChain = {
   chainId: 31337,
@@ -70,7 +71,7 @@ const read: ReadChain = {
 const bountyCreatedLog = (owner: Address, id: bigint) => ({
   address: BOUNTY_MANAGER,
   topics: encodeEventTopics({ abi: bountyManagerAbi, eventName: "BountyCreated", args: { owner, id } }),
-  data: encodeAbiParameters([{ type: "string" }], [URL]),
+  data: encodeAbiParameters([{ type: "string" }, { type: "uint256" }], [URL, 10n * LINT]),
 });
 
 const mined = (hash: Hash, logs: unknown[] = [], status = "success") =>
@@ -94,7 +95,7 @@ describe("useCreateBounty", () => {
     mocks.readContract.mockReset().mockResolvedValue(0n);
   });
 
-  it("first approves exactly what the bounty locks (max reward + one fee per reviewer), then creates it", async () => {
+  it("first approves exactly what creating the bounty takes (max reward + one fee per reviewer + the creation fee), then creates it", async () => {
     const { result } = renderHook(() => useCreateBounty(read));
 
     await act(() => result.current.create(BOUNTY, () => {}));
@@ -109,7 +110,7 @@ describe("useCreateBounty", () => {
       address: LINT_TOKEN,
       abi: lintTokenAbi,
       functionName: "approve",
-      args: [BOUNTY_MANAGER, LOCKED],
+      args: [BOUNTY_MANAGER, PAID],
       chainId: 31337,
     });
     expect(mocks.writeContractAsync).toHaveBeenNthCalledWith(2, {
@@ -119,7 +120,7 @@ describe("useCreateBounty", () => {
       args: [3, URL, OPEN_DELAY, REVIEW_DELAY, 5n * LINT, TIERS],
       chainId: 31337,
     });
-    expect(result.current.approval).toEqual({ status: "success", hash: APPROVE_HASH, result: { amount: LOCKED } });
+    expect(result.current.approval).toEqual({ status: "success", hash: APPROVE_HASH, result: { amount: PAID } });
   });
 
   it("decodes the token's errors for createBounty (its transferFrom runs inside the token)", async () => {
@@ -133,7 +134,7 @@ describe("useCreateBounty", () => {
   });
 
   it("skips the approval when the allowance already covers the amount", async () => {
-    mocks.readContract.mockResolvedValue(LOCKED);
+    mocks.readContract.mockResolvedValue(PAID);
     const { result } = renderHook(() => useCreateBounty(read));
 
     await act(() => result.current.create(BOUNTY, () => {}));
@@ -143,7 +144,7 @@ describe("useCreateBounty", () => {
   });
 
   it("approves again when the allowance is 1 unit short", async () => {
-    mocks.readContract.mockResolvedValue(LOCKED - 1n);
+    mocks.readContract.mockResolvedValue(PAID - 1n);
     const { result } = renderHook(() => useCreateBounty(read));
 
     await act(() => result.current.create(BOUNTY, () => {}));

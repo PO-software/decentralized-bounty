@@ -116,6 +116,7 @@ function setup(overrides: Overrides = {}) {
     maxSubmissions: 2000n,
     minFee: 5n * LINT,
     hunterStake: 5n * LINT,
+    creationFee: 10n * LINT,
     refetch: mocks.refetchRules,
   });
   render(<AdminPage />);
@@ -387,6 +388,7 @@ describe("AdminPage", () => {
       ["minimum review time", "3 days"],
       ["min fee per reviewer", "5 LINT"],
       ["hunter stake", "5 LINT"],
+      ["creation fee", "10 LINT"],
     ])("shows the current %s: %s", (rule, current) => {
       setup();
 
@@ -408,6 +410,14 @@ describe("AdminPage", () => {
 
       expect(within(rulesCard()).getByText(/Seats start at 3, fixed in the contract\./)).toBeInTheDocument();
       expect(within(rulesCard()).getByText(/Only bounties created after a change follow it/)).toBeInTheDocument();
+    });
+
+    it("warns, on its row, that the creation fee is burned and never refunded", () => {
+      setup();
+
+      expect(within(rulesCard()).getByRole("form", { name: "creation fee" })).toHaveTextContent(
+        "burned when a bounty is created, never refunded",
+      );
     });
 
     it("warns, on its row, that the submission cap applies to open bounties too", () => {
@@ -435,6 +445,7 @@ describe("AdminPage", () => {
       ["minimum review time", "7", "reviewDelay", 7n * 86400n],
       ["min fee per reviewer", "2.5", "minFee", 25n * 10n ** 17n],
       ["hunter stake", "0", "hunterStake", 0n],
+      ["creation fee", "20", "creationFee", 20n * LINT],
     ] as const)("saves a new %s (%s) with its setter", async (rule, typed, key, value) => {
       const { user } = setup();
 

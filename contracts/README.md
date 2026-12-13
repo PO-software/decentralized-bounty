@@ -74,6 +74,7 @@ LINT base units as strings ending in `n`, e.g. `"100000000000000000000n"` for 10
 | `minDelayForBountyReview` | 4 weeks |
 | `minReviewersFees` | 100 LINT per reviewer |
 | `huntersStake` | 50 LINT |
+| `bountyFees` | 10 LINT, burned at each bounty's creation (0 for none) |
 
 **Local chain** (the frontend README has the full walkthrough):
 

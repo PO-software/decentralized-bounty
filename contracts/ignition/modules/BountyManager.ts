@@ -18,6 +18,7 @@ export default buildModule("BountyManagerModule", (m) => {
   const minDelayForReviewersRegistration = m.getParameter("minDelayForReviewersRegistration", 4 * WEEK);
   const minDelayForOpenBounty = m.getParameter("minDelayForOpenBounty", 4 * WEEK);
   const minDelayForBountyReview = m.getParameter("minDelayForBountyReview", 4 * WEEK);
+  const bountyFees = m.getParameter("bountyFees", 10n * LINT); // burned at each creation (anti-spam)
   const minReviewersFees = m.getParameter("minReviewersFees", 100n * LINT); // per reviewer
   const huntersStake = m.getParameter("huntersStake", 50n * LINT);
 
@@ -33,6 +34,7 @@ export default buildModule("BountyManagerModule", (m) => {
     minDelayForReviewersRegistration,
     minDelayForOpenBounty,
     minDelayForBountyReview,
+    bountyFees,
     minReviewersFees,
     huntersStake,
     lintToken,

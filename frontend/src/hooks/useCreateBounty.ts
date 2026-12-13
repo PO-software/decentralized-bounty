@@ -18,12 +18,14 @@ export type NewBounty = {
   reviewers: number;
   /** Per reviewer, in LINT base units. */
   fee: bigint;
+  /** The rule's creation fee, burned by createBounty, in LINT base units: approved with the locked amount. */
+  creationFee: bigint;
 };
 
 /**
- * Creating a bounty locks LINT in the bounty manager, so it takes up to two
- * transactions: approve the amount (skipped when the allowance already covers it),
- * then createBounty, whose receipt's BountyCreated event gives the new bounty's id.
+ * Creating a bounty locks LINT in the bounty manager and burns the creation fee, so it takes up
+ * to two transactions: approve both (skipped when the allowance already covers them), then
+ * createBounty, whose receipt's BountyCreated event gives the new bounty's id.
  */
 export function useCreateBounty(read: ReadChain) {
   const { writeContractAsync } = useWriteContract();
@@ -33,7 +35,7 @@ export function useCreateBounty(read: ReadChain) {
   async function create(bounty: NewBounty, onCreated: (id: bigint) => void): Promise<void> {
     const { deployment, account, chainId } = read;
     if (!deployment || !account) return;
-    const amount = lockedAmount(bounty.tiers[3], bounty.reviewers, bounty.fee);
+    const amount = lockedAmount(bounty.tiers[3], bounty.reviewers, bounty.fee) + bounty.creationFee;
 
     if (!(await approval.ensure(amount))) return;
 

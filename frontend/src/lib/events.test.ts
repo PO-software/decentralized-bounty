@@ -54,7 +54,7 @@ function rawLog(
 const purchased = (block: bigint, p?: { withTime?: boolean }) =>
   rawLog(SHOP, shopAbi, "TokenPurchased", { buyer: USER1, amount: 500n }, block, p);
 const created = (block: bigint, id: bigint, p?: { logIndex?: number; withTime?: boolean }) =>
-  rawLog(BOUNTY_MANAGER, bountyManagerAbi, "BountyCreated", { owner: USER1, id, issueUrl: `https://github.com/acme/vault/issues/${id}` }, block, p);
+  rawLog(BOUNTY_MANAGER, bountyManagerAbi, "BountyCreated", { owner: USER1, id, issueUrl: `https://github.com/acme/vault/issues/${id}`, bountyFees: 10n }, block, p);
 
 function fakeClient(latest: bigint, logs: Log<bigint, number, false>[]) {
   return {
@@ -116,7 +116,12 @@ describe("scanEvents", () => {
     expect(scan.shop.map((event) => event.eventName)).toEqual(["OwnershipTransferred", "TokenPurchased"]);
     expect(scan.bountyManager.map((event) => event.eventName)).toEqual(["OwnershipTransferred", "BountyCreated"]);
     const [creation] = eventsNamed(scan.bountyManager, "BountyCreated");
-    expect(creation?.args).toEqual({ owner: USER1, id: 1n, issueUrl: "https://github.com/acme/vault/issues/1" });
+    expect(creation?.args).toEqual({
+      owner: USER1,
+      id: 1n,
+      issueUrl: "https://github.com/acme/vault/issues/1",
+      bountyFees: 10n,
+    });
     expect(creation?.blockNumber).toBe(15_000n);
   });
 
