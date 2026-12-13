@@ -22,7 +22,7 @@ const bounty = (id: bigint, p: Partial<BountyView> = {}): BountyView => ({
   reviewersJoined: 3,
   reviewerFee: 100n * LINT,
   hunterStake: 50n * LINT,
-  issueUrl: `https://github.com/acme/vault/issues/${id}`,
+  issueUrl: `https://github.com/PO-software/decentralized-bounty-testing/issues/${id}`,
   createdAt: 1_790_000_000n,
   registrationEnd: 1_792_000_000n,
   deadline: 1_798_000_000n,

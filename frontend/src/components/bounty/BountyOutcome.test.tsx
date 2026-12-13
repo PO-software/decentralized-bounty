@@ -51,7 +51,7 @@ const CLOSED: BountyView = {
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
   hunterStake: 5n * LINT,
-  issueUrl: "https://github.com/acme/vault/issues/3",
+  issueUrl: "https://github.com/PO-software/decentralized-bounty-testing/issues/3",
   createdAt: 1_790_000_000n,
   registrationEnd: 1_792_000_000n,
   deadline: 1_798_000_000n,
@@ -63,8 +63,8 @@ const CLOSED: BountyView = {
 const CANCELLED: BountyView = { ...CLOSED, state: 4, reviewersJoined: 1, winningSubmissionId: 0n, bestScore: 0 };
 
 const SUBMISSIONS: SubmissionView[] = [
-  { id: 1n, hunter: USER6, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/57", scores: [] } },
-  { id: 2n, hunter: USER2, opened: { commitSha: SHA, prUrl: "https://github.com/acme/vault/pull/58", scores: [] } },
+  { id: 1n, hunter: USER6, opened: { commitSha: SHA, prUrl: "https://github.com/PO-software/decentralized-bounty-testing/pull/57", scores: [] } },
+  { id: 2n, hunter: USER2, opened: { commitSha: SHA, prUrl: "https://github.com/PO-software/decentralized-bounty-testing/pull/58", scores: [] } },
   { id: 3n, hunter: USER7 },
 ];
 

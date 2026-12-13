@@ -32,6 +32,14 @@ vi.mock("../components/bounty/BountyOutcome", () => ({
     </p>
   ),
 }));
+// Tested on its own (TimeTravel.test.tsx): here, only where the page puts it and what it gets.
+vi.mock("../components/bounty/TimeTravel", () => ({
+  TimeTravel: ({ deadline, reviewEnd, phase }: { deadline: bigint; reviewEnd: bigint; phase: string }) => (
+    <p>
+      demo clock ({phase}, deadline {deadline.toString()}, review end {reviewEnd.toString()})
+    </p>
+  ),
+}));
 // Tested on its own (Submissions.test.tsx): here, only where the page puts it.
 vi.mock("../components/bounty/Submissions", () => ({
   Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
@@ -50,7 +58,7 @@ const WEEK = 7n * DAY;
 const at = (year: number, month: number, day: number) => BigInt(Date.UTC(year, month - 1, day, 12) / 1000);
 const NOW = at(2026, 12, 1); // tests run in UTC
 const LINT = 10n ** 18n;
-const ISSUE = "https://github.com/acme/vault/issues/3";
+const ISSUE = "https://github.com/PO-software/decentralized-bounty-testing/issues/3";
 
 // Open: its 3 seats were filled before the registration end.
 const OPEN: BountyView = {
@@ -170,7 +178,7 @@ describe("BountyPage", () => {
     setup("3", {}, { seated: [USER2, USER3, USER4] });
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("#3 Reduce the gas cost of buy open");
-    expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
+    expect(screen.getByRole("link", { name: "PO-software/decentralized-bounty-testing#3 ↗" })).toHaveAttribute("href", ISSUE);
     expect(screen.getByText(USER1)).toBeInTheDocument();
     expect(screen.getByText("created Oct 27, 12:00", { exact: false })).toBeInTheDocument();
 
@@ -220,6 +228,20 @@ describe("BountyPage", () => {
     expect(within(screen.getByRole("region", { name: "Reviewers" })).getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Timeline" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Submissions" })).toBeInTheDocument();
+  });
+
+  it("puts the demo clock in the Timeline box on the local chain, with the bounty's dates and phase", () => {
+    setup("3");
+
+    expect(within(screen.getByRole("region", { name: "Timeline" })).getByText(
+      `demo clock (open, deadline ${OPEN.deadline}, review end ${OPEN.reviewEnd})`,
+    )).toBeInTheDocument();
+  });
+
+  it("has no demo clock on Sepolia, where the chain's time can't be moved", () => {
+    setup("3", {}, { read: { chainId: 11155111, chainName: "Sepolia" } });
+
+    expect(screen.queryByText(/demo clock/)).not.toBeInTheDocument();
   });
 
   it("renders without React warnings (e.g. two sections keyed alike)", () => {
@@ -311,10 +333,10 @@ describe("BountyPage", () => {
   });
 
   it("links to the issue's normalized address", () => {
-    const pasted: BountyView = { ...OPEN, id: 6n, issueUrl: "https://www.github.com/acme/vault/issues/3/#top" };
+    const pasted: BountyView = { ...OPEN, id: 6n, issueUrl: "https://www.github.com/PO-software/decentralized-bounty-testing/issues/3/#top" };
     setup("6", { bounties: [pasted] });
 
-    expect(screen.getByRole("link", { name: "acme/vault#3 ↗" })).toHaveAttribute("href", ISSUE);
+    expect(screen.getByRole("link", { name: "PO-software/decentralized-bounty-testing#3 ↗" })).toHaveAttribute("href", ISSUE);
   });
 
   it("says an ended bounty waits to be closed", () => {

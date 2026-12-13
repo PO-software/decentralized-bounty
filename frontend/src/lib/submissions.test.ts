@@ -9,7 +9,7 @@ const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const USER3: Address = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
 const SHA1: Hex = `0x${"a1".repeat(20)}`;
 const SHA2: Hex = `0x${"b2".repeat(20)}`;
-const PR57 = "https://github.com/acme/vault/pull/57";
+const PR57 = "https://github.com/PO-software/decentralized-bounty-testing/pull/2";
 
 const preRegistered = (hunter: Address, bountyId: bigint, submissionId: bigint, blockNumber: bigint) =>
   bmEvent("SubmissionPreRegistered", { hunter, bountyId, submissionId }, blockNumber);

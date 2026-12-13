@@ -169,8 +169,19 @@ existing bounties keep their dates. With the default rules:
 | *in review* | the review end (deadline + the review period, ≥ 4 weeks) | reviewers finish scoring |
 | *ended* | it is closed (or cancelled, for a bounty whose seats never filled, or that got no submission by its deadline) | anyone can close it from its page, or KeeperHub does |
 
-To jump ahead on the local chain, move its clock and mine a block; the open pages pick it up
-within a minute (or reload):
+To jump ahead on the local chain, use the **demo clock** in the bounty page's Timeline box: a
+dashed yellow box, in development builds on the local chain only (a production build doesn't
+contain it). It moves the node's clock 1 minute past a date and mines a block, with no wallet
+prompt, and the page follows at once:
+
+| Phase | Buttons |
+|---|---|
+| *open* | **past the deadline**, or **past the review end** directly (reviewers can't score after it, so only once the scores are in) |
+| *in review* | **past the review end** |
+
+Before every seat is taken it offers nothing, since skipping would only let the bounty be
+cancelled. The clock only moves forward. By hand, move the clock and mine a block; the open
+pages pick it up within a minute (or reload):
 
 ```bash
 curl -s -H 'content-type: application/json' 127.0.0.1:8545 \
@@ -231,7 +242,8 @@ src/
                useBounties, useBountyRules, useBountyReviewers, useChainNow, useIssue,
                useLintApproval, useCreateBounty, useJoinBounty, useSubmissions, usePull,
                useSubmitFix (lock, then send), useCommitCheck (simulated submit), useScore,
-               useShare, useMyShares, useClaim, useCloseBounty
+               useShare, useMyShares, useClaim, useCloseBounty, useTimeTravel (the local
+               chain's clock, for demos)
   pages/       HomePage (/), BountyListPage (/bounties), BountyPage (/bounties/:id),
                CreateBountyPage (/bounties/new),
                ShopPage, ProfilePage, AdminPage
@@ -248,6 +260,7 @@ src/
                flagged), Scoring (a submission's scores, a box per seat, its tier, and the
                reviewer's score picker), SubmitFix (step 1: lock the commit, step 2: send the
                pull request), BountyOutcome (the next closing step, the result and your
-               share), ClaimButton, StepPictures (the home page's drawings, one per step)
+               share), ClaimButton, StepPictures (the home page's drawings, one per step),
+               TimeTravel (the demo clock: local chain, development builds only)
   styles/      design tokens + global styles (dark "dev terminal" look)
 ```

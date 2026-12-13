@@ -11,11 +11,11 @@
       },
       "data": {
         "type": "trigger",
-        "label": "Every 15 minutes",
-        "description": "Schedule (UTC). Use * * * * * around the demo only.",
+        "label": "Every 3 minutes",
+        "description": "Schedule (UTC): every 3 minutes.",
         "config": {
           "triggerType": "Schedule",
-          "scheduleCron": "*/15 * * * *",
+          "scheduleCron": "*/3 * * * *",
           "scheduleTimezone": "UTC"
         }
       }
@@ -38,7 +38,7 @@
           "abiFunction": "nextReviewable",
           "functionArgs": "[]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41"
+          "contractAddress": "0xBEbC1aFc1f899967258d45542189974f0332b992"
         }
       }
     },
@@ -91,7 +91,7 @@
           "abiFunction": "openReview",
           "functionArgs": "[\"{{@read-reviewable:Read nextReviewable.result}}\"]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41",
+          "contractAddress": "0xBEbC1aFc1f899967258d45542189974f0332b992",
           "gasLimitMultiplier": "1.2"
         }
       }
@@ -114,7 +114,7 @@
           "abiFunction": "nextFinalizable",
           "functionArgs": "[]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41"
+          "contractAddress": "0xBEbC1aFc1f899967258d45542189974f0332b992"
         }
       }
     },
@@ -167,7 +167,7 @@
           "abiFunction": "finalize",
           "functionArgs": "[\"{{@read-finalizable:Read nextFinalizable.result}}\"]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x8C6c1885B6df6012E9596Bd33CFE0B769935AE41",
+          "contractAddress": "0xBEbC1aFc1f899967258d45542189974f0332b992",
           "gasLimitMultiplier": "1.2"
         }
       }

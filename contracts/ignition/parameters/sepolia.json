@@ -1,9 +1,9 @@
 {
   "BountyManagerModule": {
     "admin": "0xf4892125A9061e3d8Fa9b49DaEb3D6911dFC1247",
-    "minDelayForReviewersRegistration": 300,
-    "minDelayForOpenBounty": 300,
-    "minDelayForBountyReview": 300,
+    "minDelayForReviewersRegistration": 60,
+    "minDelayForOpenBounty": 60,
+    "minDelayForBountyReview": 60,
     "minReviewersFees": "1000000000000000000n",
     "huntersStake": "1000000000000000000n"
   }

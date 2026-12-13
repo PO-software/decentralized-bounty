@@ -1,0 +1,42 @@
+/* Dashed and yellow: a demo tool, not part of the product. */
+.box {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px dashed var(--warn-border);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+}
+
+.tag {
+  margin: 0;
+  color: var(--warn-text);
+  font-size: var(--fs-md);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.button {
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--error-text);
+  font-size: var(--fs-md);
+}

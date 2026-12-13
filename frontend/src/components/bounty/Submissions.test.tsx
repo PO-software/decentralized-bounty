@@ -44,7 +44,7 @@ const SHA_A: Hex = `0x${"a1".repeat(20)}`;
 const SHA_B: Hex = `0x${"b2".repeat(20)}`;
 const SHA_D: Hex = `0x${"d4".repeat(20)}`;
 const HEAD = "c3".repeat(20);
-const MY_PR = "https://github.com/acme/vault/pull/60";
+const MY_PR = "https://github.com/PO-software/decentralized-bounty-testing/pull/14";
 
 const BOUNTY: BountyView = {
   id: 3n,
@@ -55,7 +55,7 @@ const BOUNTY: BountyView = {
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
   hunterStake: 5n * LINT,
-  issueUrl: "https://github.com/acme/vault/issues/42",
+  issueUrl: "https://github.com/PO-software/decentralized-bounty-testing/issues/1",
   createdAt: 1_790_000_000n,
   registrationEnd: 1_792_000_000n,
   deadline: 1_800_000_000n,
@@ -65,8 +65,8 @@ const BOUNTY: BountyView = {
   submissionCount: 1n,
 };
 
-const PR57 = "https://github.com/acme/vault/pull/57";
-const SUBMITTED: SubmissionView = { id: 1n, hunter: USER4, opened: { commitSha: SHA_A, prUrl: PR57, scores: [] } };
+const PR2 = "https://github.com/PO-software/decentralized-bounty-testing/pull/2";
+const SUBMITTED: SubmissionView = { id: 1n, hunter: USER4, opened: { commitSha: SHA_A, prUrl: PR2, scores: [] } };
 /** The connected hunter's commit, locked as submission #2, its pull request not sent yet. */
 const MINE_LOCKED: SubmissionView = { id: 2n, hunter: USER3 };
 
@@ -121,8 +121,8 @@ function setup(
   } = {},
 ) {
   const pulls: Record<string, PullCheck> = {
-    [PR57]: found(`Fixes #42\n\nwallet ${USER4}`),
-    [MY_PR]: found(`Fixes #42\n\nwallet ${USER3}`),
+    [PR2]: found(`Fixes #1\n\nwallet ${USER4}`),
+    [MY_PR]: found(`Fixes #1\n\nwallet ${USER3}`),
     ...p.pulls,
   };
   const read = { ...hardhat, ...p.read };
@@ -199,10 +199,10 @@ describe("Submissions", () => {
       expect(row).toHaveTextContent("#1");
       expect(within(row!).getByText("Cut gas")).toBeInTheDocument();
       expect(within(row!).getByTitle(USER4)).toHaveTextContent(shortAddress(USER4));
-      expect(within(row!).getByRole("link", { name: "acme/vault#57 ↗" })).toHaveAttribute("href", PR57);
+      expect(within(row!).getByRole("link", { name: "PO-software/decentralized-bounty-testing#2 ↗" })).toHaveAttribute("href", PR2);
       expect(within(row!).getByRole("link", { name: "a1a1a1a" })).toHaveAttribute(
         "href",
-        `https://github.com/acme/vault/commit/${"a1".repeat(20)}`,
+        `https://github.com/PO-software/decentralized-bounty-testing/commit/${"a1".repeat(20)}`,
       );
       expect(row).toHaveTextContent("verified");
       expect(row).not.toHaveTextContent("unverified");
@@ -215,16 +215,16 @@ describe("Submissions", () => {
       const [row] = rows();
       expect(within(row!).queryByRole("link", { name: /evil/ })).not.toBeInTheDocument();
       expect(row).toHaveTextContent("https://evil.example/login");
-      expect(row).toHaveTextContent("unverified · not a pull request on acme/vault");
+      expect(row).toHaveTextContent("unverified · not a pull request on PO-software/decentralized-bounty-testing");
     });
 
     it.each([
-      ["the hunter's wallet isn't in the description", found("Fixes #42"), "unverified · hunter's wallet not in the description"],
-      ["it doesn't reference the issue", found(`wallet ${USER4}`), "unverified · doesn't reference #42"],
+      ["the hunter's wallet isn't in the description", found("Fixes #1"), "unverified · hunter's wallet not in the description"],
+      ["it doesn't reference the issue", found(`wallet ${USER4}`), "unverified · doesn't reference #1"],
       ["it doesn't exist", { status: "not-found" } as PullCheck, "unverified · pull request not found"],
       ["GitHub can't be reached", { status: "unreachable" } as PullCheck, "not checked · GitHub unreachable"],
     ])("says why a submission isn't verified when %s", (_, pull, text) => {
-      setup({ pulls: { [PR57]: pull } });
+      setup({ pulls: { [PR2]: pull } });
 
       expect(rows()[0]).toHaveTextContent(text);
     });
@@ -238,10 +238,10 @@ describe("Submissions", () => {
     });
 
     it("marks a later submission of the same commit as a copy of the earliest, instead of a verdict", () => {
-      const pr58 = "https://github.com/acme/vault/pull/58";
+      const pr13 = "https://github.com/PO-software/decentralized-bounty-testing/pull/13";
       setup({
-        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: pr58, scores: [] } }],
-        pulls: { [pr58]: found(`Fixes #42\n\nwallet ${USER5}`) },
+        submissions: [SUBMITTED, { id: 2n, hunter: USER5, opened: { commitSha: SHA_A, prUrl: pr13, scores: [] } }],
+        pulls: { [pr13]: found(`Fixes #1\n\nwallet ${USER5}`) },
       });
 
       expect(rows()[1]).toHaveTextContent("copy of #1");
@@ -405,7 +405,7 @@ describe("Submissions", () => {
       expect(screen.getByText("Commit c3c3c3c locked as submission #2.")).toBeInTheDocument();
       await user.type(prField(), `${MY_PR}/files`);
 
-      expect(screen.getByText("✓ references #42")).toBeInTheDocument();
+      expect(screen.getByText("✓ references #1")).toBeInTheDocument();
       expect(screen.getByText("✓ your wallet is in its description")).toBeInTheDocument();
       expect(screen.getByText("✓ its latest commit is the one you locked")).toBeInTheDocument();
       expect(useCommitCheck).toHaveBeenLastCalledWith(expect.anything(), {
@@ -506,7 +506,7 @@ describe("Submissions", () => {
     });
 
     it("blocks a pull request whose description lacks the wallet, and says what to add", async () => {
-      const { user } = setup({ ...withMine, pulls: { [MY_PR]: found("Fixes #42") } });
+      const { user } = setup({ ...withMine, pulls: { [MY_PR]: found("Fixes #1") } });
 
       await user.type(prField(), MY_PR);
 
@@ -519,24 +519,24 @@ describe("Submissions", () => {
 
       await user.type(prField(), MY_PR);
 
-      expect(screen.getByText("✗ Its title or description must reference #42.")).toBeInTheDocument();
+      expect(screen.getByText("✗ Its title or description must reference #1.")).toBeInTheDocument();
       expect(sendButton()).toBeDisabled();
     });
 
     it("blocks a pull request on another repository, without asking GitHub", async () => {
       const { user } = setup(withMine);
 
-      await user.type(prField(), "https://github.com/someone/vault/pull/3");
+      await user.type(prField(), "https://github.com/someone/decentralized-bounty-testing/pull/13");
 
-      expect(screen.getByText("✗ This pull request is on someone/vault, not on acme/vault.")).toBeInTheDocument();
+      expect(screen.getByText("✗ This pull request is on someone/decentralized-bounty-testing, not on PO-software/decentralized-bounty-testing.")).toBeInTheDocument();
       expect(sendButton()).toBeDisabled();
-      expect(usePull).not.toHaveBeenCalledWith("https://github.com/someone/vault/pull/3");
+      expect(usePull).not.toHaveBeenCalledWith("https://github.com/someone/decentralized-bounty-testing/pull/13");
     });
 
     it("explains the address shape when it isn't a pull request URL", async () => {
       const { user } = setup(withMine);
 
-      await user.type(prField(), "https://github.com/acme/vault/issues/42");
+      await user.type(prField(), "https://github.com/PO-software/decentralized-bounty-testing/issues/1");
 
       expect(screen.getByText(/Enter a GitHub pull request address/)).toBeInTheDocument();
       expect(sendButton()).toBeDisabled();
