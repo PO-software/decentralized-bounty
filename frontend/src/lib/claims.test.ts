@@ -28,7 +28,7 @@ const CLOSED: BountyView = {
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
   hunterStake: 5n * LINT,
-  issueUrl: "https://github.com/acme/vault/issues/3",
+  issueUrl: "https://github.com/PO-software/decentralized-bounty-testing/issues/3",
   createdAt: 1_794_000_000n,
   registrationEnd: 1_796_000_000n,
   deadline: 1_798_000_000n,

@@ -35,8 +35,8 @@ const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const WEEK = 7n * 86400n;
 const NOW = BigInt(Date.UTC(2026, 11, 1, 12) / 1000); // Dec 1, 2026 12:00 UTC (tests run in UTC)
 const LINT = 10n ** 18n;
-const TYPED_URL = "https://www.github.com/acme/vault/issues/12/";
-const ISSUE = "https://github.com/acme/vault/issues/12";
+const TYPED_URL = "https://www.github.com/PO-software/decentralized-bounty-testing/issues/1/";
+const ISSUE = "https://github.com/PO-software/decentralized-bounty-testing/issues/1";
 const DAY = 86400n;
 // The admin's rules: reviewers join for 4 weeks (until Tue Dec 29, 2026), then at least 4 weeks of
 // submissions (deadline Tue Jan 26, 2027) and 3 days of review (until Fri Jan 29, 2027).
@@ -97,7 +97,7 @@ const existingBounty = (p: Partial<BountyView> = {}): BountyView => ({
   reviewersJoined: 0,
   hunterStake: 5n * LINT,
   reviewerFee: 5n * LINT,
-  issueUrl: "https://github.com/ACME/Vault/issues/12",
+  issueUrl: "https://github.com/PO-SOFTWARE/Decentralized-Bounty-Testing/issues/1",
   createdAt: NOW - 5n * WEEK,
   registrationEnd: NOW - 1n * WEEK,
   deadline: NOW + 4n * WEEK,
@@ -361,7 +361,7 @@ describe("CreateBountyPage", () => {
   it("explains an address that isn't a GitHub issue", async () => {
     const { user } = setup();
 
-    await user.type(urlField(), "https://github.com/acme/vault/pull/3");
+    await user.type(urlField(), "https://github.com/PO-software/decentralized-bounty-testing/pull/2");
 
     expect(screen.getByText("Enter a GitHub issue URL, like https://github.com/owner/repo/issues/12")).toBeInTheDocument();
   });
@@ -642,7 +642,7 @@ describe("CreateBountyPage", () => {
     });
 
     it("isn't blocked by a bounty on another issue", async () => {
-      const other = existingBounty({ issueUrl: "https://github.com/acme/vault/issues/13" });
+      const other = existingBounty({ issueUrl: "https://github.com/PO-software/decentralized-bounty-testing/issues/13" });
       const { user } = setup({ bounties: { bounties: [other] } });
       await fillIn(user);
 

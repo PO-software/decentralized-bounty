@@ -5,26 +5,26 @@ import { parseIssueUrl } from "./issueUrl";
 import { checkPull, mentionsWallet, parseCommitSha, referencesIssue } from "./pullCheck";
 import { parsePullUrl } from "./pullUrl";
 
-const ISSUE = parseIssueUrl("https://github.com/Acme/Vault/issues/42")!;
+const ISSUE = parseIssueUrl("https://github.com/po-software/Decentralized-Bounty-Testing/issues/1")!;
 const USER1: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 
 describe("referencesIssue", () => {
   it.each([
-    "Fixes #42",
-    "fix gas (#42)",
-    "Closes acme/vault#42",
-    "See https://github.com/acme/vault/issues/42 for details",
-    "#42",
+    "Fixes #1",
+    "fix gas (#1)",
+    "Closes PO-software/decentralized-bounty-testing#1",
+    "See https://github.com/PO-software/decentralized-bounty-testing/issues/1 for details",
+    "#1",
   ])("finds the issue in %j", (text) => {
     expect(referencesIssue(text, ISSUE)).toBe(true);
   });
 
   it.each([
-    "Fixes #420",
+    "Fixes #10",
     "Fixes #4",
-    "Fixes other/repo#42",
-    "https://github.com/acme/vault/issues/420",
-    "commit abc#42",
+    "Fixes other/repo#1",
+    "https://github.com/PO-software/decentralized-bounty-testing/issues/10",
+    "commit abc#1",
     "",
   ])("doesn't take %j for the issue", (text) => {
     expect(referencesIssue(text, ISSUE)).toBe(false);
@@ -45,23 +45,23 @@ describe("mentionsWallet", () => {
 });
 
 describe("checkPull", () => {
-  const pull = { title: "Cut gas in buy", body: `Fixes #42\n\nWallet: ${USER1}`, headSha: "ab".repeat(20) };
+  const pull = { title: "Cut gas in buy", body: `Fixes #1\n\nWallet: ${USER1}`, headSha: "ab".repeat(20) };
 
   it("passes a pull request on the issue's repository that mentions the issue and the wallet", () => {
-    const ref = parsePullUrl("https://github.com/acme/vault/pull/57")!;
+    const ref = parsePullUrl("https://github.com/PO-software/decentralized-bounty-testing/pull/2")!;
 
     expect(checkPull(ref, pull, { issue: ISSUE, wallet: USER1 })).toEqual({ repo: true, issue: true, wallet: true });
   });
 
   it("accepts the issue mentioned in the title only", () => {
-    const ref = parsePullUrl("https://github.com/acme/vault/pull/57")!;
-    const titled = { ...pull, title: "Cut gas in buy (#42)", body: `Wallet: ${USER1}` };
+    const ref = parsePullUrl("https://github.com/PO-software/decentralized-bounty-testing/pull/2")!;
+    const titled = { ...pull, title: "Cut gas in buy (#1)", body: `Wallet: ${USER1}` };
 
     expect(checkPull(ref, titled, { issue: ISSUE, wallet: USER1 }).issue).toBe(true);
   });
 
   it("flags each check that fails", () => {
-    const ref = parsePullUrl("https://github.com/someone/vault/pull/57")!;
+    const ref = parsePullUrl("https://github.com/someone/decentralized-bounty-testing/pull/2")!;
 
     expect(checkPull(ref, { ...pull, body: "a fix" }, { issue: ISSUE, wallet: USER1 })).toEqual({
       repo: false,

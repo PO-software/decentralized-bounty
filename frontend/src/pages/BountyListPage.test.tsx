@@ -27,7 +27,7 @@ const at = (year: number, month: number, day: number) => BigInt(Date.UTC(year, m
 const NOW = at(2026, 12, 1); // tests run in UTC
 const LINT = 10n ** 18n;
 const LADDER = [100n * LINT, 200n * LINT, 300n * LINT, 400n * LINT] as const;
-const issue = (n: number) => `https://github.com/acme/vault/issues/${n}`;
+const issue = (n: number) => `https://github.com/PO-software/decentralized-bounty-testing/issues/${n}`;
 const TITLES: Record<string, string> = {
   [issue(1)]: "Speed up the parser",
   [issue(2)]: "Fix the reentrancy warning",
@@ -130,10 +130,10 @@ describe("BountyListPage", () => {
 
     expect(rowOf(3)).toHaveTextContent("Reduce the gas cost of buy");
     expect(rowOf(3)).toHaveTextContent("open");
-    expect(rowOf(3)).toHaveTextContent("acme/vault#3 · 3/3 reviewers · fee 5 LINT each · 41 days left");
+    expect(rowOf(3)).toHaveTextContent("PO-software/decentralized-bounty-testing#3 · 3/3 reviewers · fee 5 LINT each · 41 days left");
     expect(rowOf(2)).toHaveTextContent("reviewers join");
-    expect(rowOf(2)).toHaveTextContent("acme/vault#2 · 0/5 reviewers · fee 5 LINT each · reviewers join until Dec 8");
-    expect(rowOf(1)).toHaveTextContent("acme/vault#1 · 3/3 reviewers · fee 5 LINT each · ended Nov 22");
+    expect(rowOf(2)).toHaveTextContent("PO-software/decentralized-bounty-testing#2 · 0/5 reviewers · fee 5 LINT each · reviewers join until Dec 8");
+    expect(rowOf(1)).toHaveTextContent("PO-software/decentralized-bounty-testing#1 · 3/3 reviewers · fee 5 LINT each · ended Nov 22");
     // The max reward has its own column.
     for (const id of [3, 2, 1]) expect(rowOf(id)).toHaveTextContent("up to 400 LINT");
   });
@@ -176,7 +176,7 @@ describe("BountyListPage", () => {
   it("falls back to owner/repo#n when GitHub can't be reached", () => {
     setup("/bounties", { github: "unreachable" });
 
-    expect(within(rowOf(3)).getAllByText(/acme\/vault#3/).length).toBeGreaterThan(0);
+    expect(within(rowOf(3)).getAllByText(/PO-software\/decentralized-bounty-testing#3/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Reduce the gas cost of buy")).not.toBeInTheDocument();
   });
 

@@ -150,10 +150,10 @@ describe("activeBountyFor", () => {
     submissionCount: 1n,
     ...p,
   });
-  const issue = parseIssueUrl("https://github.com/Acme/Vault/issues/7")!;
+  const issue = parseIssueUrl("https://github.com/po-software/Decentralized-Bounty-Testing/issues/7")!;
 
   it("finds a bounty on the same issue, whatever the case or form of its stored URL", () => {
-    const found = activeBountyFor(issue, [bounty(3n, "https://www.github.com/acme/vault/issues/7/")], NOW);
+    const found = activeBountyFor(issue, [bounty(3n, "https://www.github.com/PO-software/decentralized-bounty-testing/issues/7/")], NOW);
 
     expect(found?.bounty.id).toBe(3n);
     expect(found?.phase).toBe("reviewers-join");
@@ -179,7 +179,7 @@ describe("activeBountyFor", () => {
   });
 
   it("ignores other issues and stored addresses that aren't GitHub issues", () => {
-    const others = [bounty(3n, "https://github.com/acme/vault/issues/8"), bounty(4n, "https://evil.example/issues/7")];
+    const others = [bounty(3n, "https://github.com/PO-software/decentralized-bounty-testing/issues/8"), bounty(4n, "https://evil.example/issues/7")];
 
     expect(activeBountyFor(issue, others, NOW)).toBeUndefined();
   });

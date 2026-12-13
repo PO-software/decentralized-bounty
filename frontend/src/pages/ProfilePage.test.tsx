@@ -58,7 +58,7 @@ const bountyView = (id: bigint, state: number): BountyView => ({
   reviewersJoined: 3,
   reviewerFee: 5n * LINT,
   hunterStake: 5n * LINT,
-  issueUrl: `https://github.com/acme/vault/issues/${id}`,
+  issueUrl: `https://github.com/PO-software/decentralized-bounty-testing/issues/${id}`,
   createdAt: 1_790_000_000n,
   registrationEnd: 1_792_000_000n,
   deadline: 1_798_000_000n,
@@ -151,8 +151,8 @@ describe("ProfilePage", () => {
     const table = screen.getByRole("table", { name: "To claim" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((row) => row.textContent)).toEqual([
-      "#6 title of https://github.com/acme/vault/issues/6hunter205 LINTClaim #6",
-      "#3 title of https://github.com/acme/vault/issues/3owner200 LINTClaim #3",
+      "#6 title of https://github.com/PO-software/decentralized-bounty-testing/issues/6hunter205 LINTClaim #6",
+      "#3 title of https://github.com/PO-software/decentralized-bounty-testing/issues/3owner200 LINTClaim #3",
     ]);
     expect(within(rows[0]).getByRole("link", { name: /#6/ })).toHaveAttribute("href", "/bounties/6");
     expect(useMyShares).toHaveBeenCalledWith(expect.objectContaining({ account: USER1 }), [B6, B3]);

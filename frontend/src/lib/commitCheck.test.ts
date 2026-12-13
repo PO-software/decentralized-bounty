@@ -7,7 +7,7 @@ import { checkCommit } from "./commitCheck";
 const BOUNTY_MANAGER: Address = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const USER2: Address = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const SHA1: Hex = `0x${"a1".repeat(20)}`;
-const PR = "https://github.com/acme/vault/pull/57";
+const PR = "https://github.com/PO-software/decentralized-bounty-testing/pull/2";
 const P = { bountyManager: BOUNTY_MANAGER, account: USER2, bountyId: 7n, submissionId: 2n, commitSha: SHA1, prUrl: PR };
 
 /** What a node raises when the simulated call reverts with `errorName`, as viem wraps it. */
