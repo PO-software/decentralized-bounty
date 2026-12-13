@@ -9,3 +9,6 @@ export const DEFAULT_CHAIN = import.meta.env.DEV ? hardhat : sepolia;
 export function isAppChain(chainId: number | undefined): boolean {
   return appChains.some((chain) => chain.id === chainId);
 }
+
+/** The local Hardhat node (`pnpm hardhat node`), used in development builds only. */
+export const LOCAL_RPC_URL = "http://127.0.0.1:8545";

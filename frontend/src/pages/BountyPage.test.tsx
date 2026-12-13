@@ -32,6 +32,14 @@ vi.mock("../components/bounty/BountyOutcome", () => ({
     </p>
   ),
 }));
+// Tested on its own (TimeTravel.test.tsx): here, only where the page puts it and what it gets.
+vi.mock("../components/bounty/TimeTravel", () => ({
+  TimeTravel: ({ deadline, reviewEnd, phase }: { deadline: bigint; reviewEnd: bigint; phase: string }) => (
+    <p>
+      demo clock ({phase}, deadline {deadline.toString()}, review end {reviewEnd.toString()})
+    </p>
+  ),
+}));
 // Tested on its own (Submissions.test.tsx): here, only where the page puts it.
 vi.mock("../components/bounty/Submissions", () => ({
   Submissions: ({ bounty, phase }: { bounty: BountyView; phase: string }) => (
@@ -220,6 +228,20 @@ describe("BountyPage", () => {
     expect(within(screen.getByRole("region", { name: "Reviewers" })).getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Timeline" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Submissions" })).toBeInTheDocument();
+  });
+
+  it("puts the demo clock in the Timeline box on the local chain, with the bounty's dates and phase", () => {
+    setup("3");
+
+    expect(within(screen.getByRole("region", { name: "Timeline" })).getByText(
+      `demo clock (open, deadline ${OPEN.deadline}, review end ${OPEN.reviewEnd})`,
+    )).toBeInTheDocument();
+  });
+
+  it("has no demo clock on Sepolia, where the chain's time can't be moved", () => {
+    setup("3", {}, { read: { chainId: 11155111, chainName: "Sepolia" } });
+
+    expect(screen.queryByText(/demo clock/)).not.toBeInTheDocument();
   });
 
   it("renders without React warnings (e.g. two sections keyed alike)", () => {

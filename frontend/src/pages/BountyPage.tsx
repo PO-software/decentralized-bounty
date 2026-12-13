@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import { hardhat } from "wagmi/chains";
 
 import { BountyOutcome } from "../components/bounty/BountyOutcome";
 import { BountyTimeline } from "../components/bounty/BountyTimeline";
@@ -6,6 +7,7 @@ import { IssueTitle } from "../components/bounty/IssueTitle";
 import { PhaseBadge } from "../components/bounty/PhaseBadge";
 import { ReviewerSeats } from "../components/bounty/ReviewerSeats";
 import { Submissions } from "../components/bounty/Submissions";
+import { TimeTravel } from "../components/bounty/TimeTravel";
 import { Section } from "../components/ui/Section";
 import { useBounties } from "../hooks/useBounties";
 import { useChainNow } from "../hooks/useChainNow";
@@ -150,6 +152,10 @@ export function BountyPage() {
           phase={phase}
           seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
         />
+        {/* Demo only, on the local chain. Written inline so a production build, where DEV is false, drops it entirely. */}
+        {import.meta.env.DEV && read.chainId === hardhat.id && (
+          <TimeTravel deadline={bounty.deadline} reviewEnd={bounty.reviewEnd} phase={phase} />
+        )}
       </Section>
 
       <Section title="Submissions">

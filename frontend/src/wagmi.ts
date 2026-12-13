@@ -3,13 +3,13 @@ import { injectedWallet } from "@rainbow-me/rainbowkit/wallets";
 import { createConfig, http } from "wagmi";
 import { hardhat, sepolia } from "wagmi/chains";
 
-import { appChains } from "./chains";
+import { appChains, LOCAL_RPC_URL } from "./chains";
 
 const appName = "decentralized-bounty";
 
 const transports = {
   [sepolia.id]: http(import.meta.env.VITE_SEPOLIA_RPC_URL || undefined),
-  [hardhat.id]: http("http://127.0.0.1:8545"),
+  [hardhat.id]: http(LOCAL_RPC_URL),
 };
 
 /**
