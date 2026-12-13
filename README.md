@@ -10,6 +10,10 @@ submit a pull request; independent reviewers score it against a **reward ladder*
 smart contract pays the best fix automatically. Rewards are paid in **LINT** (Lint Token), an ERC-20
 token sold at a fixed price for Sepolia ETH.
 
+**▶ Live app: [decentralized-bounty.vercel.app](https://decentralized-bounty.vercel.app)**, on
+Sepolia. Bounties can be browsed without a wallet; to take part, connect one holding a little
+Sepolia ETH and buy LINT in the shop.
+
 > Degree project for a Solidity / dApp development training course — hand-in December 2026.
 > Full analysis and architecture: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
@@ -132,8 +136,8 @@ things stand).
   https://decentralized-bounty.vercel.app).
 - **Dropped** (known limits, ARCHITECTURE §9): reviewer reputation, leaving a seat,
   cancelling by the owner, batched scoring and upper bounds on the durations.
-- **Next:** pointing the KeeperHub workflow at the current Sepolia deployment, testing its
-  whole path there, and turning its schedule on.
+- **Next:** testing the KeeperHub workflow's whole path on Sepolia (open the review, then
+  close); its cancel path is checked, and it runs on the current deployment.
 
 ## License
 
