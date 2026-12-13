@@ -56,7 +56,8 @@ optimization, code quality, etc.
 - Scores that are **independent of the bounty owner**: only reviewers score.
 - Reviewers are **vetted by the admin** (a curated pool) and **paid for their work** (fee).
 - A tested, automatically deployed project: GitHub Actions + Hardhat 3, frontend on Vercel.
-- A live end-to-end demo for the jury (see the "demo-friendly durations" rule in §4.3).
+- A live end-to-end demo for the jury, on a local Hardhat chain whose clock the app can move
+  forward (the demo clock, §4.3).
 
 **Non-goals** (training project, not a production app)
 
@@ -141,9 +142,11 @@ The create page mirrors every bound, so invalid bounties are caught before the t
 - **Minimum durations (decided by the author):** at least **4 weeks** of reviewer
   registration, then at least **4 weeks** of submissions, then at least **4 weeks** of review
   (deployment defaults the admin can change, §4.11). A bounty therefore runs at least
-  **12 weeks**, with its deadline at least 8 weeks after creation. For the jury demo, the
-  Sepolia deployment uses 5-minute periods instead (§4.11), so a whole bounty runs during the
-  demo; a local chain can also be fast-forwarded in time.
+  **12 weeks**, with its deadline at least 8 weeks after creation. The jury demo runs on a
+  **local Hardhat chain** with these durations (author, 2026-12-13): the bounty page's **demo
+  clock**, in development builds only, moves the chain's clock 1 minute past the deadline or the
+  review end, so a whole bounty runs during the demo. The Sepolia deployment uses 1-minute
+  periods instead (§4.11).
 - **Not in the contract** (dropped for simplicity): a category, and tier descriptions on-chain.
   The `BountyCreated` event carries the owner, the id, the issue URL and the creation fee
   burned; the app finds every bounty from these events, read from the deployment block.
@@ -386,9 +389,11 @@ The "deployed with" values are the Ignition module's defaults: the review period
 were set by the author on 2026-11-19 (the reviewer stake was removed on 2026-11-22), the others
 are **Claude's call** (the creation fee's 10 LINT included). The parameters file can
 override any of them: the Sepolia deployment's (`contracts/ignition/parameters/sepolia.json`)
-sets 5-minute periods and a 1 LINT fee and stake, so a whole bounty fits in a demo; it keeps
-the 10 LINT creation fee. Delays and deadlines are `uint256` (the author's choice, 2026-11-20):
-Solidity's checked arithmetic makes an oversized delay revert instead of wrapping around.
+sets 1-minute periods (author, 2026-12-13, so a bounty is soon due for KeeperHub) and a 1 LINT
+fee and stake: reviewers then have **1 minute** after the creation to take every seat, or the
+bounty can only be cancelled. It keeps the 10 LINT creation fee. Delays and deadlines are
+`uint256` (the author's choice, 2026-11-20): Solidity's checked arithmetic makes an oversized
+delay revert instead of wrapping around.
 
 **No upper bounds** on the durations: dropped (author, 2026-12-03, §9).
 
@@ -860,18 +865,19 @@ no longer due):
      needs a little Sepolia ETH.
    - **Cadence and cost:** the free tier allows **5,000 runs/month**, and every run counts,
      even one that only reads and finds nothing. Every 15 min ≈ 2,900 runs/month (under
-     the cap); every minute ≈ 43,000 (far over it, $0.01 per extra run). So the workflow
-     runs **every 15 minutes normally and every minute only around the jury demo**. The
-     presets start at 5 minutes; one minute needs a custom cron (`* * * * *`), to check at
-     setup. Check too whether the account bills runs over the cap.
+     the cap); every 3 min ≈ 14,400; every minute ≈ 43,000 (far over it, $0.01 per extra
+     run). The workflow runs **every 3 minutes** (`*/3 * * * *`, author, 2026-12-13), so a due
+     bounty moves within 3 minutes, which uses up the free runs in about 10 days: outside live
+     runs, every 15 minutes fits the cap. Check whether the account bills runs over it.
    - **Configuration as code:** KeeperHub has no version history, so the workflow is
      exported as JSON (`GET /api/workflows/{id}/download`) and committed in
      `automation/keeperhub/` (`bounty-closer.json`, with setup notes in its README).
      **After each Sepolia redeploy** the workflow must be pointed at the new
      `BountyManager` address (§6.5). Read Contract fetches the ABI from Etherscan, which
      works because the deploy verifies the contracts.
-   - Fast enough to close a bounty **live during the jury demo** (one-minute schedule). If
-     KeeperHub is down on demo day, the demo uses the app's closing buttons.
+   - Fast enough to close a Sepolia bounty live (3-minute schedule). The jury demo runs on a
+     local chain, which KeeperHub can't reach: there, the app's closing buttons close the
+     bounty, as anyone may.
 
 **Setting up KeeperHub** (project author, with Claude's step-by-step instructions): create a
 free account at [app.keeperhub.com](https://app.keeperhub.com/), which provisions the
@@ -937,9 +943,9 @@ Vercel's own Git auto-deploy is disabled so that all deploys go through the pipe
 
 | Environment | Chain | Used for |
 |---|---|---|
-| Local | Hardhat network (in-process / `hardhat node`) | Contract tests, local frontend dev |
+| Local | Hardhat network (in-process / `hardhat node`) | Contract tests, local frontend dev, the jury demo (demo clock) |
 | CI | Hardhat network | Automated tests |
-| Production | Sepolia | Jury demo |
+| Production | Sepolia | The public app on Vercel, closed automatically by KeeperHub |
 
 ### 6.7 Repository layout
 
@@ -1021,7 +1027,7 @@ What the contract review will look for:
 | Reviewers lock nothing (author, 2026-11-22) and every seat gets the full fee (author, 2026-11-25): an idle reviewer loses nothing on that bounty | The admin vets the pool and can remove a reviewer (only for new bounties); a submission needs a majority of seats to win or to lose its stake | A fee split by the PRs each reviewer scored, or a reviewer stake again |
 | No reviewer reputation (author, 2026-11-30): a reviewer who scores carelessly, or not at all, keeps their place in the pool | The admin vets the pool and can remove a reviewer; every score is public on its submission's row | Reputation from events: no-show rate, distance from the final tier, trust badges |
 | Automatic closing relies on KeeperHub, a hosted service in beta: custodial wallet, no audit or status page, not a decentralized network | `openReview` and `finalize` are permissionless, so the KeeperHub wallet has no power over funds; anyone can move a due bounty on with the app's closing buttons | Decentralized keeper network (e.g. Chainlink CRE once deploy access is granted) |
-| KeeperHub handles one bounty per job per run, and runs count against a 5,000/month free cap | Every 15 min normally, every minute only around the demo; due bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
+| KeeperHub handles one bounty per job per run, and runs count against a 5,000/month free cap | Every 3 minutes (every 15 to stay within the free runs); due bounties wait at most a few runs | Batch closing (a workflow loop, or a `finalizeMany` function) |
 | `nextReviewable()` and `nextFinalizable()` scan every bounty ever created, closed ones included. Measured 2026-12-13: about 4,750 gas per bounty waiting for reviewers, 2,840 per closed or cancelled one, so with a 50M-gas `eth_call` cap (Geth's default; each RPC sets its own) the reads fail around 10,500 to 17,600 bounties and automatic closing stops. Anyone can create bounties to get there, or keep KeeperHub busy with more than ~96 cancellations a day (one per run) | The creation fee (`bountyFees`, 10 LINT) is burned at each bounty: breaking the scan burns at least 105,000 LINT, keeping the keeper busy at least 960 LINT a day. `finalize(id)` needs no scan, so the app's closing buttons always work | Start the scan from a cursor, or an indexer |
 | Once a PR is public, someone can copy its code into their own commit, lock that and submit it | Commit pre-registration (2026-11-20): the original was locked first, so the copy has a later id; the same commit shows *copy of #n*, and reviewers score copies 0 (§4.6) | — |
 | Someone copies a hunter's pending lock transaction | Useless: the hash holds the hunter's wallet, so only the hunter can send its PR, and nothing blocks the hunter (no lock on the commit SHA) (§4.5) | — |
@@ -1173,6 +1179,9 @@ The original plan, kept for reference:
 - **Creation fee** (2026-12-13): `createBounty` burns a flat fee, `bountyFees` (admin setter,
   10 LINT by default), never refunded, so spamming bounties to slow down the keeper's scans has a
   price (§9). `BountyCreated` carries the fee, so the History counts it.
+- **Jury demo on a local chain** (2026-12-13), not on Sepolia: the bounty page gets a demo clock
+  that moves the local chain's clock past a bounty's deadline or review end (development
+  builds only, absent from the production build), so bounties keep their real durations.
 
 **Claude's calls** (change any of them freely)
 
