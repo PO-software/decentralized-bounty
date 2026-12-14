@@ -1,6 +1,6 @@
 # decentralized-bounty — Analysis & Architecture
 
-> **Status:** in progress · **Written:** 2026-11-06 · **Updated:** 2026-12-03 ·
+> **Status:** in progress · **Written:** 2026-11-06 · **Updated:** 2026-12-14 ·
 > **Hand-in:** 2026-12-12
 >
 > This document is the functional analysis and the technical architecture of the dApp.
@@ -651,6 +651,7 @@ they can be filtered):
 | `BountyWinner` / `NoBountyWinner` | `bountyId` (indexed), plus `winner` (indexed) and `winnerTier` for a winner (`finalize`) |
 | `SubmissionClaimed` | `hunter` (indexed), `bountyId` (indexed), `submissionId` (indexed), `claimedAmount` |
 | `ReviewerBountyClaimed` / `OwnerBountyClaimed` | `reviewer` or `owner` (indexed), `bountyId` (indexed), `claimedAmount` |
+| `TokenPurchased` (shop) | `buyer` (indexed), `amount`: the LINT minted |
 | `Paused` / `Unpaused` (shop, OpenZeppelin) | `account`: the admin who paused or resumed sales |
 
 **Design rules for gas and safety**
