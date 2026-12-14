@@ -38,7 +38,7 @@
           "abiFunction": "nextReviewable",
           "functionArgs": "[]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x06E02B5A030CE90E8Bc05eF5bc66D359F555E0B7"
+          "contractAddress": "0x76B21a596c814758928E4151a8cCAD5Da6d9eF09"
         }
       }
     },
@@ -91,7 +91,7 @@
           "abiFunction": "openReview",
           "functionArgs": "[\"{{@read-reviewable:Read nextReviewable.result}}\"]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x06E02B5A030CE90E8Bc05eF5bc66D359F555E0B7",
+          "contractAddress": "0x76B21a596c814758928E4151a8cCAD5Da6d9eF09",
           "gasLimitMultiplier": "1.2"
         }
       }
@@ -114,7 +114,7 @@
           "abiFunction": "nextFinalizable",
           "functionArgs": "[]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x06E02B5A030CE90E8Bc05eF5bc66D359F555E0B7"
+          "contractAddress": "0x76B21a596c814758928E4151a8cCAD5Da6d9eF09"
         }
       }
     },
@@ -167,7 +167,7 @@
           "abiFunction": "finalize",
           "functionArgs": "[\"{{@read-finalizable:Read nextFinalizable.result}}\"]",
           "integrationId": "774jww8mlk0b134g5z1xj",
-          "contractAddress": "0x06E02B5A030CE90E8Bc05eF5bc66D359F555E0B7",
+          "contractAddress": "0x76B21a596c814758928E4151a8cCAD5Da6d9eF09",
           "gasLimitMultiplier": "1.2"
         }
       }
