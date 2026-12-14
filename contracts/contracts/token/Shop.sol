@@ -20,7 +20,7 @@ contract Shop is Ownable2Step, Pausable {
     /// @notice Someone bought LINT.
     /// @param buyer The wallet that paid and received the LINT.
     /// @param amount The LINT minted, in base units.
-    event TokenPurchased(address indexed buyer, uint256 amount);
+    event TokenPurchased(address indexed buyer, uint amount);
 
     /// @notice Deploys the shop and its LINT token.
     /// @param owner_ The admin: withdraws the ETH and pauses sales. Not the deployer, which only pays the gas.
@@ -33,7 +33,7 @@ contract Shop is Ownable2Step, Pausable {
     function buy() external payable whenNotPaused {
         require(msg.value > 0, Errors.MinimalAmountRequired());
 
-        uint256 tokenAmount = msg.value * RATE;
+        uint tokenAmount = msg.value * RATE;
 
         emit TokenPurchased(msg.sender, tokenAmount);
 
@@ -44,7 +44,7 @@ contract Shop is Ownable2Step, Pausable {
     /// @dev Reverts with `NoBalanceToWithdraw` when there is none, and with `WithdrawFailed` if the admin's
     /// wallet refuses ETH.
     function withdraw() external onlyOwner {
-        uint256 balance = address(this).balance;
+        uint balance = address(this).balance;
         require(balance > 0, Errors.NoBalanceToWithdraw());
 
         (bool success, ) = owner().call{value: balance}("");

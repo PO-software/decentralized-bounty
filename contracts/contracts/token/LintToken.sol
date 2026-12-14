@@ -16,7 +16,7 @@ contract LintToken is ERC20, ERC20Burnable, Ownable {
     /// @notice Creates new LINT. Only the owner, the shop, can call it.
     /// @param to The wallet that receives them.
     /// @param amount How many, in base units (18 decimals).
-    function mint(address to, uint256 amount) external onlyOwner {
+    function mint(address to, uint amount) external onlyOwner {
         _mint(to, amount);
     }
 }
