@@ -152,15 +152,17 @@ export function BountyPage() {
           phase={phase}
           seatsFilled={bounty.reviewersJoined >= bounty.reviewerSeats}
         />
-        {/* Demo only, on the local chain. Written inline so a production build, where DEV is false, drops it entirely. */}
-        {import.meta.env.DEV && read.chainId === hardhat.id && (
-          <TimeTravel deadline={bounty.deadline} reviewEnd={bounty.reviewEnd} phase={phase} />
-        )}
       </Section>
 
       <Section title="Submissions">
         <Submissions key={`submissions-${bounty.id}`} bounty={bounty} phase={phase} read={read} onScored={refetch} />
       </Section>
+
+      {/* Demo only, on the local chain, pinned to the window's bottom-right corner. Written inline so a
+          production build, where DEV is false, drops it entirely. */}
+      {import.meta.env.DEV && read.chainId === hardhat.id && (
+        <TimeTravel deadline={bounty.deadline} reviewEnd={bounty.reviewEnd} phase={phase} />
+      )}
     </div>
   );
 }

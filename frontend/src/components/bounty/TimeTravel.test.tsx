@@ -31,7 +31,7 @@ beforeEach(() => {
 describe("TimeTravel", () => {
   it("says it is a demo tool for the local chain", () => {
     setup("open");
-    expect(screen.getByText("demo · local chain only · moves the chain's clock")).toBeInTheDocument();
+    expect(screen.getByText("demo clock")).toHaveAttribute("title", "Local chain only: moves the chain's clock");
   });
 
   it("offers both jumps while the bounty is open", () => {
