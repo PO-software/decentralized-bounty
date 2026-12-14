@@ -7,11 +7,11 @@ import styles from "./TimeTravel.module.css";
 export const PAST_BY = 60n;
 
 /**
- * Demo only, on the local chain: buttons that move the chain's clock 1 minute past the bounty's
- * next dates. While open: past the deadline (submissions end, then reviewers score) or straight
- * past the review end (once the scores are in, since reviewers can't score after it). In review:
- * past the review end. Nothing for the other phases: before the seats fill, skipping would only
- * let the bounty be cancelled.
+ * Demo only, on the local chain: small, faint buttons in the bottom-right corner of the window that
+ * move the chain's clock 1 minute past the bounty's next dates. While open: past the deadline
+ * (submissions end, then reviewers score) or straight past the review end (once the scores are in,
+ * since reviewers can't score after it). In review: past the review end. Nothing for the other
+ * phases: before the seats fill, skipping would only let the bounty be cancelled.
  */
 export function TimeTravel({ deadline, reviewEnd, phase }: { deadline: bigint; reviewEnd: bigint; phase: BountyPhase }) {
   const { state, jumpTo } = useTimeTravel();
@@ -22,9 +22,15 @@ export function TimeTravel({ deadline, reviewEnd, phase }: { deadline: bigint; r
   if (jumps.length === 0) return null;
 
   return (
-    <div className={styles.box} role="group" aria-label="demo clock">
-      <p className={styles.tag}>demo · local chain only · moves the chain's clock</p>
-      <div className={styles.buttons}>
+    <div
+      className={state.status === "error" ? `${styles.box} ${styles.alert}` : styles.box}
+      role="group"
+      aria-label="demo clock"
+    >
+      <div className={styles.row}>
+        <p className={styles.tag} title="Local chain only: moves the chain's clock">
+          demo clock
+        </p>
         {jumps.map(({ label, to }) => (
           <button
             key={label}

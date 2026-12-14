@@ -1,33 +1,55 @@
-/* Dashed and yellow: a demo tool, not part of the product. */
+/* A demo tool, kept out of the way: one small, faint line in the bottom-right corner of the window,
+   at full strength on hover, on keyboard focus, or when the clock couldn't move. The background
+   stays solid so the page doesn't show through. */
 .box {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border: 1px dashed var(--warn-border);
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
   border-radius: var(--radius);
-  background: var(--warn-bg);
+  background: var(--bg);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+.box:hover .row,
+.box:focus-within .row,
+.alert .row {
+  opacity: 1;
 }
 
 .tag {
   margin: 0;
-  color: var(--warn-text);
-  font-size: var(--fs-md);
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
 }
 
 .button {
-  padding: 8px 16px;
+  padding: 3px 8px;
   background: transparent;
-  color: var(--warn-text);
-  border: 1px solid var(--warn-border);
+  color: var(--muted);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  font-weight: 700;
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--field-border);
 }
 
 .button:disabled {
@@ -36,7 +58,9 @@
 }
 
 .error {
-  margin: 8px 0 0;
+  max-width: 320px;
+  margin: 0;
   color: var(--error-text);
-  font-size: var(--fs-md);
+  font-size: var(--fs-xs);
+  text-align: right;
 }

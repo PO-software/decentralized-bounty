@@ -230,12 +230,11 @@ describe("BountyPage", () => {
     expect(screen.getByRole("region", { name: "Submissions" })).toBeInTheDocument();
   });
 
-  it("puts the demo clock in the Timeline box on the local chain, with the bounty's dates and phase", () => {
+  it("shows the demo clock on the local chain, outside the section boxes, with the bounty's dates and phase", () => {
     setup("3");
 
-    expect(within(screen.getByRole("region", { name: "Timeline" })).getByText(
-      `demo clock (open, deadline ${OPEN.deadline}, review end ${OPEN.reviewEnd})`,
-    )).toBeInTheDocument();
+    const clock = screen.getByText(`demo clock (open, deadline ${OPEN.deadline}, review end ${OPEN.reviewEnd})`);
+    for (const region of screen.getAllByRole("region")) expect(region).not.toContainElement(clock);
   });
 
   it("has no demo clock on Sepolia, where the chain's time can't be moved", () => {
