@@ -4,6 +4,7 @@ pragma solidity 0.8.34;
 import "@openzeppelin/contracts/access/Ownable2Step.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "./LintToken.sol";
+import "../lib/Events.sol";
 import "../lib/Errors.sol";
 
 /// @title Shop
@@ -16,11 +17,6 @@ contract Shop is Ownable2Step, Pausable {
     uint16 public constant RATE = 1000;
     /// @notice The LINT token, created by this shop.
     LintToken public immutable token;
-
-    /// @notice Someone bought LINT.
-    /// @param buyer The wallet that paid and received the LINT.
-    /// @param amount The LINT minted, in base units.
-    event TokenPurchased(address indexed buyer, uint amount);
 
     /// @notice Deploys the shop and its LINT token.
     /// @param owner_ The admin: withdraws the ETH and pauses sales. Not the deployer, which only pays the gas.
@@ -35,7 +31,7 @@ contract Shop is Ownable2Step, Pausable {
 
         uint tokenAmount = msg.value * RATE;
 
-        emit TokenPurchased(msg.sender, tokenAmount);
+        emit Events.TokenPurchased(msg.sender, tokenAmount);
 
         token.mint(msg.sender, tokenAmount);
     }

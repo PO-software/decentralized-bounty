@@ -8,6 +8,11 @@ import "../Submission.sol";
 /// @notice The events of the bounty manager. The app rebuilds the reviewer pool, the bounties and their
 /// submissions from them.
 library Events {
+    /// @notice Someone bought LINT.
+    /// @param buyer The wallet that paid and received the LINT.
+    /// @param amount The LINT minted, in base units.
+    event TokenPurchased(address indexed buyer, uint amount);
+
     /// @notice The admin added a wallet to the reviewer pool.
     /// @param reviewer The wallet added.
     event ReviewerAdded(address indexed reviewer);
